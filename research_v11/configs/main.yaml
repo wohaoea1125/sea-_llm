@@ -1,0 +1,129 @@
+# Locked protocol for the new V11 main experiment.
+experiment_name: v11_global_teacher_mappo
+protocol_version: 1
+
+scene:
+  num_uavs: 4
+  num_users: 25
+  map_size_m: 600
+  coastline_y_ratio: 0.5
+  max_episode_steps: 80
+  slot_duration_s: 1.0
+  uav_max_speed_mps: 15.0
+  jammer_max_speed_mps: 5.0
+  bandwidth_per_uav_mhz: 10.0
+  uplink_power_w: 1.0
+  noise_power_w: 1.0e-13
+  carrier_frequency_hz: 2.4e9
+  rician_k_factor: 31.3
+  ground_shadowing_sigma_db: 4.0
+  dielectric_constant: 80.0
+  offload_range_min: 0.0
+  offload_range_max: 1.0
+  semantic_k_min: 1
+  semantic_k_max: 20
+  jammer_mode: ddqn
+  enable_adversary: true
+
+algorithm:
+  uav: mappo
+  jammer: double_dqn
+  centralized_critic: true
+  decentralized_execution: true
+  uav_prior_mode: kl_regularization
+  jammer_prior_mode: behavior_mixture
+  uav_prior_kl_direction: q_to_policy
+  uav_prior_beta_start: 0.30
+  uav_prior_beta_end: 0.03
+  uav_prior_beta_decay_episodes: 1500
+  jammer_prior_mix_start: 0.30
+  jammer_prior_mix_end: 0.05
+  jammer_prior_mix_decay_episodes: 1500
+
+llm:
+  use_llm_uav: true
+  use_llm_jammer: true
+  global_teacher_state: true
+  training_only: true
+  joint_request: true
+  refresh_interval_slots: 40
+  model: qwen-flash
+  temperature: 0.2
+  max_retries: 2
+  max_tokens: 2000
+  timeout_s: 30.0
+  cache_requests: true
+  replay_cached_requests: true
+
+training:
+  max_train_episodes: 2000
+  seeds: [0, 1, 2, 3, 4]
+  gamma: 0.99
+  gae_lambda: 0.95
+  ppo_clip: 0.15
+  ppo_epochs: 5
+  rollout_episodes: 5
+  mini_batch_size: 200
+  actor_lr: 0.0001
+  critic_lr: 0.0003
+  entropy_coef_discrete: 0.01
+  entropy_coef_continuous: 0.005
+  max_grad_norm: 0.5
+
+jammer_training:
+  gamma: 0.95
+  learning_rate: 0.00001
+  warmup_steps: 800
+  target_update_interval: 100
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay_steps: 20000
+  huber_loss: true
+  td_error_clamp: 150.0
+
+reward:
+  reward_version: 4
+  W_V11: 1.0
+  uav_v11_sim_w: 1.5
+  uav_v11_sim_span: 0.09
+  uav_v11_k_w: 0.30
+  W_V4_SSR: 1.0
+  W_V4_THR: 1.0
+  W_V4_DLY: 0.0
+  W_V4_SIM: 6.0
+  W_V4_BATT: 1.0
+  W_V4_K: 0.45
+  uav_v4_ssr_ref_msuts: 0.30
+  uav_v4_delay_ref_s: 0.5
+  uav_v4_sim_floor: 0.91
+  uav_v4_k_soft_high: 14.5
+  uav_v4_batt_reserve_frac: 0.2
+  uav_v10_gp_deadline_s: 0.30
+  uav_v10_gp_sigma_s: 0.06
+  uav_v10_gp_ref_bits: 380000.0
+
+evaluation:
+  episodes_per_checkpoint: 100
+  deterministic_policy: true
+  disable_llm: true
+  report_metrics:
+    - composite_objective
+    - ssr
+    - processed_bits
+    - mean_delay_s
+    - p95_delay_s
+    - completion_rate
+    - failed_link_fraction
+    - semantic_similarity
+    - energy
+    - jammer_power
+
+logging:
+  log_dir: research_v11/runs
+  checkpoint_interval_episodes: 250
+  print_interval_episodes: 20
+  save_raw_llm_json: true
+  save_per_link_metrics: true
+  save_action_statistics: true
+  save_reward_components: true
+  save_rng_state: true

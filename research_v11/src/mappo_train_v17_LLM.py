@@ -1,0 +1,671 @@
+"""
+mappo_train_v17_LLM.py
+======================
+LLM-assisted training entrypoint based on your v17 standard joint training.
+
+This file intentionally reuses the original codebase:
+- sea_env_LLM.MultiUAVEnv wraps sea_env_noLLM.MultiUAVEnv and adds LLM priors.
+- jammer_ddqn.JammerDDQNAgent already supports LLM prior fusion through
+  Q(s,a) + beta * log p_LLM(a).
+- PPO_agent_LLM below adds the missing KL regularization from UAV LLM prior
+  to the MAPPO actor update.
+
+Place this file together with:
+  sea_env_noLLM.py
+  jammer_ddqn.py
+  mappo_train_v17.py
+  llm_joint_planner.py
+  sea_env_LLM.py
+"""
+
+import argparse
+import csv
+import json
+import os
+import random
+from pathlib import Path
+
+import numpy as np
+import yaml
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.utils.data.sampler import BatchSampler, SubsetRandomSampler
+
+import train_mappo_sea_noLLM as base
+from sea_env_LLM import MultiUAVEnv
+from jammer_ddqn import (
+    JammerDDQNAgent,
+    JammerDDQNConfig,
+    JammerActionConfig,
+    get_jammer_augmented_state_dim,
+)
+
+
+class PPO_agent_LLM(base.PPO_agent):
+    """
+    Same MAPPO agent as v17, but actor update includes:
+        L_actor = L_PPO + beta_kl * KL(p_LLM || pi_actor)
+    where p_LLM is the UAV-specific UE service prior stored in ReplayBuffer.
+    """
+
+    def update(self, buffer):
+        obs_n, a_n, old_lp, r_n, obs_next_n, done_n, prior_n, masks_n = buffer.get_training_data()
+        cnt = buffer.counter
+        if cnt <= 0:
+            return
+
+        obs_n = obs_n[:cnt]
+        a_n = a_n[:cnt]
+        old_lp = old_lp[:cnt]
+        r_n = r_n[:cnt]
+        obs_next_n = obs_next_n[:cnt]
+        done_n = done_n[:cnt]
+        prior_n = prior_n[:cnt]
+        masks_n = masks_n[:cnt]
+
+        r_n, sigma = self._scale_rewards(r_n, done_n, cnt)
+
+        adv, vt = self._get_adv(r_n, obs_n, obs_next_n, done_n, cnt)
+        adv_raw_std = float(adv.std(unbiased=False).item())
+        mb_size = min(self.mini_batch_size, cnt)
+
+        diag = {
+            "v_loss": [], "pi_loss": [], "kl": [], "clipfrac": [],
+            "ent_d": [], "ent_c": [], "gn_a": [], "gn_c": [],
+            "adv_std_raw": adv_raw_std, "reward_sigma": sigma,
+            "ret_std": float(self.ret_std) if self.ret_std is not None else 1.0,
+        }
+        # LLM prior KL is otherwise invisible: without it we cannot tell whether
+        # beta_kl is a gentle regularizer or the thing that actually drives the
+        # actor. Track it separately from the PPO ratio-KL.
+        llm_kl_vals = []
+
+        for _ in range(self.K_epochs):
+            for idx in BatchSampler(SubsetRandomSampler(range(cnt)), mb_size, False):
+                idx = torch.tensor(idx, dtype=torch.long)
+
+                # P0-4: per-mini-batch advantage normalization
+                adv_mb = adv[idx]
+                adv_mb = (adv_mb - adv_mb.mean()) / (adv_mb.std(unbiased=False) + 1e-8)
+
+                # Critic update
+                critic_obs = obs_n[idx].reshape(-1, self.critic_obs_dim)
+                critic_target = vt[idx].mean(dim=1)
+                v = self.critic(critic_obs)
+                critic_loss = F.mse_loss(v, critic_target)
+
+                self.optimizer_critic.zero_grad()
+                critic_loss.backward()
+                gn_c = nn.utils.clip_grad_norm_(self.critic.parameters(), 0.5)
+                self.optimizer_critic.step()
+
+                actor_losses = []
+                kl_losses = []
+
+                for i in range(self.N):
+                    mask_i = masks_n[idx, i]
+                    a_obs = obs_n[idx, i]
+                    if self.masked_actor_input:
+                        # 2a-A1: actor sees (obs, mask), same as at sampling time
+                        a_obs = torch.cat([a_obs, mask_i], dim=-1)
+                    up, am, astd = self.actor(a_obs)
+
+                    # 2a-A2: sampling distribution = (1-alpha)*actor + alpha*prior, then masked.
+                    # log_prob MUST be recomputed from this exact distribution.
+                    probs = self._mixed_probs(up, prior_n[idx, i], mask_i)
+
+                    # Pure (masked) actor distribution, used only by the KL regularizer.
+                    actor_probs = up * mask_i
+                    row_sum = actor_probs.sum(-1, keepdim=True)
+                    fallback = (row_sum < 1e-8).float()
+                    actor_probs = actor_probs + fallback * up
+                    actor_probs = actor_probs / (actor_probs.sum(-1, keepdim=True) + 1e-8)
+
+                    ud = torch.distributions.Categorical(probs)
+                    ui = torch.round(((a_n[idx, i, 0] + 1.0) / 2.0) * (self.num_users - 1)).long()
+                    ui = torch.clamp(ui, 0, self.num_users - 1)
+                    new_lp_u = ud.log_prob(ui).unsqueeze(-1)
+
+                    cd = torch.distributions.Normal(am, astd)
+                    cont_a = torch.clamp(a_n[idx, i, 1:], -1.0 + 1e-6, 1.0 - 1e-6)
+                    z = self._atanh_clamped(cont_a)
+                    new_lp_c = self._squashed_log_prob(cd, z, cont_a)
+
+                    new_lp = torch.cat([new_lp_u, new_lp_c], dim=1)
+                    old_logp_sum = old_lp[idx, i].sum(dim=1, keepdim=True)
+                    new_logp_sum = new_lp.sum(dim=1, keepdim=True)
+
+                    log_ratio = torch.clamp(new_logp_sum - old_logp_sum, -20.0, 20.0)
+                    ratio = torch.exp(log_ratio)
+                    adv_i = adv_mb[:, i].detach()
+
+                    with torch.no_grad():
+                        diag["kl"].append(float(((ratio - 1.0) - log_ratio).mean().item()))
+                        diag["clipfrac"].append(
+                            float(((ratio - 1.0).abs() > self.epsilon).float().mean().item()))
+
+                    surr1 = ratio * adv_i
+                    surr2 = torch.clamp(ratio, 1.0 - self.epsilon, 1.0 + self.epsilon) * adv_i
+
+                    policy_loss = -torch.min(surr1, surr2).mean()
+                    ent_d = ud.entropy().mean()
+                    ent_c = cd.entropy().sum(-1).mean()
+                    with torch.no_grad():
+                        diag["ent_d"].append(float(ent_d.item()))
+                        diag["ent_c"].append(float(ent_c.item()))
+                        diag["pi_loss"].append(float(policy_loss.item()))
+                    # 2a-A4: separate entropy coefficients
+                    actor_losses.append(
+                        policy_loss - self.ent_disc_coef * ent_d - self.ent_cont_coef * ent_c)
+
+                    # ---------- LLM prior KL regularization ----------
+                    # F.kl_div(log(actor_probs), llm_prior) = KL(p_LLM || pi_actor)
+                    prior_i = prior_n[idx, i]
+                    prior_i = torch.nan_to_num(prior_i, nan=0.0, posinf=0.0, neginf=0.0)
+                    prior_i = torch.clamp(prior_i, min=0.0)
+
+                    # Apply the same UE mask so LLM will not regularize toward a masked duplicate UE.
+                    prior_i = prior_i * mask_i
+                    prior_sum = prior_i.sum(-1, keepdim=True)
+                    uniform_i = mask_i / (mask_i.sum(-1, keepdim=True) + 1e-8)
+                    prior_i = torch.where(prior_sum > 1e-8, prior_i / (prior_sum + 1e-8), uniform_i)
+
+                    kl_loss = F.kl_div(
+                        torch.log(actor_probs + 1e-8),
+                        prior_i,
+                        reduction="batchmean",
+                    )
+                    kl_losses.append(kl_loss)
+                    llm_kl_vals.append(float(kl_loss.detach().item()))
+
+                actor_loss = torch.stack(actor_losses).mean()
+                # A strict no-LLM baseline must not be regularized toward the
+                # replay buffer's uniform fallback prior.  The LLM runner is
+                # shared by all arms, so gate KL by the explicit UAV-prior
+                # enable flag rather than by whether a planner object exists.
+                if (getattr(self, "enable_prior_kl", True) and kl_losses and
+                        float(getattr(self, "beta_kl", 0.0)) > 0.0):
+                    actor_loss = actor_loss + self.beta_kl * torch.stack(kl_losses).mean()
+
+                self.optimizer_actor.zero_grad()
+                actor_loss.backward()
+                gn_a = nn.utils.clip_grad_norm_(self.actor.parameters(), 0.5)
+                self.optimizer_actor.step()
+                with torch.no_grad():
+                    diag["gn_a"].append(float(gn_a))
+                    diag["gn_c"].append(float(gn_c))
+                    diag["v_loss"].append(float(critic_loss.item()))
+
+        def _m(xs):
+            return float(np.mean(xs)) if xs else 0.0
+
+        self.last_diag = {k: (_m(v) if isinstance(v, list) else v) for k, v in diag.items()}
+        self.last_diag["n_grad_steps"] = self.K_epochs * max(1, int(np.ceil(cnt / mb_size)))
+        self.last_llm_kl = _m(llm_kl_vals)
+        self.last_diag["llm_kl"] = self.last_llm_kl
+
+
+class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
+    """Runner that uses sea_env_LLM.MultiUAVEnv and PPO_agent_LLM."""
+
+    def __init__(self, args):
+        self.args = args
+
+        # Guard: llm_warmup_episodes has contradictory semantics in the two
+        # halves of the design. sea_env_LLM stops calling the LLM once
+        # episode > warmup, while this runner keeps beta_kl = 0 for
+        # episode <= warmup. With warmup > 0 the two windows do not overlap, so
+        # you end up (a) with LLM priors but no KL, then (b) with KL pulling the
+        # actor towards a UNIFORM prior. Force 0 = LLM always on, KL annealed.
+        if getattr(args, "use_llm", False) and int(getattr(args, "llm_warmup_episodes", 0)) > 0:
+            print(f"[LLM][WARN] llm_warmup_episodes={args.llm_warmup_episodes} is incompatible with "
+                  f"the KL schedule (env stops calling the LLM after warmup, runner only starts "
+                  f"applying KL after warmup). Forcing 0 = LLM active for the whole run.")
+            args.llm_warmup_episodes = 0
+
+        self.env = MultiUAVEnv(
+            num_uavs=args.num_uavs,
+            num_users=args.num_users,
+            map_size=args.map_size,
+            max_steps=args.max_episode_steps,
+            use_local_llm=args.use_local_llm,
+            use_llm=args.use_llm,
+            use_llm_uav=getattr(args, "use_llm_uav", args.use_llm),
+            use_llm_jammer=getattr(args, "use_llm_jammer", args.use_llm),
+            llm_model=args.llm_model,
+            llm_base_url=args.llm_base_url,
+            llm_api_key_env=args.llm_api_key_env,
+            llm_update_interval=args.llm_update_interval,
+            llm_warmup_episodes=args.llm_warmup_episodes,
+            llm_max_retries=args.llm_max_retries,
+            llm_temperature=args.llm_temperature,
+            llm_max_tokens=args.llm_max_tokens,
+            llm_timeout=args.llm_timeout,
+            llm_debug=args.llm_debug,
+            llm_prior_mode=args.llm_prior_mode,
+            llm_placebo_seed=args.llm_placebo_seed,
+            llm_placebo_entropy=args.llm_placebo_entropy,
+            p_jammer_max_w=args.p_jammer_max_w,
+            bandwidth_per_uav_mhz=args.bandwidth_per_uav_mhz,
+            p_uplink_w=args.p_uplink_w,
+            noise_power_w=args.noise_power_w,
+            coastline_y_ratio=args.coastline_y_ratio,
+            freq_hz=args.freq_hz,
+            k_factor=args.k_factor,
+            epsilon_r=args.epsilon_r,
+            ground_shadowing_sigma_db=args.ground_shadowing_sigma_db,
+            v_adv=args.v_adv,
+            enable_adversary=args.enable_adversary,
+            seed=args.seed,
+            reward_weights=getattr(args, "reward_weights", None),
+            offload_range_min=getattr(args, "offload_range_min", None),
+            offload_range_max=getattr(args, "offload_range_max", None),
+            k_range_min=getattr(args, "k_range_min", None),
+            k_range_max=getattr(args, "k_range_max", None),
+        )
+
+        first = self.env.possible_agents[0]
+        args.obs_dim = self.env.observation_space(first).shape[0]
+        args.action_dim = self.env.action_space(first).shape[0]
+        args.num_uavs = self.env.N
+        # 2a-A1: actor input = obs + UE mask
+        args.masked_actor_input = bool(getattr(args, "masked_actor_input", True))
+        args.actor_obs_dim = args.obs_dim + (args.num_users if args.masked_actor_input else 0)
+
+        print(f"[DIM] obs_dim={args.obs_dim}, actor_obs_dim={args.actor_obs_dim}, "
+              f"action_dim={args.action_dim}")
+        self.agent = PPO_agent_LLM(args)
+        self.agent.enable_prior_kl = bool(getattr(args, "use_llm_uav", args.use_llm))
+        if not self.agent.enable_prior_kl:
+            self.agent.beta_kl = 0.0
+            self.agent.beta_kl_start = 0.0
+        self.buffer = base.ReplayBuffer_Multi_agent(args)
+
+        jed = self.env.get_jammer_state_dim()
+        jammer_use_llm_state = bool(args.use_llm and args.jammer_use_llm_in_state)
+        jfd = get_jammer_augmented_state_dim(jed, jammer_use_llm_state)
+        jammer_llm_prior_beta = float(args.jammer_llm_prior_beta) if args.use_llm else 0.0
+
+        print(
+            f"[TARGET] Jammer DDQN: env_state_dim={jed}, augmented_dim={jfd}, "
+            f"llm_prior_beta={jammer_llm_prior_beta}, use_llm_state={jammer_use_llm_state}"
+        )
+
+        self.jammer_agent = JammerDDQNAgent(
+            config=JammerDDQNConfig(
+                state_dim=jfd,
+                device="cpu",
+                gamma=float(getattr(args, "jammer_gamma", 0.99) or 0.99),
+                lr=args.jammer_lr,
+                batch_size=128,
+                buffer_size=100000,
+                epsilon_decay_steps=args.jammer_epsilon_decay_steps,
+                warmup_steps=args.jammer_warmup_steps,
+                train_interval=args.jammer_train_interval,
+                target_update_interval=args.jammer_target_update_interval,
+                llm_prior_beta=jammer_llm_prior_beta,
+                prior_behavior_mix=float(getattr(args, "jammer_prior_behavior_mix", 0.0)),
+                use_prior_behavior=bool(getattr(args, "jammer_use_prior_behavior", False)),
+                use_llm_in_state=jammer_use_llm_state,
+                seed=args.seed,
+                use_huber_loss=bool(int(getattr(args, "jammer_use_huber", 0) or 0)),
+                td_clamp=float(getattr(args, "jammer_td_clamp", 0.0) or 0.0),
+                reward_norm=bool(int(getattr(args, "jammer_reward_norm", 0) or 0)),
+            ),
+            action_config=JammerActionConfig(num_channels=args.num_uavs),
+        )
+
+        self.jammer_max_move = self.env.v_adv * self.env.delta_t
+        self.jammer_max_power = self.env.p_jammer_max
+        print(f"[TARGET] Jammer action_dim={self.jammer_agent.get_action_dim()}")
+
+        # ---- opponent isolation (Stage 3 of the tuning guide) ----
+        # Freezing the opponent removes its non-stationarity from the loop, so a
+        # reward/exploration ablation can be attributed to its own variable.
+        _jc = (getattr(args, "jammer_ckpt", "") or "").strip()
+        if _jc:
+            _payload = torch.load(_jc, map_location="cpu")
+            _sd = _payload.get("jammer_q", _payload) if isinstance(_payload, dict) else _payload
+            self.jammer_agent.q_net.load_state_dict(_sd)
+            self.jammer_agent.q_net.eval()
+            self.jammer_agent.target_net.load_state_dict(_sd)
+            self.jammer_agent.target_net.eval()
+            self.jammer_frozen = True
+            print(f"[JAMMER] frozen (argmax, no updates) from {_jc}")
+        self._setup_logging()
+
+    def _setup_logging(self):
+        # Reuse the original headers/writer, then rename the output files to LLM-tagged names.
+        super()._setup_logging()
+        if not getattr(self.args, "use_llm", False):
+            return
+
+        old_csv = self.csv_path
+        new_csv = old_csv.replace("MAPPO_DDQN_NoLLM_", "MAPPO_DDQN_LLM_")
+        if new_csv != old_csv:
+            os.replace(old_csv, new_csv)
+            self.csv_path = new_csv
+
+        old_link = self.link_diag_path
+        dirname = os.path.dirname(old_link)
+        basename = os.path.basename(old_link)
+        if not basename.startswith("link_diag_LLM_"):
+            new_link = os.path.join(dirname, "link_diag_LLM_" + basename[len("link_diag_"):])
+            os.replace(old_link, new_link)
+            self.link_diag_path = new_link
+
+        old_diag = getattr(self, "diag_path", "")
+        if old_diag and os.path.exists(old_diag):
+            new_diag = os.path.join(os.path.dirname(old_diag),
+                                    "diag_ppo_LLM_" + os.path.basename(old_diag)[len("diag_ppo_"):])
+            os.replace(old_diag, new_diag)
+            self.diag_path = new_diag
+
+        print(f"[LOG-LLM] episode CSV: {self.csv_path}")
+        print(f"[LOG-LLM] link CSV : {self.link_diag_path}")
+        print(f"[LOG-LLM] diag CSV : {getattr(self, 'diag_path', '')}")
+
+        # Dedicated LLM-health log. The base diag CSV has a fixed schema shared
+        # with the no-LLM runs, so the LLM-specific quantities live here.
+        base = os.path.basename(getattr(self, "diag_path", "diag_ppo_x.csv"))
+        self._llm_diag_path = os.path.join(os.path.dirname(self.csv_path),
+                                           "llm_diag_" + base[len("diag_ppo_"):])
+        self._llm_diag_f = open(self._llm_diag_path, "w", newline="", encoding="utf-8")
+        csv.writer(self._llm_diag_f).writerow([
+            "episode", "llm_kl", "beta_kl", "alpha_prior", "uav_prior_entropy",
+            "jammer_target_ch", "jammer_power", "llm_calls", "llm_ok", "llm_fail",
+        ])
+        self._llm_diag_f.flush()
+        self._llm_prior_path = os.path.join(os.path.dirname(self.csv_path),
+                                            "llm_priors.jsonl")
+        self._llm_prior_f = open(self._llm_prior_path, "w", encoding="utf-8")
+        print(f"[LOG-LLM] llm CSV  : {self._llm_diag_path}\n")
+
+    def _log_llm_health(self, episode):
+        f = getattr(self, "_llm_diag_f", None)
+        if f is None:
+            return
+        try:
+            priors = getattr(self.env, "llm_priors", {}) or {}
+            ent = float(np.mean([
+                -float(np.sum(np.clip(p, 1e-12, None) * np.log(np.clip(p, 1e-12, None))))
+                for p in priors.values()
+            ])) if priors else 0.0
+            jp = self.env.get_jammer_macro_plan() if hasattr(self.env, "get_jammer_macro_plan") else {}
+            planner = getattr(self.env, "llm_joint_planner", None)
+            csv.writer(f).writerow([
+                episode,
+                f"{float(getattr(self.agent, 'last_llm_kl', 0.0)):.6f}",
+                f"{float(getattr(self.agent, 'beta_kl', 0.0)):.6f}",
+                f"{float(getattr(self.agent, 'alpha_prior', 0.0)):.4f}",
+                f"{ent:.4f}",
+                int(jp.get("target_channel", -1)),
+                f"{float(jp.get('power', 0.0)):.3f}",
+                int(getattr(planner, "call_count", 0)),
+                int(getattr(planner, "success_count", 0)),
+                int(getattr(planner, "fail_count", 0)),
+            ])
+            f.flush()
+            pf = getattr(self, "_llm_prior_f", None)
+            if pf is not None:
+                pf.write(json.dumps({
+                    "episode": int(episode),
+                    "uav_priors": {k: np.asarray(v, dtype=float).tolist()
+                                   for k, v in priors.items()},
+                    "jammer_plan": jp,
+                    "llm_calls": int(getattr(planner, "call_count", 0)) if planner else 0,
+                    "llm_ok": int(getattr(planner, "success_count", 0)) if planner else 0,
+                    "llm_fail": int(getattr(planner, "fail_count", 0)) if planner else 0,
+                }, ensure_ascii=False) + "\n")
+                pf.flush()
+        except Exception as e:  # never let logging kill a training run
+            print(f"[LLM-DIAG] write failed: {e}")
+
+    def _on_episode_start(self, episode):
+        """During LLM warmup: action-time guidance only (beta_kl=0). After warmup: annealed beta_kl with uniform priors."""
+        self.env.set_current_episode(episode)
+        warmup = int(getattr(self.args, "llm_warmup_episodes", 0))
+        if warmup > 0 and episode <= warmup:
+            self.agent.beta_kl = 0.0
+        else:
+            self.agent.beta_kl = self.agent.beta_kl_start * max(0.1, 1 - episode / self.args.max_train_episodes)
+        if bool(getattr(self.args, "jammer_use_prior_behavior", False)):
+            horizon = max(1, int(getattr(self.args, "jammer_prior_mix_decay_episodes", 1500)))
+            progress = min(1.0, max(0.0, float(episode) / horizon))
+            start = float(getattr(self.args, "jammer_prior_behavior_mix", 0.30))
+            end = float(getattr(self.args, "jammer_prior_behavior_mix_end", 0.05))
+            self.jammer_agent.set_prior_behavior_mix(start + (end - start) * progress)
+        self._log_llm_health(episode)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=str, default="", help="YAML config file.")
+    parser.add_argument("--output_dir", type=str, default="", help="Directory for CSVs/logs. Overrides --log_path.")
+    parser.add_argument("--run_id", type=str, default="", help="Optional run identifier.")
+    parser.add_argument("--log_path", type=str, default="./logs_sea_llm")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--device", type=str, default="cuda:0")
+
+    # Scene parameters
+    parser.add_argument("--num_uavs", type=int, default=4)
+    parser.add_argument("--num_users", type=int, default=25)
+    parser.add_argument("--map_size", type=int, default=600)
+    parser.add_argument("--max_train_episodes", type=int, default=2000)
+    parser.add_argument("--max_episode_steps", type=int, default=80)
+    parser.add_argument("--p_jammer_max_w", type=float, default=1.0)
+    parser.add_argument("--jammer_mode", type=str, default="ddqn", choices=["none", "fixed", "random", "ddqn"])
+    parser.add_argument("--bandwidth_per_uav_mhz", type=float, default=10.0)
+    parser.add_argument("--p_uplink_w", type=float, default=1.0)
+    parser.add_argument("--noise_power_w", type=float, default=1e-13)
+    parser.add_argument("--coastline_y_ratio", type=float, default=0.5)
+    parser.add_argument("--freq_hz", type=float, default=2.4e9)
+    parser.add_argument("--k_factor", type=float, default=31.3)
+    parser.add_argument("--epsilon_r", type=float, default=80.0)
+    parser.add_argument("--ground_shadowing_sigma_db", type=float, default=4.0)
+    parser.add_argument("--v_adv", type=float, default=5.0)
+    parser.add_argument("--enable_adversary", default=True, action="store_true")
+    parser.add_argument("--no_adversary", dest="enable_adversary", action="store_false")
+
+    # MAPPO parameters
+    parser.add_argument("--lr_actor", type=float, default=2.2e-5)
+    parser.add_argument("--lr_critic", type=float, default=5.0e-5)
+    # Cosine-annealing floor (see train_mappo_sea_noLLM). Defaults reproduce the
+    # old hard-coded 1e-5/1e-6; scale together with lr_actor/lr_critic in a sweep.
+    parser.add_argument("--lr_actor_min", type=float, default=1e-5)
+    parser.add_argument("--lr_critic_min", type=float, default=1e-6)
+    parser.add_argument("--hidden_sizes", type=int, nargs=2, default=[256, 256])
+    parser.add_argument("--gamma", type=float, default=0.97)
+    parser.add_argument("--lamda", type=float, default=0.90)
+    parser.add_argument("--epsilon", type=float, default=0.1)
+    parser.add_argument("--rollout_episodes", type=int, default=5)
+    parser.add_argument("--K_epochs", type=int, default=3)
+    parser.add_argument("--entropy_coef", type=float, default=0.011)
+    parser.add_argument("--mini_batch_size", type=int, default=64)
+    parser.add_argument("--beta_kl", type=float, default=0.3)
+    parser.add_argument("--alpha_prior", type=float, default=0.0,
+                        help="Action-time mixing weight for LLM UAV priors (0 = no LLM guidance during action selection).")
+    parser.add_argument("--uav_prior_mode", type=str, default="kl_regularization",
+                        choices=["kl_regularization", "behavior_mixture"],
+                        help="Default V11 uses KL regularization. behavior_mixture is an explicit ablation.")
+
+    # Jammer DDQN parameters
+    parser.add_argument("--jammer_lr", type=float, default=3.0e-5)
+    parser.add_argument("--jammer_train_interval", type=int, default=1)
+    parser.add_argument("--jammer_warmup_steps", type=int, default=800)
+    parser.add_argument("--jammer_target_update_interval", type=int, default=300)
+    parser.add_argument("--jammer_epsilon_decay_steps", type=int, default=-1)
+    # Phase-2b numeric-stability switches (default OFF -> legacy behaviour)
+    parser.add_argument("--jammer_use_huber", type=int, default=0)
+    parser.add_argument("--jammer_td_clamp", type=float, default=0.0)
+    parser.add_argument("--jammer_reward_norm", type=int, default=0)
+    parser.add_argument("--jammer_gamma", type=float, default=0.99)
+    # Opponent isolation: load a trained DDQN and keep it fixed (argmax, no
+    # gradient updates). Empty string keeps joint training exactly as before.
+    parser.add_argument("--jammer_ckpt", type=str, default="",
+                        help="path to a ckpt_ep*.pt; loads jammer_q and freezes it")
+
+    # LLM parameters
+    parser.add_argument("--use_llm", action="store_true", help="Enable LLM assistance for UAV and Jammer.")
+    parser.add_argument("--use_llm_uav", action="store_true", help="Enable the UAV part of the joint LLM prior.")
+    parser.add_argument("--use_llm_jammer", action="store_true", help="Enable the jammer part of the joint LLM prior.")
+    parser.add_argument("--use_local_llm", action="store_true", help="Use local Ollama-compatible LLM.")
+    parser.add_argument("--llm_model", type=str, default="gpt-4o-mini")
+    parser.add_argument("--llm_base_url", type=str, default="")
+    parser.add_argument("--llm_api_key_env", type=str, default="OPENAI_API_KEY")
+    parser.add_argument("--llm_update_interval", type=int, default=20)
+    parser.add_argument("--llm_warmup_episodes", type=int, default=0,
+                        help="Number of initial episodes to use LLM priors; 0 means always use LLM if enabled.")
+    parser.add_argument("--llm_max_retries", type=int, default=3)
+    parser.add_argument("--llm_temperature", type=float, default=0.2)
+    parser.add_argument("--llm_max_tokens", type=int, default=2600)
+    parser.add_argument("--llm_timeout", type=float, default=60.0)
+    parser.add_argument("--llm_debug", default=True, action="store_true")
+    parser.add_argument("--no_llm_debug", dest="llm_debug", action="store_false")
+
+    # Ablation control: does the gain come from LLM *information*, or merely from
+    # having a concentrated prior channel wired into the actor at all?
+    #   real    -- priors come from the LLM (unchanged legacy behaviour)
+    #   placebo -- priors are Dirichlet draws matched to the real prior's
+    #              entropy distribution: same sharpness, zero information.
+    #              No API call is made, alpha_prior / beta_kl are untouched.
+    parser.add_argument("--llm_prior_mode", type=str, default="real",
+                        choices=["real", "placebo"],
+                        help="'placebo' replaces LLM priors with entropy-matched random "
+                             "Dirichlet priors to ablate the informational content.")
+    parser.add_argument("--llm_placebo_seed", type=int, default=0,
+                        help="Seed for the placebo prior stream (per-episode RNG).")
+    parser.add_argument("--llm_placebo_entropy", type=float, default=-1.0,
+                        help="<0: draw target entropy from the empirical grid of the real "
+                             "priors; >=0: pin it to this value (sensitivity check).")
+
+    # Jammer LLM fusion
+    parser.add_argument("--jammer_llm_prior_beta", type=float, default=0.3)
+    parser.add_argument("--jammer_prior_behavior_mix", type=float, default=0.3)
+    parser.add_argument("--jammer_prior_behavior_mix_end", type=float, default=0.05)
+    parser.add_argument("--jammer_prior_mix_decay_episodes", type=int, default=1500)
+    parser.add_argument("--jammer_use_prior_behavior", action="store_true")
+    parser.add_argument("--jammer_use_llm_in_state", default=False, action="store_true")
+    parser.add_argument("--no_jammer_use_llm_in_state", dest="jammer_use_llm_in_state", action="store_false")
+
+    # Compatibility training-flow args
+    parser.set_defaults(use_staged_training=False)
+    parser.add_argument("--no_staged_training", dest="use_staged_training", action="store_false")
+    parser.add_argument("--use_staged_training", dest="use_staged_training", action="store_true")
+    parser.add_argument("--phase1_episodes", type=int, default=300)
+    parser.add_argument("--phase2_episodes", type=int, default=700)
+    parser.add_argument("--phase3_episodes", type=int, default=1100)
+    parser.add_argument("--alternate_period", type=int, default=20)
+    parser.add_argument("--print_every", type=int, default=20)
+
+    # Stage-1: reward scaling (L-6) + PPO diagnostics (P2)
+    parser.add_argument("--reward_scaling", default=False, action="store_true",
+                        help="Divide reward by EMA std of discounted returns.")
+    parser.add_argument("--no_reward_scaling", dest="reward_scaling", action="store_false")
+    parser.add_argument("--reward_scale_ema", type=float, default=0.05,
+                        help="EMA coefficient for the running return std.")
+
+    # Stage-2a: mask-aware actor + split entropy coefficients
+    parser.add_argument("--masked_actor_input", default=True, action="store_true",
+                        help="Feed the per-agent UE mask into the actor (2a-A1).")
+    parser.add_argument("--no_masked_actor_input", dest="masked_actor_input", action="store_false")
+    parser.add_argument("--entropy_coef_disc", type=float, default=None,
+                        help="Entropy coefficient for the discrete UE head (2a-A4).")
+    parser.add_argument("--entropy_coef_cont", type=float, default=None,
+                        help="Entropy coefficient for the continuous head (2a-A4).")
+
+    # Stage-2b L-1: explicit action-range mapping (leave unset for legacy sigmoid)
+    parser.add_argument("--offload_range_min", type=float, default=None,
+                        help="Lower bound of the offload-ratio range (L-1).")
+    parser.add_argument("--offload_range_max", type=float, default=None,
+                        help="Upper bound of the offload-ratio range (L-1).")
+    parser.add_argument("--k_range_min", type=int, default=None,
+                        help="Lower bound of semantic_k (L-1).")
+    parser.add_argument("--k_range_max", type=int, default=None,
+                        help="Upper bound of semantic_k (L-1).")
+
+    # Quick-validation infrastructure (default off = bit-identical to previous runs)
+    parser.add_argument("--reset_seed_stride", type=int, default=0,
+                        help=">0: env.reset(seed=seed+episode*stride) so every arm sees identical "
+                             "UE layouts / task draws in episode k (paired A/B comparison).")
+    parser.add_argument("--save_ckpt_every", type=int, default=0,
+                        help=">0: torch.save(actor, critic, jammer) every N episodes for warm-start A/B.")
+    parser.add_argument("--ckpt_dir", type=str, default="",
+                        help="Directory for checkpoints (default: <output_dir>/ckpt).")
+    parser.add_argument("--stop_after_episodes", type=int, default=0,
+                        help=">0: break out of the episode loop early (keeps the lr schedule of the "
+                             "full run, so short A/B arms behave like the real one).")
+
+    # Logging compatibility
+    parser.add_argument("--log_interval", type=int, default=20)
+    parser.add_argument("--smooth_window", type=int, default=50)
+    return parser
+
+
+def load_args():
+    parser = build_parser()
+
+    # Two-pass parsing: YAML defaults first, CLI overrides second.
+    pre_args, _ = parser.parse_known_args()
+    cfg = {}
+    reward_weights = None
+
+    if pre_args.config and os.path.exists(pre_args.config):
+        with open(pre_args.config, "r", encoding="utf-8") as f:
+            loaded = yaml.safe_load(f) or {}
+        for k, v in loaded.items():
+            if isinstance(v, dict):
+                if k == "reward_weights":
+                    reward_weights = v
+                continue
+            cfg[k] = v
+
+    known_dests = {action.dest for action in parser._actions}
+    parser.set_defaults(**{k: v for k, v in cfg.items() if k in known_dests})
+
+    args = parser.parse_args()
+    args.reward_weights = reward_weights
+
+    if args.output_dir:
+        out_path = Path(args.output_dir)
+        out_path.mkdir(parents=True, exist_ok=True)
+        args.log_path = str(out_path)
+
+    if args.jammer_epsilon_decay_steps <= 0:
+        args.jammer_epsilon_decay_steps = 80000
+
+    return args
+
+
+if __name__ == "__main__":
+    args = load_args()
+
+    if args.config:
+        print(f"[CONFIG] loaded config: {args.config}")
+    if args.run_id:
+        print(f"[RUN_ID] {args.run_id}")
+
+    base.set_global_seeds(args.seed)
+
+    print(f"Global seed = {args.seed}")
+    print("Training mode = standard_joint_only (no staged training)")
+    print(f"LLM enabled = {args.use_llm}")
+    print(f"LLM model = {args.llm_model}")
+    print(f"LLM update interval = {args.llm_update_interval}")
+    print(f"LLM warmup episodes = {args.llm_warmup_episodes}")
+    print(f"UAV beta_kl = {args.beta_kl if args.use_llm_uav else 0.0} (effective)")
+    print(f"UAV alpha_prior = {args.alpha_prior}")
+    print(f"LLM prior source mode = {args.llm_prior_mode}"
+          + (f" (placebo entropy={'empirical grid' if args.llm_placebo_entropy < 0 else f'{args.llm_placebo_entropy:.3f}'}"
+             f", seed={args.llm_placebo_seed})" if args.llm_prior_mode == "placebo" else ""))
+    print(f"UAV prior injection = {args.uav_prior_mode} (KL is regularization; behavior_mixture is ablation)")
+    print(f"Jammer LLM prior beta = {args.jammer_llm_prior_beta if args.use_llm_jammer else 0.0}")
+    print(f"Actor lr = {args.lr_actor}")
+    print(f"Critic lr = {args.lr_critic}")
+    print(f"Jammer lr = {args.jammer_lr}")
+    print(f"Jammer warmup_steps = {args.jammer_warmup_steps}")
+    print(f"Jammer epsilon_decay_steps = {args.jammer_epsilon_decay_steps}")
+    print(f"Output dir = {args.log_path}")
+
+    Runner_MAPPO_UAV_LLM(args).run()

@@ -1,0 +1,211 @@
+"""Run the copied V11 entrypoint from the nested protocol configuration.
+
+The adapter keeps the experiment protocol readable while translating only the
+arguments understood by the legacy training entrypoint. It never mutates the
+protocol file and writes the resolved configuration into the run directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+CONFIG = ROOT / "configs" / "main.yaml"
+
+
+def _flag(args: list[str], name: str, value) -> None:
+    if isinstance(value, bool):
+        if value:
+            args.append(f"--{name}")
+        return
+    args.extend([f"--{name}", str(value)])
+
+
+def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
+    scene = cfg["scene"]
+    algo = cfg["algorithm"]
+    llm = cfg["llm"]
+    train = cfg["training"]
+    jammer = cfg["jammer_training"]
+
+    resolved_path = output_dir / "resolved_runner.yaml"
+    reward_cfg = dict(cfg["reward"])
+    # The environment's canonical field is uppercase REWARD_VERSION.  Keep the
+    # YAML user-facing spelling lowercase, but normalize it in the resolved
+    # runner config so the intended reward branch is actually selected.
+    if "reward_version" in reward_cfg and "REWARD_VERSION" not in reward_cfg:
+        reward_cfg["REWARD_VERSION"] = reward_cfg["reward_version"]
+    reward_cfg.pop("reward_version", None)
+
+    flat = {
+        "num_uavs": scene["num_uavs"], "num_users": scene["num_users"],
+        "map_size": scene["map_size_m"], "max_episode_steps": scene["max_episode_steps"],
+        "max_train_episodes": train["max_train_episodes"],
+        "save_ckpt_every": cfg["logging"]["checkpoint_interval_episodes"],
+        "jammer_mode": scene["jammer_mode"], "enable_adversary": scene["enable_adversary"],
+        "bandwidth_per_uav_mhz": scene["bandwidth_per_uav_mhz"],
+        "p_uplink_w": scene["uplink_power_w"], "noise_power_w": scene["noise_power_w"],
+        "coastline_y_ratio": scene["coastline_y_ratio"], "freq_hz": scene["carrier_frequency_hz"],
+        "k_factor": scene["rician_k_factor"], "epsilon_r": scene["dielectric_constant"],
+        "ground_shadowing_sigma_db": scene["ground_shadowing_sigma_db"],
+        "v_adv": scene["jammer_max_speed_mps"],
+        "offload_range_min": scene["offload_range_min"],
+        "offload_range_max": scene["offload_range_max"],
+        "k_range_min": scene["semantic_k_min"],
+        "k_range_max": scene["semantic_k_max"],
+        "gamma": train["gamma"], "lamda": train["gae_lambda"],
+        "epsilon": train["ppo_clip"], "K_epochs": train["ppo_epochs"],
+        "rollout_episodes": train["rollout_episodes"], "mini_batch_size": train["mini_batch_size"],
+        "lr_actor": train["actor_lr"], "lr_critic": train["critic_lr"],
+        "entropy_coef_disc": train["entropy_coef_discrete"],
+        "entropy_coef_cont": train["entropy_coef_continuous"],
+        "jammer_gamma": jammer["gamma"], "jammer_lr": jammer["learning_rate"],
+        "jammer_warmup_steps": jammer["warmup_steps"],
+        "jammer_target_update_interval": jammer["target_update_interval"],
+        "jammer_epsilon_decay_steps": jammer["epsilon_decay_steps"],
+        "jammer_use_huber": int(jammer["huber_loss"]), "jammer_td_clamp": jammer["td_error_clamp"],
+        "uav_prior_mode": algo["uav_prior_mode"], "beta_kl": algo["uav_prior_beta_start"],
+        "llm_update_interval": llm["refresh_interval_slots"], "llm_model": llm["model"],
+        "llm_temperature": llm["temperature"], "llm_max_retries": llm["max_retries"],
+        "llm_max_tokens": llm["max_tokens"], "llm_timeout": llm["timeout_s"],
+        "jammer_llm_prior_beta": algo["jammer_prior_mix_start"],
+        "jammer_prior_behavior_mix": algo["jammer_prior_mix_start"],
+        "jammer_use_prior_behavior": bool(llm["use_llm_jammer"]),
+        "jammer_prior_behavior_mix_end": algo["jammer_prior_mix_end"],
+        "jammer_prior_mix_decay_episodes": algo["jammer_prior_mix_decay_episodes"],
+        "use_llm": bool(llm["use_llm_uav"] or llm["use_llm_jammer"]),
+        "reward_weights": reward_cfg,
+    }
+    resolved_path.write_text(yaml.safe_dump(flat, sort_keys=False), encoding="utf-8")
+
+    cmd = [sys.executable, str(SRC / "mappo_train_v17_LLM.py"),
+           "--config", str(resolved_path), "--output_dir", str(output_dir)]
+    mapping = {
+        "num_uavs": scene["num_uavs"],
+        "num_users": scene["num_users"],
+        "map_size": scene["map_size_m"],
+        "max_episode_steps": scene["max_episode_steps"],
+        "jammer_mode": scene["jammer_mode"],
+        "enable_adversary": scene["enable_adversary"],
+        "bandwidth_per_uav_mhz": scene["bandwidth_per_uav_mhz"],
+        "p_uplink_w": scene["uplink_power_w"],
+        "noise_power_w": scene["noise_power_w"],
+        "coastline_y_ratio": scene["coastline_y_ratio"],
+        "freq_hz": scene["carrier_frequency_hz"],
+        "k_factor": scene["rician_k_factor"],
+        "epsilon_r": scene["dielectric_constant"],
+        "ground_shadowing_sigma_db": scene["ground_shadowing_sigma_db"],
+        "v_adv": scene["jammer_max_speed_mps"],
+        "offload_range_min": scene["offload_range_min"],
+        "offload_range_max": scene["offload_range_max"],
+        "k_range_min": scene["semantic_k_min"],
+        "k_range_max": scene["semantic_k_max"],
+        "max_train_episodes": train["max_train_episodes"],
+        "save_ckpt_every": cfg["logging"]["checkpoint_interval_episodes"],
+        "gamma": train["gamma"],
+        "lamda": train["gae_lambda"],
+        "epsilon": train["ppo_clip"],
+        "K_epochs": train["ppo_epochs"],
+        "rollout_episodes": train["rollout_episodes"],
+        "mini_batch_size": train["mini_batch_size"],
+        "lr_actor": train["actor_lr"],
+        "lr_critic": train["critic_lr"],
+        "entropy_coef_disc": train["entropy_coef_discrete"],
+        "entropy_coef_cont": train["entropy_coef_continuous"],
+        "jammer_gamma": jammer["gamma"],
+        "jammer_lr": jammer["learning_rate"],
+        "jammer_warmup_steps": jammer["warmup_steps"],
+        "jammer_target_update_interval": jammer["target_update_interval"],
+        "jammer_epsilon_decay_steps": jammer["epsilon_decay_steps"],
+        "jammer_use_huber": int(jammer["huber_loss"]),
+        "jammer_td_clamp": jammer["td_error_clamp"],
+        "uav_prior_mode": algo["uav_prior_mode"],
+        "beta_kl": algo["uav_prior_beta_start"],
+        "llm_update_interval": llm["refresh_interval_slots"],
+        "llm_model": llm["model"],
+        "llm_temperature": llm["temperature"],
+        "llm_max_retries": llm["max_retries"],
+        "llm_max_tokens": llm["max_tokens"],
+        "llm_timeout": llm["timeout_s"],
+        "jammer_llm_prior_beta": algo["jammer_prior_mix_start"],
+        "jammer_prior_behavior_mix": algo["jammer_prior_mix_start"],
+        "jammer_use_prior_behavior": bool(llm["use_llm_jammer"]),
+        "jammer_prior_behavior_mix_end": algo["jammer_prior_mix_end"],
+        "jammer_prior_mix_decay_episodes": algo["jammer_prior_mix_decay_episodes"],
+    }
+    for name, value in mapping.items():
+        _flag(cmd, name, value)
+
+    if llm["use_llm_uav"] or llm["use_llm_jammer"]:
+        cmd.append("--use_llm")
+    if llm["use_llm_uav"]:
+        cmd.append("--use_llm_uav")
+    if llm["use_llm_jammer"]:
+        cmd.append("--use_llm_jammer")
+    if seed is not None:
+        _flag(cmd, "seed", seed)
+
+    return cmd
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path, default=CONFIG)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--episodes", type=int, default=None)
+    parser.add_argument("--max-steps", type=int, default=None)
+    parser.add_argument("--no-llm", action="store_true")
+    parser.add_argument("--uav-only-llm", action="store_true")
+    parser.add_argument("--jammer-only-llm", action="store_true")
+    parser.add_argument("--jammer-ckpt", type=Path, default=None)
+    args = parser.parse_args()
+
+    # The training subprocess runs with ``cwd=research_v11/src``.  Resolve the
+    # user-facing output directory before building the command so CSV/log paths
+    # never silently land under ``src/research_v11`` when a relative path is
+    # supplied.
+    args.output_dir = args.output_dir.resolve()
+    args.config = args.config.resolve()
+
+    cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    if args.episodes is not None:
+        cfg["training"]["max_train_episodes"] = args.episodes
+    if args.max_steps is not None:
+        cfg["scene"]["max_episode_steps"] = args.max_steps
+    if args.no_llm:
+        cfg["llm"]["use_llm_uav"] = False
+        cfg["llm"]["use_llm_jammer"] = False
+    if args.uav_only_llm:
+        cfg["llm"]["use_llm_uav"] = True
+        cfg["llm"]["use_llm_jammer"] = False
+    if args.jammer_only_llm:
+        cfg["llm"]["use_llm_uav"] = False
+        cfg["llm"]["use_llm_jammer"] = True
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / "protocol_resolved.json").write_text(
+        json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(SRC) + (os.pathsep + existing if existing else "")
+    command = build_command(cfg, args.output_dir, args.seed)
+    if args.jammer_ckpt is not None:
+        ckpt = args.jammer_ckpt
+        if not ckpt.is_absolute():
+            ckpt = (Path.cwd() / ckpt).resolve()
+        command.extend(["--jammer_ckpt", str(ckpt)])
+    return subprocess.call(command, cwd=str(SRC), env=env)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
