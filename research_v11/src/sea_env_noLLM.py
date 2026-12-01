@@ -287,6 +287,7 @@ class MultiUAVEnv(gym.Env):
         self.jammer_reward_w_high_power = 0.03
         self.jammer_reward_w_power_cost = 0.005
         self.jammer_reward_w_signed_ssr = 0.0
+        self.jammer_reward_disable_ssr = 0.0
         self.jammer_target_phi_b_delta_ref_msuts = 0.25
         self.jammer_system_phi_b_delta_ref_msuts = 0.80
         self.jammer_ssr_delta_ref_msuts = 0.80
@@ -316,6 +317,7 @@ class MultiUAVEnv(gym.Env):
         self._REWARD_WEIGHT_NAMES = [
             "jammer_reward_w_high_power", "jammer_reward_w_power_cost",
             "jammer_reward_w_signed_ssr",
+            "jammer_reward_disable_ssr",
             # Chapter 4 Eq. (4-12): rho in [0,1] is the residual (un-suppressed)
             # fraction of jammer power seen at Eve.  rho=1.0 means Eve performs no
             # interference rejection; rho=0 means perfect suppression.  This is a
@@ -620,7 +622,11 @@ class MultiUAVEnv(gym.Env):
         target_phi_term = 0.50 * float(np.tanh(max(0.0, target_phi_b_delta_msuts) / max(target_phi_ref, 1e-9)))
         system_phi_term = 0.20 * float(np.tanh(max(0.0, system_phi_b_delta_msuts) / max(system_phi_ref, 1e-9)))
         signed_ssr_w = float(getattr(self, "jammer_reward_w_signed_ssr", 0.0))
-        if signed_ssr_w > 0.0:
+        disable_ssr = float(getattr(self, "jammer_reward_disable_ssr", 0.0)) > 0.5
+        if disable_ssr:
+            ssr_delta_term = 0.0
+            reward_mode = "v19_bob_physical_only"
+        elif signed_ssr_w > 0.0:
             ssr_delta_term = signed_ssr_w * float(np.tanh(
                 system_ssr_delta_msuts / max(ssr_delta_ref, 1e-9)))
             reward_mode = "v18_ch4_signed_ssr"

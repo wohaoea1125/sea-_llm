@@ -176,6 +176,8 @@ def main() -> int:
     parser.add_argument("--jammer-lr", type=float, default=None)
     parser.add_argument("--reset-seed-stride", type=int, default=None)
     parser.add_argument("--jammer-signed-ssr-weight", type=float, default=None)
+    parser.add_argument("--jammer-disable-ssr", action="store_true",
+                        help="Controlled ablation: remove SSR from jammer reward; keep Bob/JSR/INR terms.")
     parser.add_argument(
         "--ssr-weight", type=float, default=None,
         help="Override reward.W_V4_SSR for a controlled reward-calibration run.",
@@ -228,6 +230,8 @@ def main() -> int:
         cfg["reward"]["jammer_reward_w_signed_ssr"] = float(
             args.jammer_signed_ssr_weight
         )
+    if args.jammer_disable_ssr:
+        cfg["reward"]["jammer_reward_disable_ssr"] = 1.0
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
