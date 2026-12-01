@@ -7,6 +7,8 @@ scene:
   num_users: 25
   map_size_m: 600
   coastline_y_ratio: 0.5
+  # Historical V11 geometry; diagnostic scans may override this per run.
+  eve_zone_mode: coastal_land
   max_episode_steps: 80
   slot_duration_s: 1.0
   uav_max_speed_mps: 15.0

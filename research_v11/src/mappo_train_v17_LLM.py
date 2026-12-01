@@ -263,6 +263,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             offload_range_max=getattr(args, "offload_range_max", None),
             k_range_min=getattr(args, "k_range_min", None),
             k_range_max=getattr(args, "k_range_max", None),
+            eve_zone_mode=getattr(args, "eve_zone_mode", "coastal_land"),
         )
 
         first = self.env.possible_agents[0]
@@ -462,6 +463,8 @@ def build_parser():
     parser.add_argument("--p_uplink_w", type=float, default=1.0)
     parser.add_argument("--noise_power_w", type=float, default=1e-13)
     parser.add_argument("--coastline_y_ratio", type=float, default=0.5)
+    parser.add_argument("--eve_zone_mode", type=str, default="coastal_land",
+                        choices=["coastal_land", "sea", "far_land"])
     parser.add_argument("--freq_hz", type=float, default=2.4e9)
     parser.add_argument("--k_factor", type=float, default=31.3)
     parser.add_argument("--epsilon_r", type=float, default=80.0)

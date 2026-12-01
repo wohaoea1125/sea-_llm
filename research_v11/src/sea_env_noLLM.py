@@ -155,7 +155,8 @@ class MultiUAVEnv(gym.Env):
                  v_adv=1.0, enable_adversary=True, seed=None,
                  reward_weights=None,
                  offload_range_min=None, offload_range_max=None,
-                 k_range_min=None, k_range_max=None):
+                 k_range_min=None, k_range_max=None,
+                 eve_zone_mode="coastal_land"):
         super().__init__()
         print("=" * 65)
         print("[INFO] MultiUAVEnv No-LLM v9-stable")
@@ -191,6 +192,9 @@ class MultiUAVEnv(gym.Env):
         # feature in [0, 1] for the configured horizon.
         self.task_obs_ref = max(self.PER_STEP_TASK_MAX * self.T, self.PER_STEP_TASK_MAX)
         self.coastline_y = float(coastline_y_ratio) * self.ground_length
+        self.eve_zone_mode = str(eve_zone_mode)
+        if self.eve_zone_mode not in {"coastal_land", "sea", "far_land"}:
+            raise ValueError("eve_zone_mode must be coastal_land, sea, or far_land")
         self.user_region = np.zeros(self.M, dtype=np.int64)
         self.eve_rx_gain_db = -20.0
         self.eve_rx_gain_linear = 10.0 ** (self.eve_rx_gain_db / 10.0)
@@ -418,6 +422,17 @@ class MultiUAVEnv(gym.Env):
         # that any caller who did not pass a weight dict got an object that crashed
         # on the very first reset() -- a fragility with no upside.
         self._apply_reward_weights(reward_weights or {})
+
+    def _eve_bounds(self):
+        """Return Eve's configured x/y sampling and motion bounds."""
+        x0, x1 = 0.2 * self.ground_width, 0.8 * self.ground_width
+        if self.eve_zone_mode == "sea":
+            y0, y1 = self.coastline_y, self.ground_length
+        elif self.eve_zone_mode == "far_land":
+            y0, y1 = 0.0, max(0.0, self.coastline_y - 100.0)
+        else:
+            y0, y1 = max(0.0, self.coastline_y - 50.0), self.coastline_y
+        return x0, x1, y0, y1
 
     def _apply_reward_weights(self, reward_weights):
         """Apply externally supplied reward weights while keeping defaults for unknown keys."""
@@ -816,14 +831,15 @@ class MultiUAVEnv(gym.Env):
         self.loc_jammer = np.array([self.rng.uniform(0.2*self.ground_width, 0.8*self.ground_width),
                                     self.rng.uniform(max(0.0, self.coastline_y-50.0), self.coastline_y)], dtype=np.float64)
 
+        ex0, ex1, ey0, ey1 = self._eve_bounds()
         for _ in range(200):
-            eve = np.array([self.rng.uniform(0.2*self.ground_width, 0.8*self.ground_width),
-                            self.rng.uniform(max(0.0, self.coastline_y-50.0), self.coastline_y)], dtype=np.float64)
+            eve = np.array([self.rng.uniform(ex0, ex1),
+                            self.rng.uniform(ey0, ey1)], dtype=np.float64)
             if np.linalg.norm(eve - self.loc_jammer) > 100.0:
                 self.loc_eve = eve
                 break
         else:
-            self.loc_eve = np.array([0.8*self.ground_width, self.coastline_y], dtype=np.float64)
+            self.loc_eve = np.array([0.8*self.ground_width, ey1], dtype=np.float64)
 
         self.p_jammer_t = 0.0
         self.task_list = np.zeros(self.M, dtype=np.float64)
@@ -849,8 +865,9 @@ class MultiUAVEnv(gym.Env):
 
         th = self.rng.uniform(0.0, 2.0*math.pi)
         de = self.rng.uniform(0.0, 1.5*self.delta_t)
-        self.loc_eve[0] = float(np.clip(self.loc_eve[0] + math.cos(th)*de, 0.2*self.ground_width, 0.8*self.ground_width))
-        self.loc_eve[1] = float(np.clip(self.loc_eve[1] + math.sin(th)*de, max(0.0, self.coastline_y-50.0), self.coastline_y))
+        ex0, ex1, ey0, ey1 = self._eve_bounds()
+        self.loc_eve[0] = float(np.clip(self.loc_eve[0] + math.cos(th)*de, ex0, ex1))
+        self.loc_eve[1] = float(np.clip(self.loc_eve[1] + math.sin(th)*de, ey0, ey1))
 
     def _decode_ue_selection(self, v):
         return int(np.clip(round(((float(v)+1.0)/2.0)*(self.M-1)), 0, self.M-1))
