@@ -86,11 +86,14 @@ reward:
   W_V11: 1.0
   uav_v11_sim_w: 1.5
   uav_v11_sim_span: 0.09
-  # The no-k ablation completed on 2026-12-01 and lost 44.6% SSR.  Restore the
-  # soft constraint for the primary protocol; the ablation's resolved config
-  # remains archived in its run directory.
-  uav_v11_k_w: 0.30
-  W_V4_SSR: 1.0
+  # k remains a free semantic-code action in the physically valid range 1..20.
+  # Do not add an empirical high-k penalty unless the system model supplies an
+  # explicit bandwidth, latency, compute, or energy cost for it.
+  uav_v11_k_w: 0.0
+  # Seed-0 calibration (W_SSR=1.0/1.5/2.0) selected 1.5 as the balanced
+  # operating point: 2.0 gained little extra SSR but further worsened delay,
+  # completion ratio, and semantic similarity.  Confirm across seeds later.
+  W_V4_SSR: 1.5
   W_V4_THR: 1.0
   # Delay is encoded once through the per-link deadline gate below.  Keeping
   # the independent linear delay objective at zero avoids double-counting the
@@ -98,7 +101,7 @@ reward:
   W_V4_DLY: 0.0
   W_V4_SIM: 6.0
   W_V4_BATT: 1.0
-  W_V4_K: 0.45
+  W_V4_K: 0.0
   uav_v4_ssr_ref_msuts: 0.30
   uav_v4_delay_ref_s: 0.5
   uav_v4_sim_floor: 0.91

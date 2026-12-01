@@ -168,6 +168,14 @@ def main() -> int:
     parser.add_argument("--uav-only-llm", action="store_true")
     parser.add_argument("--jammer-only-llm", action="store_true")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
+    parser.add_argument(
+        "--ssr-weight", type=float, default=None,
+        help="Override reward.W_V4_SSR for a controlled reward-calibration run.",
+    )
+    parser.add_argument(
+        "--disable-k-penalty", action="store_true",
+        help="Set both V4 and V11 high-k reward penalties to zero; k still spans 1..20.",
+    )
     args = parser.parse_args()
 
     # The training subprocess runs with ``cwd=research_v11/src``.  Resolve the
@@ -191,6 +199,13 @@ def main() -> int:
     if args.jammer_only_llm:
         cfg["llm"]["use_llm_uav"] = False
         cfg["llm"]["use_llm_jammer"] = True
+    if args.ssr_weight is not None:
+        if args.ssr_weight <= 0.0:
+            parser.error("--ssr-weight must be positive")
+        cfg["reward"]["W_V4_SSR"] = float(args.ssr_weight)
+    if args.disable_k_penalty:
+        cfg["reward"]["W_V4_K"] = 0.0
+        cfg["reward"]["uav_v11_k_w"] = 0.0
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
