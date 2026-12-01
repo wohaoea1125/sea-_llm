@@ -139,3 +139,48 @@ of the earlier flat curves.
 - Do not yet treat the inherited V3-trained jammer checkpoint as the final
   paper opponent; retrain a corrected-protocol jammer after the UAV baseline is
   stabilized.
+
+## 2026-12-01 — stage1_uav_frozen_gate_nok_seed0
+
+### Protocol
+
+- Same seed, fixed jammer, 500 episodes and deadline-gated V4/V11 reward as
+  `stage1_uav_frozen_gate_seed0`.
+- Single intended ablation: remove the semantic-k constraint
+  (`W_V4_K=0`, `uav_v11_k_w=0`).
+
+### Verification
+
+- Completed 500/500 episodes; health status `PASS`.
+- No core NaN/Inf or runtime exception.
+- Final-20-update PPO diagnostics remained healthy: value loss 4.48,
+  approximate KL 0.0031, clip fraction 0.0757, discrete entropy 2.03.
+
+### Paired physical-metric comparison
+
+Last-50 means (raw rewards are not directly comparable because the reward
+definition changed):
+
+| Metric | With k constraint | No k constraint | No-k change |
+|---|---:|---:|---:|
+| Completion rate | 0.934 | 0.904 | -0.030 |
+| Mean delay (s) | 0.189 | 0.198 | +0.009 |
+| Semantic similarity | 0.914 | 0.947 | +0.033 |
+| SSR (Msuts/s) | 2.577 | 1.428 | -44.6% |
+| Mean semantic k | 8.41 | 14.11 | +5.70 |
+| Mean offload ratio | 0.814 | 0.831 | +0.017 |
+
+Removing the constraint caused the policy to choose substantially larger k,
+which improved semantic similarity but sharply reduced security semantic rate
+and slightly worsened completion/delay. The higher raw UAV reward is partly a
+mechanical consequence of deleting a negative reward term and is not evidence
+of a superior multi-objective policy.
+
+### Decision
+
+- Keep the no-k run as a useful ablation, not as the final default.
+- For the primary method, retain the original soft k constraint or test an
+  intermediate weight (for example 0.10) if a security/similarity Pareto point
+  between the two runs is needed.
+- Prefer the with-k checkpoint for the next corrected-jammer training stage,
+  because it has materially higher SSR and completion rate.

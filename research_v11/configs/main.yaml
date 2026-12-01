@@ -86,9 +86,10 @@ reward:
   W_V11: 1.0
   uav_v11_sim_w: 1.5
   uav_v11_sim_span: 0.09
-  # Next-run ablation: remove the semantic-k constraint.  The current active
-  # run uses its already-resolved config and is therefore unaffected.
-  uav_v11_k_w: 0.0
+  # The no-k ablation completed on 2026-12-01 and lost 44.6% SSR.  Restore the
+  # soft constraint for the primary protocol; the ablation's resolved config
+  # remains archived in its run directory.
+  uav_v11_k_w: 0.30
   W_V4_SSR: 1.0
   W_V4_THR: 1.0
   # Delay is encoded once through the per-link deadline gate below.  Keeping
@@ -97,7 +98,7 @@ reward:
   W_V4_DLY: 0.0
   W_V4_SIM: 6.0
   W_V4_BATT: 1.0
-  W_V4_K: 0.0
+  W_V4_K: 0.45
   uav_v4_ssr_ref_msuts: 0.30
   uav_v4_delay_ref_s: 0.5
   uav_v4_sim_floor: 0.91
