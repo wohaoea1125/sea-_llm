@@ -489,6 +489,8 @@ class Runner_MAPPO_UAV:
 
         self.agent = PPO_agent(args)
         self.buffer = ReplayBuffer_Multi_agent(args)
+        self.uav_frozen = False
+        self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
 
         jed = self.env.get_jammer_state_dim()
         jfd = get_jammer_augmented_state_dim(jed, True)
@@ -525,23 +527,49 @@ class Runner_MAPPO_UAV:
 
         self._setup_logging()
 
+    def _load_and_freeze_uav(self, checkpoint_path):
+        """Load a deterministic UAV opponent and prevent accidental PPO updates."""
+        path = str(checkpoint_path or "").strip()
+        if not path:
+            return
+        payload = torch.load(path, map_location="cpu")
+        if not isinstance(payload, dict) or "actor" not in payload:
+            raise ValueError(f"UAV checkpoint has no actor state_dict: {path}")
+        self.agent.actor.load_state_dict(payload["actor"], strict=True)
+        if "critic" in payload:
+            self.agent.critic.load_state_dict(payload["critic"], strict=True)
+        self.agent.actor.eval()
+        self.agent.critic.eval()
+        self.agent.actor.requires_grad_(False)
+        self.agent.critic.requires_grad_(False)
+        self.uav_frozen = True
+        print(f"[UAV] frozen (deterministic actions, no PPO updates) from {path}")
+
     def get_training_stage(self, episode):
-        """v12: standard joint training only. No phases, no UAV freeze."""
+        """Return an explicit one-sided or joint-training protocol."""
         current_jammer_mode = self.args.jammer_mode
-        train_uav = True
+        train_uav = not getattr(self, "uav_frozen", False)
         # A frozen jammer still *acts* (mode stays "ddqn") but never learns.
         train_jammer = (current_jammer_mode == "ddqn"
                         and not getattr(self, "jammer_frozen", False))
-        uav_evaluate = False
-        stage_name = "joint_training"
+        uav_evaluate = bool(getattr(self, "uav_frozen", False))
+        if uav_evaluate and train_jammer:
+            stage_name = "jammer_training_frozen_uav"
+        elif train_uav and not train_jammer:
+            stage_name = "uav_training_frozen_jammer"
+        elif not train_uav and not train_jammer:
+            stage_name = "frozen_evaluation"
+        else:
+            stage_name = "joint_training"
         return current_jammer_mode, train_uav, train_jammer, uav_evaluate, stage_name
 
     def _setup_logging(self):
         log_dir = self.args.log_path
         os.makedirs(log_dir, exist_ok=True)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        flow_tag = "frozenUAV" if getattr(self, "uav_frozen", False) else "standardJoint"
         tag = (
-            f"v17standardJoint_users{self.args.num_users}_uavs{self.args.num_uavs}"
+            f"v17{flow_tag}_users{self.args.num_users}_uavs{self.args.num_uavs}"
             f"_seed{self.args.seed}_jlr{self.args.jammer_lr:g}"
             f"_jti{self.args.jammer_train_interval}"
         )
@@ -1421,6 +1449,8 @@ if __name__ == "__main__":
     # gradient updates). Empty string keeps joint training exactly as before.
     parser.add_argument("--jammer_ckpt", type=str, default="",
                         help="path to a ckpt_ep*.pt; loads jammer_q and freezes it")
+    parser.add_argument("--uav_ckpt", type=str, default="",
+                        help="path to a ckpt_ep*.pt; loads actor/critic and freezes UAV")
 
     parser.set_defaults(use_staged_training=False)
     parser.add_argument("--no_staged_training", dest="use_staged_training", action="store_false")

@@ -281,6 +281,8 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             self.agent.beta_kl = 0.0
             self.agent.beta_kl_start = 0.0
         self.buffer = base.ReplayBuffer_Multi_agent(args)
+        self.uav_frozen = False
+        self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
 
         jed = self.env.get_jammer_state_dim()
         jammer_use_llm_state = bool(args.use_llm and args.jammer_use_llm_in_state)
@@ -505,6 +507,8 @@ def build_parser():
     # gradient updates). Empty string keeps joint training exactly as before.
     parser.add_argument("--jammer_ckpt", type=str, default="",
                         help="path to a ckpt_ep*.pt; loads jammer_q and freezes it")
+    parser.add_argument("--uav_ckpt", type=str, default="",
+                        help="path to a ckpt_ep*.pt; loads actor/critic and freezes UAV")
 
     # LLM parameters
     parser.add_argument("--use_llm", action="store_true", help="Enable LLM assistance for UAV and Jammer.")

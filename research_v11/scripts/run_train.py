@@ -65,6 +65,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "gamma": train["gamma"], "lamda": train["gae_lambda"],
         "epsilon": train["ppo_clip"], "K_epochs": train["ppo_epochs"],
         "rollout_episodes": train["rollout_episodes"], "mini_batch_size": train["mini_batch_size"],
+        "reset_seed_stride": int(train.get("reset_seed_stride", 0)),
         "lr_actor": train["actor_lr"], "lr_critic": train["critic_lr"],
         "entropy_coef_disc": train["entropy_coef_discrete"],
         "entropy_coef_cont": train["entropy_coef_continuous"],
@@ -116,6 +117,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "epsilon": train["ppo_clip"],
         "K_epochs": train["ppo_epochs"],
         "rollout_episodes": train["rollout_episodes"],
+        "reset_seed_stride": int(train.get("reset_seed_stride", 0)),
         "mini_batch_size": train["mini_batch_size"],
         "lr_actor": train["actor_lr"],
         "lr_critic": train["critic_lr"],
@@ -168,6 +170,9 @@ def main() -> int:
     parser.add_argument("--uav-only-llm", action="store_true")
     parser.add_argument("--jammer-only-llm", action="store_true")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
+    parser.add_argument("--uav-ckpt", type=Path, default=None)
+    parser.add_argument("--jammer-lr", type=float, default=None)
+    parser.add_argument("--reset-seed-stride", type=int, default=None)
     parser.add_argument(
         "--ssr-weight", type=float, default=None,
         help="Override reward.W_V4_SSR for a controlled reward-calibration run.",
@@ -206,6 +211,14 @@ def main() -> int:
     if args.disable_k_penalty:
         cfg["reward"]["W_V4_K"] = 0.0
         cfg["reward"]["uav_v11_k_w"] = 0.0
+    if args.jammer_lr is not None:
+        if args.jammer_lr <= 0.0:
+            parser.error("--jammer-lr must be positive")
+        cfg["jammer_training"]["learning_rate"] = float(args.jammer_lr)
+    if args.reset_seed_stride is not None:
+        if args.reset_seed_stride < 0:
+            parser.error("--reset-seed-stride must be non-negative")
+        cfg["training"]["reset_seed_stride"] = int(args.reset_seed_stride)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -219,6 +232,11 @@ def main() -> int:
         if not ckpt.is_absolute():
             ckpt = (Path.cwd() / ckpt).resolve()
         command.extend(["--jammer_ckpt", str(ckpt)])
+    if args.uav_ckpt is not None:
+        ckpt = args.uav_ckpt
+        if not ckpt.is_absolute():
+            ckpt = (Path.cwd() / ckpt).resolve()
+        command.extend(["--uav_ckpt", str(ckpt)])
     return subprocess.call(command, cwd=str(SRC), env=env)
 
 

@@ -72,7 +72,10 @@ training:
 
 jammer_training:
   gamma: 0.95
-  learning_rate: 0.00001
+  # Frozen-UAV calibration found statistically similar deterministic attack
+  # performance at 1e-5 and 3e-5, while 3e-5 used about 10.5% less power and
+  # avoided the larger early TD-loss spike.  Revalidate after reward alignment.
+  learning_rate: 0.00003
   warmup_steps: 800
   target_update_interval: 100
   epsilon_start: 1.0
