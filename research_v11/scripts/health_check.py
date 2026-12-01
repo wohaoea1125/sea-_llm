@@ -27,7 +27,12 @@ def _latest(run_dir: Path, pattern: str):
 
 
 def _finite_check(df: pd.DataFrame):
-    numeric = df.select_dtypes(include=[np.number])
+    # Histogram columns are serialized as strings and are legitimately empty
+    # before a corresponding action branch has occurred.  They are not
+    # numerical health signals and must not turn an otherwise valid run into a
+    # false FAIL after pandas parses empty cells as NaN.
+    ignored = {c for c in df.columns if "hist" in str(c).lower()}
+    numeric = df.drop(columns=list(ignored), errors="ignore").select_dtypes(include=[np.number])
     if numeric.empty:
         return True, []
     bad = ~np.isfinite(numeric.to_numpy(dtype=np.float64))

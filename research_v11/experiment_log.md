@@ -79,3 +79,63 @@ and the code/config changes, then push the commit to the configured Git remote.
 Raw `research_v11/runs/` artifacts are ignored by Git because they include
 large CSVs and checkpoints; their paths and summary statistics must be recorded
 here instead.
+
+## 2026-12-01 — stage1_uav_frozen_gate_seed0
+
+### Protocol
+
+- Run directory: `research_v11/runs/stage1_uav_frozen_gate_seed0`
+- Seed: 0 (single-seed exploratory screening)
+- 500 episodes × 80 slots
+- UAV: MAPPO training; LLM and prior KL disabled
+- Jammer: fixed argmax policy loaded from
+  `lab_v11/runs/R3_both/ckpt/ckpt_ep01000.pt`
+- Reward: `REWARD_VERSION=4`, V11 soft SSR, deadline-aware throughput
+  (`W_V10_GP=1`), independent delay weight zero
+
+### Changes and reasons
+
+- Stopped the redundant seed-1 exploratory run; multi-seed evaluation is
+  deferred until a configuration shows a clear learning trend.
+- Froze the jammer to remove opponent non-stationarity and isolate whether the
+  UAV MAPPO implementation can learn.
+- Enabled the 0.30 s deadline gate for throughput. Previously delay had zero
+  independent weight and the deadline gate was also disabled, so latency did
+  not affect the optimized reward.
+- The next run removes the semantic-k constraint (`W_V4_K=0`,
+  `uav_v11_k_w=0`) as requested; this completed run still used the original k
+  constraint and therefore remains a clean pre-ablation reference.
+
+### Verification
+
+- Completed 500/500 episodes.
+- Health status: `PASS`; no core NaN/Inf or runtime exception.
+- PPO value loss fell from a first-20-update mean of 31.81 to 5.23 over the
+  last 20 updates.
+- Discrete policy entropy fell from 3.10 to 1.96, demonstrating that the UE
+  selection policy became substantially more selective.
+
+### Results
+
+| Metric | First 50 | Last 50 | Change |
+|---|---:|---:|---:|
+| UAV episode reward | 195.42 | 362.05 | +85.3% |
+| Completion rate | 0.844 | 0.934 | +0.090 |
+| Mean delay (s) | 0.547 | 0.189 | -65.4% |
+| Semantic similarity | 0.905 | 0.914 | +0.009 |
+| SSR (Msuts/s) | 1.512 | 2.577 | +70.4% |
+| Mean offload ratio | 0.546 | 0.814 | +0.268 |
+
+The learning curve rises strongly until approximately episodes 330–400 and
+then enters a high plateau. This is the first corrected experiment that shows
+the intended low-to-high DRL learning process. The result supports the diagnosis
+that simultaneous jammer learning and the missing delay gate were major causes
+of the earlier flat curves.
+
+### Decision
+
+- Keep this configuration as the stage-1 reference.
+- Next perform the requested k-constraint removal as a single-seed ablation.
+- Do not yet treat the inherited V3-trained jammer checkpoint as the final
+  paper opponent; retrain a corrected-protocol jammer after the UAV baseline is
+  stabilized.

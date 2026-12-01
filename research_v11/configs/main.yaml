@@ -86,18 +86,25 @@ reward:
   W_V11: 1.0
   uav_v11_sim_w: 1.5
   uav_v11_sim_span: 0.09
-  uav_v11_k_w: 0.30
+  # Next-run ablation: remove the semantic-k constraint.  The current active
+  # run uses its already-resolved config and is therefore unaffected.
+  uav_v11_k_w: 0.0
   W_V4_SSR: 1.0
   W_V4_THR: 1.0
+  # Delay is encoded once through the per-link deadline gate below.  Keeping
+  # the independent linear delay objective at zero avoids double-counting the
+  # strong throughput-delay correlation measured in this environment.
   W_V4_DLY: 0.0
   W_V4_SIM: 6.0
   W_V4_BATT: 1.0
-  W_V4_K: 0.45
+  W_V4_K: 0.0
   uav_v4_ssr_ref_msuts: 0.30
   uav_v4_delay_ref_s: 0.5
   uav_v4_sim_floor: 0.91
   uav_v4_k_soft_high: 14.5
   uav_v4_batt_reserve_frac: 0.2
+  W_V9_TAU: 0.0
+  W_V10_GP: 1.0
   uav_v10_gp_deadline_s: 0.30
   uav_v10_gp_sigma_s: 0.06
   uav_v10_gp_ref_bits: 380000.0
