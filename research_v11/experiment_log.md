@@ -728,3 +728,4 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 - 首次冒烟发现 `.env` 未自动注入，进程退化为 uniform prior，结果作废。
 - 显式注入 `.env` 中的 `LLM_API_KEY` 后，LLM planner 成功初始化，但 12 episode 内 34 次规划请求全部因 `Connection error` 失败并回退；因此有效调用数为 0。
 - 按科研规范，当前不启动正式 LLM 2000 回合，避免把“全回退先验”误标为 LLM 实验。待 API 网络连通后，先重新做 12 episode 冒烟并确认 `llm_ok>0`，再运行同配置 2000 episode 对照。
+- 进一步显式设置 Clash 代理后，API 请求可达但返回 `401 invalid_api_key`；当前 `.env` 中的 key 已失效或不属于 OpenAI 端点。第二次冒烟在第 7 回合中止，仍确认 `llm_ok=0`，不启动正式 LLM 训练。需要更换有效密钥（或配置正确的兼容端点）后再继续。
