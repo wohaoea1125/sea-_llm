@@ -273,15 +273,16 @@ class MultiUAVEnv(gym.Env):
         self.uav_local_ref_bits = 0.48e6
 
         # ======================================================================
-        # v17-final Jammer reward alignment
-        # v15's SSR-delta reward can punish the jammer when jamming Eve increases
-        # secrecy. Therefore the main jammer signal is Bob/UAV degradation:
-        #   target/system phi_b_nojam - phi_b, plus target SINR loss.
-        # SSR delta is kept only as a weak positive auxiliary term.
+        # v17/v18 jammer reward alignment.  Chapter 4, Eq. (4-27), contains the
+        # signed term w4 * (R_sec^(0) - R_sec).  A positive-only approximation
+        # lets the jammer harm Eve more than Bob and accidentally raise SSR with
+        # no penalty.  The signed weight defaults to 0 for backward compatibility
+        # and is enabled explicitly by the v18 calibration protocol.
         # ======================================================================
         self.jammer_power_high_threshold = 0.90
         self.jammer_reward_w_high_power = 0.03
         self.jammer_reward_w_power_cost = 0.005
+        self.jammer_reward_w_signed_ssr = 0.0
         self.jammer_target_phi_b_delta_ref_msuts = 0.25
         self.jammer_system_phi_b_delta_ref_msuts = 0.80
         self.jammer_ssr_delta_ref_msuts = 0.80
@@ -310,6 +311,21 @@ class MultiUAVEnv(gym.Env):
 
         self._REWARD_WEIGHT_NAMES = [
             "jammer_reward_w_high_power", "jammer_reward_w_power_cost",
+            "jammer_reward_w_signed_ssr",
+            # Chapter 4 Eq. (4-12): rho in [0,1] is the residual (un-suppressed)
+            # fraction of jammer power seen at Eve.  rho=1.0 means Eve performs no
+            # interference rejection; rho=0 means perfect suppression.  This is a
+            # scene parameter, not a reward weight, but it is routed through the
+            # same dict so it can be scanned without touching the env signature.
+            "eve_jam_residual_factor",
+            # Eve's receiver gain in dB.  Also a scene knob, not a reward weight,
+            # routed through the same dict for the same reason.  Measured on the
+            # R4 link log: SINR_Bob p50 = 43.7 dB, SINR_Eve p50 = 24.1 dB, and
+            # chi(k=9) saturates at 5 dB, so both endpoints sit deep on the
+            # saturation plateau and the clean-link secrecy gap is exactly 0.
+            # Lowering this value moves Eve down the chi knee and restores a
+            # non-degenerate secrecy margin.
+            "eve_rx_gain_db",
             "W_PROCESSED", "W_ABS_PROCESSED_DEFICIT", "W_EDGE", "W_COMPLETION",
             "W_COMPLETION_DEFICIT", "W_FAKE_DELAY", "W_SEM_RATE", "W_SEMANTIC",
             "W_SECURITY", "W_SECURITY_LOW", "W_DELAY", "W_LOCAL_DELAY_BALANCE",
@@ -411,6 +427,11 @@ class MultiUAVEnv(gym.Env):
                 setattr(self, key, float(value))
             else:
                 print(f"[WARN] MultiUAVEnv: unknown reward weight '{key}' ignored")
+
+        # Recompute the linear form after possible overrides so that a scan which
+        # only changes eve_rx_gain_db actually takes effect.  Idempotent when the
+        # default (-20 dB) is kept, so historical runs stay bit-identical.
+        self.eve_rx_gain_linear = 10.0 ** (self.eve_rx_gain_db / 10.0)
 
         self.possible_agents = [f"uav_{i}" for i in range(self.N)]
         self.agents = self.possible_agents.copy()
@@ -530,7 +551,7 @@ class MultiUAVEnv(gym.Env):
 
         - primary: target-link jammer loss and JSR, using clipped-linear terms;
         - secondary: positive Bob/phi_b degradation only;
-        - weak auxiliary: positive SSR suppression only;
+        - Eq. (4-27) alignment: signed SSR suppression when configured;
         - very light power cost, with high-power penalty only near 0.90 Pmax.
 
         This keeps the same DDQN/action/environment logic, but gives the jammer a
@@ -578,11 +599,21 @@ class MultiUAVEnv(gym.Env):
         inr_term = 0.15 * float(np.clip((inr_db + 20.0) / 60.0, 0.0, 1.00))
         target_presence_bonus = 0.10 * float(np.clip(target_link_count, 0.0, 1.0))
 
-        # Positive-only semantic degradation terms. Negative deltas are not used
-        # because they often mean the jammer also hurt Eve and accidentally raised SSR.
+        # Bob-rate degradation remains positive-only.  The SSR term follows
+        # Chapter 4 Eq. (4-27): R_sec^(0) - R_sec is signed, so a jammer that
+        # raises secrecy receives a negative contribution instead of a free pass.
         target_phi_term = 0.50 * float(np.tanh(max(0.0, target_phi_b_delta_msuts) / max(target_phi_ref, 1e-9)))
         system_phi_term = 0.20 * float(np.tanh(max(0.0, system_phi_b_delta_msuts) / max(system_phi_ref, 1e-9)))
-        ssr_delta_bonus = 0.08 * float(np.tanh(max(0.0, system_ssr_delta_msuts) / max(ssr_delta_ref, 1e-9)))
+        signed_ssr_w = float(getattr(self, "jammer_reward_w_signed_ssr", 0.0))
+        if signed_ssr_w > 0.0:
+            ssr_delta_term = signed_ssr_w * float(np.tanh(
+                system_ssr_delta_msuts / max(ssr_delta_ref, 1e-9)))
+            reward_mode = "v18_ch4_signed_ssr"
+        else:
+            # Exact legacy behavior for old configs and archived checkpoints.
+            ssr_delta_term = 0.08 * float(np.tanh(
+                max(0.0, system_ssr_delta_msuts) / max(ssr_delta_ref, 1e-9)))
+            reward_mode = "v17_physical_target_degradation"
 
         pr = float(self.p_jammer_t / max(self.p_jammer_max, 1e-9))
         high_th = float(getattr(self, "jammer_power_high_threshold", 0.90))
@@ -596,12 +627,12 @@ class MultiUAVEnv(gym.Env):
 
         physical_attack_term = loss_term + jsr_term + inr_term + target_presence_bonus
         semantic_degradation_term = target_phi_term + system_phi_term
-        causal_ssr_term = ssr_delta_bonus
+        causal_ssr_term = ssr_delta_term
         rw = float(physical_attack_term + semantic_degradation_term + causal_ssr_term - power_penalty)
 
         return rw, {
             "jammer_reward_total": float(rw),
-            "jammer_reward_mode": "v17_physical_target_degradation",
+            "jammer_reward_mode": reward_mode,
 
             # backward-compatible plotting names
             "jammer_ssr_term": float(physical_attack_term + semantic_degradation_term + causal_ssr_term),
@@ -626,7 +657,9 @@ class MultiUAVEnv(gym.Env):
             "jammer_inr_term": float(inr_term),
             # Phase-2d: previously local-only components, now exported for plotting
             "jammer_presence_term": float(target_presence_bonus),
-            "jammer_ssr_delta_bonus": float(ssr_delta_bonus),
+            # Kept under the legacy key because the CSV schema already exposes
+            # it as jam_ssr_bonus_term; in v18 this value is signed.
+            "jammer_ssr_delta_bonus": float(ssr_delta_term),
             "jammer_power_cost_penalty": float(power_cost),
             "jammer_physical_attack_term": float(physical_attack_term),
             "jammer_target_jsr_db": float(jsr_db),

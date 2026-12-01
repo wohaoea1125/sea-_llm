@@ -91,7 +91,72 @@ def check_jammer_prior():
             "selected": int(idx)}
 
 
+def check_signed_jammer_ssr_reward():
+    """Chapter 4 Eq. (4-27): raising SSR must reduce jammer reward."""
+    env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600, max_steps=2,
+                      bandwidth_per_uav_mhz=10.0, v_adv=5.0, seed=321,
+                      reward_weights={"jammer_reward_w_signed_ssr": 0.30})
+    common = dict(target_jammer_loss_db=20.0, target_jsr_db=0.0,
+                  target_inr_db=20.0, target_link_count=1.0)
+    suppress, suppress_info = env.compute_jammer_reward(
+        1.0e6, total_ssr_nojam_suts_per_s=2.0e6, **common)
+    raise_ssr, raise_info = env.compute_jammer_reward(
+        3.0e6, total_ssr_nojam_suts_per_s=2.0e6, **common)
+    assert suppress_info["jammer_ssr_delta_bonus"] > 0.0
+    assert raise_info["jammer_ssr_delta_bonus"] < 0.0
+    assert suppress > raise_ssr
+    return {"suppression_reward": float(suppress),
+            "raised_ssr_reward": float(raise_ssr)}
+
+
+def check_eve_residual():
+    """Chapter 4 Eq. (4-12): rho must be configurable, default to no suppression,
+    and must not leak into the UAV-side reward path."""
+    kwargs = dict(num_uavs=4, num_users=25, map_size=600, max_steps=2,
+                  bandwidth_per_uav_mhz=10.0, v_adv=5.0, seed=11)
+    base = MultiUAVEnv(**kwargs)
+    assert abs(float(base.eve_jam_residual_factor) - 1.0) < 1e-12, \
+        "default rho must stay 1.0 so archived runs remain bit-comparable"
+    low = MultiUAVEnv(reward_weights={"eve_jam_residual_factor": 0.1}, **kwargs)
+    assert abs(float(low.eve_jam_residual_factor) - 0.1) < 1e-12
+    for name in ("W_V4_SSR", "uav_v11_sim_w", "jammer_reward_w_signed_ssr",
+                 "W_V4_K", "uav_v11_k_w"):
+        assert getattr(low, name, None) == getattr(base, name, None), \
+            f"rho must not perturb UAV reward weight {name}"
+    return {"rho_default": float(base.eve_jam_residual_factor),
+            "rho_override": float(low.eve_jam_residual_factor)}
+
+
+def check_eve_gain():
+    """Eve's receiver gain must be configurable, keep the historical -20 dB
+    default bit-identical, and must not leak into the UAV reward path."""
+    kwargs = dict(num_uavs=4, num_users=25, map_size=600, max_steps=2,
+                  bandwidth_per_uav_mhz=10.0, v_adv=5.0, seed=11)
+    base = MultiUAVEnv(**kwargs)
+    assert abs(float(base.eve_rx_gain_db) + 20.0) < 1e-12, \
+        "default eve_rx_gain_db must stay -20 dB so archived runs remain bit-comparable"
+    # bit-identical check: the dB->linear conversion must not drift on the default
+    assert abs(float(base.eve_rx_gain_linear) - 1e-2) < 1e-15, \
+        "default eve_rx_gain_linear must stay exactly 0.01"
+    weak = MultiUAVEnv(reward_weights={"eve_rx_gain_db": -40.0}, **kwargs)
+    assert abs(float(weak.eve_rx_gain_db) + 40.0) < 1e-12, \
+        "eve_rx_gain_db override did not apply"
+    # the linear form must be recomputed, otherwise the override silently does nothing
+    assert abs(float(weak.eve_rx_gain_linear) - 1e-4) < 1e-15, \
+        "eve_rx_gain_linear was not recomputed after the dB override"
+    for name in ("W_V4_SSR", "uav_v11_sim_w", "jammer_reward_w_signed_ssr",
+                 "W_V4_K", "uav_v11_k_w", "eve_jam_residual_factor"):
+        assert getattr(weak, name, None) == getattr(base, name, None), \
+            f"eve_rx_gain_db must not perturb {name}"
+    return {"gain_db_default": float(base.eve_rx_gain_db),
+            "gain_linear_default": float(base.eve_rx_gain_linear),
+            "gain_linear_at_minus40": float(weak.eve_rx_gain_linear)}
+
+
 if __name__ == "__main__":
     results = {"env": check_env(), "policy": check_policy_prior(),
-               "jammer": check_jammer_prior()}
+               "jammer": check_jammer_prior(),
+               "signed_ssr": check_signed_jammer_ssr_reward(),
+               "eve_residual": check_eve_residual(),
+               "eve_gain": check_eve_gain()}
     print("INVARIANTS_PASS", results)
