@@ -546,3 +546,44 @@ SINR 由干扰功率主导，增益怎么调都不影响结果。
 
 - 扫描汇总：`research_v11/runs/scan_eve_geometry/scan_summary.json`
 - 复现实验脚本：`research_v11/scripts/scan_eve_geometry.py`
+
+## 2026-12-01——SSR 物理量一致性审计
+
+### 审计内容
+
+对默认近岸陆地 Eve、海域 Eve 和远陆地 Eve 的确定性链路日志逐条计算：
+`phi_b`、`phi_e`、无干扰/有干扰 SSR、Bob/Eve 各自语义速率损失、`ΔSSR`、Bob JSR/INR
+以及语义相似度分布。审计不更新网络，只验证奖励信号是否有物理可行性。
+
+### 关键结果
+
+默认场景的 1543 条被攻击链路中：
+
+- Bob 平均语义速率损失：`0.421 Msuts/s`；
+- Eve 平均语义速率损失：`2.264 Msuts/s`；
+- Eve 损失大于 Bob 损失的比例：`96.6%`；
+- `ΔSSR>0` 的比例：仅 `1.75%`；
+- 同时满足 Bob 退化且 SSR 下降的比例：仅 `1.75%`；
+- `corr(Bob损失-Eve损失, ΔSSR)=0.999998`。
+
+这说明当前 `ΔSSR` 并不是一个“训练没学好”的问题，而是几乎完全由
+`Bob语义损失 - Eve语义损失` 决定；当前物理模型稳定地让 Eve 受到更强干扰。
+同时无干扰 Eve 语义速率均值约 `3.856 Msuts/s`，有干扰后降至约 `1.593 Msuts/s`，
+而 Bob 仅由约 `3.895` 降至约 `3.474`。这正是 SSR 从约 `0.039` 被推高到约 `1.881` 的直接原因。
+
+### 审计结论
+
+当前动作空间虽能显著降低 Bob 语义速率，但几乎没有“降低 SSR”的可行动作。继续增加
+episode、提高有符号 SSR 权重或引入 LLM 先验，都只会让策略更快地学会同一个错误方向。
+因此下一步必须修改可验证的物理假设或主优化定义，而不是继续训练。
+
+### 代码与输出
+
+- 新增逐链路审计脚本：`research_v11/scripts/audit_ssr_physics.py`。
+- 为后续日志补充了 Eve 有干扰/无干扰 SINR 与语义速率字段；默认配置不变。
+- 审计 JSON：`research_v11/runs/ssr_physics_audit_v2/ssr_physics_audit.json`。
+- 审计图：`research_v11/runs/ssr_physics_audit_v2/ssr_physics_audit.png`。
+
+下一轮应采用“主目标切换”的受控消融：保留第四章 SSR 作为 UAV 安全指标，先把 jammer 的
+训练主目标限制为合法链路语义速率退化、JSR/INR 和功率代价，并在日志中同时报告 SSR。
+该改动必须单独命名、单独训练，不能与当前有符号 SSR 结果直接混合比较。

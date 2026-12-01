@@ -630,12 +630,12 @@ class Runner_MAPPO_UAV:
         link_headers = [
             "episode", "step", "agent", "channel_id", "jammed_channel", "beta_m",
             "ue_id", "ue_region", "is_los_b", "d_ue_uav_m", "d_jam_uav_m",
-            "sinr_b_db", "snr_nojam_b_db", "jammer_loss_db",
+            "sinr_b_db", "snr_nojam_b_db", "sinr_e_db", "snr_nojam_e_db", "jammer_loss_db",
             "p_sig_b_dbw", "p_jam_b_dbw", "jsr_b_db", "inr_b_db", "is_target_channel",
             "k", "best_k", "similarity", "max_possible_similarity", "similarity_gap",
             "rb_mbps", "re_mbps", "rsec_mbps_diag",
             "phi_b_msuts_per_s", "phi_e_msuts_per_s", "ssr_msuts_per_s", "chi_e",
-            "phi_b_nojam_msuts_per_s", "ssr_nojam_msuts_per_s",
+            "phi_b_nojam_msuts_per_s", "phi_e_nojam_msuts_per_s", "ssr_nojam_msuts_per_s",
             "jammer_delta_phi_b_msuts_per_s", "jammer_delta_ssr_msuts_per_s",
         ]
         with open(self.link_diag_path, "w", newline="", encoding="utf-8") as f:
@@ -1077,6 +1077,8 @@ class Runner_MAPPO_UAV:
                             f"{ainf.get('d_jam_uav_m', 0.0):.4f}",
                             f"{ainf.get('sinr_b_db', 0.0):.4f}",
                             f"{ainf.get('snr_nojam_b_db', 0.0):.4f}",
+                            f"{ainf.get('sinr_e_db', -300.0):.4f}",
+                            f"{ainf.get('snr_nojam_e_db', -300.0):.4f}",
                             f"{ainf.get('jammer_loss_db', 0.0):.4f}",
                             f"{ainf.get('p_sig_b_dbw', -300.0):.4f}",
                             f"{ainf.get('p_jam_b_dbw', -300.0):.4f}",
@@ -1095,6 +1097,7 @@ class Runner_MAPPO_UAV:
                             f"{ainf.get('ssr_suts_per_s', 0.0) / 1e6:.4f}",
                             f"{ainf.get('chi_e', 0.0):.6f}",
                             f"{ainf.get('phi_b_nojam_msuts_per_s', 0.0):.4f}",
+                            f"{ainf.get('phi_e_nojam_msuts_per_s', 0.0):.4f}",
                             f"{ainf.get('ssr_nojam_msuts_per_s', 0.0):.4f}",
                             f"{ainf.get('jammer_delta_phi_b_msuts_per_s', 0.0):.4f}",
                             f"{ainf.get('jammer_delta_ssr_msuts_per_s', 0.0):.4f}",
