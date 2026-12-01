@@ -701,3 +701,30 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 - 扫描结果：`research_v11/runs/scan_eve_jam_gain/scan_summary.json`、
   `scan_eve_jam_gain_deep/scan_summary.json`、`scan_eve_jam_gain_extreme/scan_summary.json`
 - 训练比较图和汇总：`research_v11/runs/jammer_gain_calibration_seed0/`
+
+## 2026-12-02：固定干扰机下 UAV 无 LLM 2000 回合基线
+
+### 配置与原因
+
+- 场景：600 m × 600 m，4 架 UAV，25 个用户，80 时隙；`eve_jam_gain_db=-60`。
+- UAV 使用 MAPPO；干扰机加载 `stage2d_jammer_gainm60_seed0/ckpt/ckpt_ep00500.pt` 并冻结，避免联合训练中的非平稳性影响 UAV 基线。
+- 训练 2000 episode，seed=0，关闭 k 惩罚（动作范围仍为 1–20），SSR 权重 1.5。
+
+### 结果
+
+- 健康检查：`PASS`，2000 条 episode 记录、400 条 PPO 诊断记录，无警告。
+- UAV 奖励首 100 回合均值 `172.821`，末 100 回合均值 `319.389`，呈现明确上升后平台。
+- 完成率：`0.8326 → 0.9584`；时延：`0.5221 s → 0.1378 s`；语义相似度：`0.9157 → 0.9438`。
+- 吞吐奖励：`0.3677 → 0.6899`；安全奖励：`0.0756 → 0.1256`；语义惩罚绝对值由 `0.2032` 降至 `0.1174`。
+- 末段 PPO 诊断：`approx_kl=0.00309`、`clipfrac=0.0755`，未见更新爆炸或塌缩。
+
+### 图表与判定
+
+- 已生成：`training_diagnostics.png`、`ppo_diagnostics.png`。
+- 该基线可作为有效的 No-LLM 对照；较短时延与较低处理量同时出现，需要在论文分析中报告“完成率/处理量/时延”三者，不能单独把低时延解释为更优。
+
+## 2026-12-02：LLM 冒烟检查（暂不启动正式 2000 回合）
+
+- 首次冒烟发现 `.env` 未自动注入，进程退化为 uniform prior，结果作废。
+- 显式注入 `.env` 中的 `LLM_API_KEY` 后，LLM planner 成功初始化，但 12 episode 内 34 次规划请求全部因 `Connection error` 失败并回退；因此有效调用数为 0。
+- 按科研规范，当前不启动正式 LLM 2000 回合，避免把“全回退先验”误标为 LLM 实验。待 API 网络连通后，先重新做 12 episode 冒烟并确认 `llm_ok>0`，再运行同配置 2000 episode 对照。
