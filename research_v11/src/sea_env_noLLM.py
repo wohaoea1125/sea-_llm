@@ -156,7 +156,8 @@ class MultiUAVEnv(gym.Env):
                  reward_weights=None,
                  offload_range_min=None, offload_range_max=None,
                  k_range_min=None, k_range_max=None,
-                 eve_zone_mode="coastal_land"):
+                 eve_zone_mode="coastal_land",
+                 eve_jam_gain_db=0.0):
         super().__init__()
         print("=" * 65)
         print("[INFO] MultiUAVEnv No-LLM v9-stable")
@@ -195,6 +196,8 @@ class MultiUAVEnv(gym.Env):
         self.eve_zone_mode = str(eve_zone_mode)
         if self.eve_zone_mode not in {"coastal_land", "sea", "far_land"}:
             raise ValueError("eve_zone_mode must be coastal_land, sea, or far_land")
+        self.eve_jam_gain_db = float(eve_jam_gain_db)
+        self.eve_jam_gain_linear = 10.0 ** (self.eve_jam_gain_db / 10.0)
         self.user_region = np.zeros(self.M, dtype=np.int64)
         self.eve_rx_gain_db = -20.0
         self.eve_rx_gain_linear = 10.0 ** (self.eve_rx_gain_db / 10.0)
@@ -924,7 +927,8 @@ class MultiUAVEnv(gym.Env):
         beta_m = 1.0 if (self.enable_adversary and self.p_jammer_t > 0.0 and
                          channel_id == int(getattr(self, "jammed_channel", -1))) else 0.0
         I_b = beta_m * self.p_jammer_t * g_jb
-        I_e = beta_m * self.eavesdrop_indicator * self.eve_jam_residual_factor * self.p_jammer_t * g_je
+        I_e = (beta_m * self.eavesdrop_indicator * self.eve_jam_residual_factor
+               * self.eve_jam_gain_linear * self.p_jammer_t * g_je)
 
         # ------------------------------------------------------------------
         # v10 physical interference diagnosis at UAV/Bob receiver.

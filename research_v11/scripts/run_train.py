@@ -56,6 +56,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "p_uplink_w": scene["uplink_power_w"], "noise_power_w": scene["noise_power_w"],
         "coastline_y_ratio": scene["coastline_y_ratio"], "freq_hz": scene["carrier_frequency_hz"],
         "eve_zone_mode": scene.get("eve_zone_mode", "coastal_land"),
+        "eve_jam_gain_db": scene.get("eve_jam_gain_db", 0.0),
         "k_factor": scene["rician_k_factor"], "epsilon_r": scene["dielectric_constant"],
         "ground_shadowing_sigma_db": scene["ground_shadowing_sigma_db"],
         "v_adv": scene["jammer_max_speed_mps"],
@@ -103,6 +104,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "noise_power_w": scene["noise_power_w"],
         "coastline_y_ratio": scene["coastline_y_ratio"],
         "eve_zone_mode": scene.get("eve_zone_mode", "coastal_land"),
+        "eve_jam_gain_db": scene.get("eve_jam_gain_db", 0.0),
         "freq_hz": scene["carrier_frequency_hz"],
         "k_factor": scene["rician_k_factor"],
         "epsilon_r": scene["dielectric_constant"],
@@ -178,6 +180,8 @@ def main() -> int:
     parser.add_argument("--jammer-signed-ssr-weight", type=float, default=None)
     parser.add_argument("--jammer-disable-ssr", action="store_true",
                         help="Controlled ablation: remove SSR from jammer reward; keep Bob/JSR/INR terms.")
+    parser.add_argument("--eve-jam-gain-db", type=float, default=None,
+                        help="Override scene Eve-side jammer attenuation for a controlled physics arm.")
     parser.add_argument(
         "--ssr-weight", type=float, default=None,
         help="Override reward.W_V4_SSR for a controlled reward-calibration run.",
@@ -232,6 +236,8 @@ def main() -> int:
         )
     if args.jammer_disable_ssr:
         cfg["reward"]["jammer_reward_disable_ssr"] = 1.0
+    if args.eve_jam_gain_db is not None:
+        cfg.setdefault("scene", {})["eve_jam_gain_db"] = float(args.eve_jam_gain_db)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -9,6 +9,8 @@ scene:
   coastline_y_ratio: 0.5
   # Historical V11 geometry; diagnostic scans may override this per run.
   eve_zone_mode: coastal_land
+  # Additional jammer-to-Eve attenuation; 0 dB preserves historical behavior.
+  eve_jam_gain_db: 0.0
   max_episode_steps: 80
   slot_duration_s: 1.0
   uav_max_speed_mps: 15.0

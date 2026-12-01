@@ -475,6 +475,7 @@ class Runner_MAPPO_UAV:
             k_range_min=getattr(args, "k_range_min", None),
             k_range_max=getattr(args, "k_range_max", None),
             eve_zone_mode=getattr(args, "eve_zone_mode", "coastal_land"),
+            eve_jam_gain_db=getattr(args, "eve_jam_gain_db", 0.0),
         )
 
         first = self.env.possible_agents[0]
