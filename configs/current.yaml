@@ -1,0 +1,123 @@
+# 当前 MAPPO 训练参数与奖励权重（根目录配置）
+# 无 LLM 基线：基于 run_000046（真实 ss_k_SNR.csv，UAV 后段均值 1459.6，收敛且上升）。
+# 注意：本文件只放训练参数和奖励权重，不放基础场景参数。
+# 基础场景参数固定，不允许 agent 自动修改，详见 configs/locked_scene.yaml。
+
+experiment_name: "mappo_uav_mec_sea_joint_v17_nollm_baseline"
+seed: 0
+device: "cuda:0"
+
+# ---------------------------------------------------------------------------
+# 场景交互参数（物理设定，由当前代码的命令行参数控制）
+# 这些参数是“锁定的”，分析 agent 不得修改；只作为训练入口的默认值。
+# ---------------------------------------------------------------------------
+num_uavs: 4
+num_users: 25
+map_size: 600
+max_train_episodes: 2000
+max_episode_steps: 80
+p_jammer_max_w: 1.0
+jammer_mode: "ddqn"
+bandwidth_per_uav_mhz: 10.0
+p_uplink_w: 1.0
+noise_power_w: 1.0e-13
+coastline_y_ratio: 0.5
+freq_hz: 2.4e9
+k_factor: 31.3
+epsilon_r: 80.0
+ground_shadowing_sigma_db: 4.0
+v_adv: 5.0
+enable_adversary: true
+
+# ---------------------------------------------------------------------------
+# MAPPO 训练超参数（允许在 allowed_tuning_space.yaml 范围内调整）
+# ---------------------------------------------------------------------------
+lr_actor: 2.2e-5
+lr_critic: 5.0e-5
+hidden_sizes: [256, 256]
+gamma: 0.97
+lamda: 0.90
+epsilon: 0.15
+rollout_episodes: 5
+K_epochs: 3
+entropy_coef: 0.020
+mini_batch_size: 64
+beta_kl: 1.0
+
+# ---------------------------------------------------------------------------
+# Jammer DDQN 参数（允许在 allowed_tuning_space.yaml 范围内调整）
+# ---------------------------------------------------------------------------
+jammer_lr: 3.0e-5
+jammer_train_interval: 1
+jammer_warmup_steps: 800
+jammer_target_update_interval: 300
+jammer_epsilon_decay_steps: -1
+
+# ---------------------------------------------------------------------------
+# 训练流程参数（当前不允许 agent 自动修改，需要人工确认）
+# ---------------------------------------------------------------------------
+use_staged_training: false
+phase1_episodes: 300
+phase2_episodes: 700
+phase3_episodes: 1100
+alternate_period: 20
+print_every: 20
+
+# ---------------------------------------------------------------------------
+# LLM 控制（必须保持关闭：use_llm=false）
+# 分析 agent 严禁修改本节任何参数。
+# ---------------------------------------------------------------------------
+use_llm: false
+use_local_llm: false
+llm_model: "deepseek-v4-flash"
+llm_base_url: "https://www.right.codes/deepseek/v1"
+llm_api_key_env: "LLM_API_KEY"
+llm_update_interval: 400
+llm_warmup_episodes: 100
+llm_max_retries: 3
+llm_temperature: 0.2
+llm_max_tokens: 2600
+llm_timeout: 60.0
+llm_debug: true
+alpha_prior: 0.05
+jammer_llm_prior_beta: 0.0
+jammer_use_llm_in_state: false
+
+# ---------------------------------------------------------------------------
+# 奖励权重（允许在 allowed_tuning_space.yaml 范围内小步调整）
+# 这些键名与 case2_LLM/sea_env_noLLM.py 中的权重属性名一一对应。
+# 只允许调整权重数值，不允许改变奖励项的物理含义。
+# ---------------------------------------------------------------------------
+reward_weights:
+  # UAV 奖励权重
+  W_PROCESSED: 5.0
+  W_ABS_PROCESSED_DEFICIT: 6.0
+  W_EDGE: 1.35
+  W_COMPLETION: 1.0
+  W_COMPLETION_DEFICIT: 1.5
+  W_FAKE_DELAY: 6.0
+  W_SEM_RATE: 0.05
+  W_SEMANTIC: 0.8
+  W_SECURITY: 2.21
+  W_SECURITY_LOW: 0.30
+  W_DELAY: 2.60
+  W_LOCAL_DELAY_BALANCE: 0.80
+  W_LOW_PROCESS: 2.2
+  W_SEMANTIC_FLOOR: 2.0
+  W_SIM_GAP: 1.5
+  W_K_LOW: 0.20
+
+  # Jammer 奖励权重
+  jammer_reward_w_high_power: 0.015
+  jammer_reward_w_power_cost: 0.0025
+
+# ---------------------------------------------------------------------------
+# 日志与绘图
+# ---------------------------------------------------------------------------
+log_interval: 20
+smooth_window: 50
+
+notes: |
+  本文件中的训练参数和奖励权重可以由分析 agent 在 allowed_tuning_space.yaml
+  允许范围内小步修改。基础场景参数（num_uavs、num_users、map_size、信道、
+  任务分布等）不得修改。use_llm 必须保持 false。

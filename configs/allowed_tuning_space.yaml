@@ -1,0 +1,434 @@
+# 允许自动调参的范围
+# 分析 agent 只能修改本文件中列出的参数。
+# 不在本文件中的参数，默认禁止自动修改。
+
+global_rules:
+  max_major_changes_per_iteration: 3
+  max_reward_weight_changes_per_iteration: 2
+  prefer_small_changes: true
+  never_modify_basic_scene_parameters: true
+  never_modify_reward_physical_meaning: true
+  require_reason_for_each_change: true
+  max_relative_change_per_iteration: 0.50
+  # 当上一轮出现 NaN/Inf 或训练崩溃时，才允许一次性恢复性调整多个参数。
+  allow_multiple_changes_after_failure: true
+
+allowed_files:
+  - "configs/current.yaml"
+  - "case2_LLM/config_v17_llm_overlay.yaml"
+
+forbidden_files:
+  - "configs/locked_scene.yaml"
+  - "configs/target.yaml"
+  - "case2_LLM/sea_env_noLLM.py"
+  - "case2_LLM/sea_env_LLM.py"
+  - "case2_LLM/jammer_ddqn.py"
+  - "case2_LLM/train_mappo_sea_noLLM.py"
+  - "case2_LLM/mappo_train_v17_LLM.py"
+  - "ss_k_SNR.csv"
+
+# 当前工作流为 no-LLM 模式：use_llm 必须保持 false。
+# 以下参数与 LLM 先验相关，分析 agent 在无 LLM 模式下不得调整。
+forbidden_parameter_keys:
+  - "use_llm"
+  - "use_local_llm"
+  - "llm_model"
+  - "llm_base_url"
+  - "llm_api_key_env"
+  - "llm_update_interval"
+  - "llm_warmup_episodes"
+  - "llm_max_retries"
+  - "llm_temperature"
+  - "llm_max_tokens"
+  - "llm_timeout"
+  - "llm_debug"
+  - "alpha_prior"
+  - "beta_kl"
+  - "jammer_llm_prior_beta"
+  - "jammer_use_llm_in_state"
+
+# 顶层元数据：允许存在、允许小改（如 experiment_name 备注），但不计入主要调参数量。
+allowed_top_level_metadata:
+  - "experiment_name"
+  - "notes"
+  - "log_interval"
+  - "smooth_window"
+
+#  locked_scene_items 是物理概念，校验脚本会检查 current.yaml 中是否出现这些键。
+locked_parameter_keys:
+  - "num_uavs"
+  - "num_users"
+  - "map_size"
+  - "max_train_episodes"
+  - "max_episode_steps"
+  - "p_jammer_max_w"
+  - "bandwidth_per_uav_mhz"
+  - "p_uplink_w"
+  - "noise_power_w"
+  - "coastline_y_ratio"
+  - "freq_hz"
+  - "k_factor"
+  - "epsilon_r"
+  - "ground_shadowing_sigma_db"
+  - "v_adv"
+  - "enable_adversary"
+  - "jammer_mode"
+
+parameters_requiring_manual_permission:
+  - "max_train_episodes"
+  - "max_episode_steps"
+  - "use_staged_training"
+  - "phase1_episodes"
+  - "phase2_episodes"
+  - "phase3_episodes"
+  - "hidden_sizes"
+  - "jammer_warmup_steps"
+
+manual_permission_reason: |
+  这些参数虽然出现在命令行中，但可能改变训练采样量、场景时间尺度或
+  策略网络结构，因此 agent 不应自动修改，除非用户明确允许。
+
+# ---------------------------------------------------------------------------
+# 允许自动调整的 MAPPO / DDQN 训练参数
+# ---------------------------------------------------------------------------
+allowed_training_parameters:
+  lr_actor:
+    type: float
+    min: 1.0e-6
+    max: 1.0e-3
+    recommended_small_change: "每次乘以 0.5、0.7、1.2 或 1.5"
+    max_relative_change: 0.50
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "学习率过高可能导致 loss 爆炸或策略崩溃；过低可能导致学习停滞。"
+
+  lr_critic:
+    type: float
+    min: 1.0e-6
+    max: 1.0e-3
+    recommended_small_change: "每次乘以 0.5、0.7、1.2 或 1.5"
+    max_relative_change: 0.50
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "Critic 学习过快会放大优势估计噪声，过慢会导致策略更新不稳定。"
+
+  K_epochs:
+    type: int
+    min: 1
+    max: 10
+    recommended_small_change: "每次 ±1"
+    max_absolute_change: 2
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "PPO epoch 过多容易过拟合单批数据，过少则更新不充分。"
+
+  epsilon:
+    type: float
+    min: 0.05
+    max: 0.30
+    recommended_small_change: "每次 ±0.02~0.05"
+    max_relative_change: 0.60
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "clip 参数过大策略更新激进，过小更新保守。"
+
+  entropy_coef:
+    type: float
+    min: 0.0
+    max: 0.05
+    recommended_small_change: "每次 ±0.001~0.003"
+    max_relative_change: 1.00
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "熵系数过低探索不足，过高会偏离奖励优化方向。"
+
+  mini_batch_size:
+    type: int
+    min: 16
+    max: 256
+    recommended_small_change: "每次乘以 0.5、0.7、1.2 或 1.5"
+    max_relative_change: 0.50
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "batch 过小梯度方差大，过大可能欠拟合每批数据。"
+
+  gamma:
+    type: float
+    min: 0.90
+    max: 0.999
+    recommended_small_change: "每次 ±0.01~0.02"
+    max_absolute_change: 0.03
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "折扣因子改变长期回报估计，不宜频繁大幅调整。"
+
+  lamda:
+    type: float
+    min: 0.80
+    max: 0.99
+    recommended_small_change: "每次 ±0.02~0.05"
+    max_absolute_change: 0.05
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "GAE lambda 过低偏差大，过高方差大。"
+
+  rollout_episodes:
+    type: int
+    min: 1
+    max: 20
+    recommended_small_change: "每次 ±1~2"
+    max_absolute_change: 3
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "rollout 长度影响样本相关性和 PPO 更新稳定性。"
+
+  jammer_lr:
+    type: float
+    min: 1.0e-6
+    max: 1.0e-3
+    recommended_small_change: "每次乘以 0.5、0.7、1.2 或 1.5"
+    max_relative_change: 0.50
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "Jammer 学习率过高可能导致对抗不稳定，过低导致 jammer 策略落后。"
+
+  jammer_train_interval:
+    type: int
+    min: 1
+    max: 10
+    recommended_small_change: "每次 ±1"
+    max_absolute_change: 2
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "训练间隔影响 jammer 与 UAV 的学习同步性。"
+
+  jammer_target_update_interval:
+    type: int
+    min: 50
+    max: 1000
+    recommended_small_change: "每次乘以 0.5、0.7、1.2 或 1.5"
+    max_relative_change: 0.50
+    is_training_hyperparameter: true
+    is_reward_weight: false
+    risk: "目标网络更新频率影响 DDQN 稳定性。"
+
+# ---------------------------------------------------------------------------
+# 允许自动调整的奖励权重
+# 键名与 configs/current.yaml -> reward_weights 中的键名一致。
+# ---------------------------------------------------------------------------
+allowed_reward_weights:
+  W_PROCESSED:
+    type: float
+    min: 1.0
+    max: 12.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 已处理任务量奖励"
+    direction: "maximize"
+    risk: "权重过高可能让 UAV 只追求处理量而忽视时延与安全。"
+
+  W_ABS_PROCESSED_DEFICIT:
+    type: float
+    min: 1.0
+    max: 12.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 处理量不足惩罚"
+    direction: "minimize_penalty"
+    risk: "惩罚过重可能压缩探索空间。"
+
+  W_EDGE:
+    type: float
+    min: 0.5
+    max: 3.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 边缘卸载奖励"
+    direction: "maximize"
+    risk: "过高会过度偏向卸载，过低会退回本地处理。"
+
+  W_COMPLETION:
+    type: float
+    min: 0.5
+    max: 3.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 任务完成率奖励"
+    direction: "maximize"
+    risk: "与 processed reward 存在耦合，调整时需关注总奖励是否虚假上升。"
+
+  W_COMPLETION_DEFICIT:
+    type: float
+    min: 0.5
+    max: 4.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 任务完成不足惩罚"
+    direction: "minimize_penalty"
+    risk: "惩罚过重可能导致策略保守。"
+
+  W_FAKE_DELAY:
+    type: float
+    min: 1.0
+    max: 10.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 虚假低时延惩罚"
+    direction: "minimize_penalty"
+    risk: "防止 UAV 通过少处理任务来获得低时延。"
+
+  W_SEM_RATE:
+    type: float
+    min: 0.0
+    max: 0.2
+    recommended_small_change: "每次 ±0.01~0.02"
+    max_relative_change: 0.50
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 语义速率奖励"
+    direction: "maximize"
+    risk: "数值本身较小，大幅改动容易失衡。"
+
+  W_SEMANTIC:
+    type: float
+    min: 0.2
+    max: 2.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 语义相似度奖励"
+    direction: "maximize"
+    risk: "过高可能让 UAV 过度选择高相似度而牺牲速率。"
+
+  W_SECURITY:
+    type: float
+    min: 0.5
+    max: 4.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 安全通信奖励（Rsec/SSR）"
+    direction: "maximize"
+    risk: "权重过高可能导致 UAV 避开有效通信来追求绝对安全。"
+
+  W_SECURITY_LOW:
+    type: float
+    min: 0.05
+    max: 1.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 安全不足惩罚"
+    direction: "minimize_penalty"
+    risk: "辅助项，不宜过大。"
+
+  W_DELAY:
+    type: float
+    min: 0.5
+    max: 3.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 时延惩罚"
+    direction: "minimize_penalty"
+    risk: "权重过大可能让 UAV 减少处理量来换取低时延。"
+
+  W_LOCAL_DELAY_BALANCE:
+    type: float
+    min: 0.2
+    max: 2.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 本地/边缘时延平衡奖励"
+    direction: "maximize"
+    risk: "影响卸载决策平衡。"
+
+  W_LOW_PROCESS:
+    type: float
+    min: 0.5
+    max: 5.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 低处理量惩罚"
+    direction: "minimize_penalty"
+    risk: "防止 UAV 消极怠工。"
+
+  W_SEMANTIC_FLOOR:
+    type: float
+    min: 0.5
+    max: 5.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 语义相似度下限惩罚"
+    direction: "minimize_penalty"
+    risk: "保证语义质量下限。"
+
+  W_SIM_GAP:
+    type: float
+    min: 0.2
+    max: 3.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV 语义相似度差距惩罚"
+    direction: "minimize_penalty"
+    risk: "影响 UAV 对相似度余量的利用。"
+
+  W_K_LOW:
+    type: float
+    min: 0.05
+    max: 1.0
+    recommended_small_change: "每次乘以 0.8、0.9、1.1 或 1.2"
+    max_relative_change: 0.30
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "UAV k 值过低惩罚"
+    direction: "minimize_penalty"
+    risk: "k 值影响语义压缩与速率权衡。"
+
+  jammer_reward_w_high_power:
+    type: float
+    min: 0.0
+    max: 0.1
+    recommended_small_change: "每次 ±0.005~0.01"
+    max_relative_change: 0.50
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "Jammer 高功率使用惩罚"
+    direction: "minimize_penalty"
+    risk: "防止 jammer 长期满功率。"
+
+  jammer_reward_w_power_cost:
+    type: float
+    min: 0.0
+    max: 0.02
+    recommended_small_change: "每次 ±0.001~0.002"
+    max_relative_change: 0.50
+    is_training_hyperparameter: false
+    is_reward_weight: true
+    maps_to: "Jammer 功率消耗惩罚"
+    direction: "minimize_penalty"
+    risk: "功率成本权重过低会导致 jammer 功耗失控。"

@@ -173,6 +173,7 @@ def main() -> int:
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
     parser.add_argument("--reset-seed-stride", type=int, default=None)
+    parser.add_argument("--jammer-signed-ssr-weight", type=float, default=None)
     parser.add_argument(
         "--ssr-weight", type=float, default=None,
         help="Override reward.W_V4_SSR for a controlled reward-calibration run.",
@@ -219,6 +220,12 @@ def main() -> int:
         if args.reset_seed_stride < 0:
             parser.error("--reset-seed-stride must be non-negative")
         cfg["training"]["reset_seed_stride"] = int(args.reset_seed_stride)
+    if args.jammer_signed_ssr_weight is not None:
+        if args.jammer_signed_ssr_weight < 0.0:
+            parser.error("--jammer-signed-ssr-weight must be non-negative")
+        cfg["reward"]["jammer_reward_w_signed_ssr"] = float(
+            args.jammer_signed_ssr_weight
+        )
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")

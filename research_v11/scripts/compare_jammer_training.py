@@ -13,6 +13,7 @@ import pandas as pd
 TRAIN_FIELDS = [
     "jammer_episode_reward", "avg_jammer_attack_reward",
     "avg_jammer_delta_phi_b_msuts", "avg_jammer_delta_ssr_msuts",
+    "jam_ssr_bonus_term",
     "avg_ssr_msuts_per_s", "avg_jammer_power", "avg_jammer_epsilon",
     "avg_jammer_td_loss", "avg_jammer_q_mean", "avg_jammer_q_max",
     "jammer_greedy_entropy", "jammer_greedy_top_share",
@@ -23,6 +24,7 @@ TRAIN_FIELDS = [
 EVAL_FIELDS = [
     "jammer_episode_reward", "avg_jammer_attack_reward",
     "avg_jammer_delta_phi_b_msuts", "avg_jammer_delta_ssr_msuts",
+    "jam_ssr_bonus_term",
     "avg_ssr_msuts_per_s", "avg_jammer_power", "uav_episode_reward",
     "avg_episode_delay", "total_episode_throughput_mbits",
     "avg_task_completion_ratio", "avg_episode_similarity",
@@ -32,6 +34,8 @@ EVAL_FIELDS = [
 CURVES = {
     "jammer_episode_reward": "Jammer episode reward",
     "avg_jammer_delta_phi_b_msuts": "Target semantic-rate degradation",
+    "avg_jammer_delta_ssr_msuts": "Signed SSR degradation (positive is effective)",
+    "jam_ssr_bonus_term": "Signed SSR reward component",
     "avg_ssr_msuts_per_s": "System SSR (lower means stronger attack)",
     "avg_jammer_power": "Mean jammer power",
     "avg_jammer_td_loss": "DDQN TD loss",
@@ -160,7 +164,10 @@ def main() -> None:
     eval_frames = {label: load_episode(path) for label, path in eval_dirs.items()}
     labels = list(train_dirs)
 
-    fig, axes = plt.subplots(2, 3, figsize=(16, 9), constrained_layout=True)
+    columns = 4
+    rows = int(np.ceil(len(CURVES) / columns))
+    fig, axes = plt.subplots(rows, columns, figsize=(19, 4.5 * rows),
+                             constrained_layout=True, squeeze=False)
     for axis, (field, title) in zip(axes.flat, CURVES.items()):
         for label, frame in train_frames.items():
             values = pd.to_numeric(frame[field], errors="coerce")
@@ -170,6 +177,8 @@ def main() -> None:
         axis.set_xlabel("Episode")
         axis.grid(alpha=0.25)
         axis.legend(fontsize=8)
+    for axis in axes.flat[len(CURVES):]:
+        axis.set_visible(False)
     training_plot = args.output_dir / "jammer_training_curves.png"
     fig.savefig(training_plot, dpi=180)
     plt.close(fig)

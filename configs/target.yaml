@@ -1,0 +1,147 @@
+# 当前科研目标与停止条件
+# 分析 agent 不应修改本文件，除非用户明确要求。
+
+primary_goal: "让 UAV 总奖励曲线逐渐上升并收敛，同时希望 Jammer 奖励也趋于收敛，UAV 各奖励成分按各自真实优化方向改善或保持稳定。"
+
+metrics:
+  uav_total_reward:
+    field: "uav_episode_reward"
+    required_upward_trend: true
+    required_convergence: true
+    late_window_ratio: 0.20
+    min_late_improvement_over_early: 0.05
+    max_late_std_ratio: 0.35
+    min_episodes_for_trend: 50
+
+  jammer_reward:
+    field: "jammer_episode_reward"
+    required_convergence: "prefer"
+    late_window_ratio: 0.20
+    max_late_std_ratio: 0.50
+    min_episodes_for_trend: 50
+
+  uav_reward_components:
+    requirement: "improve_or_stable_by_direction"
+    late_window_ratio: 0.20
+    unacceptable_late_drop_ratio: 0.10
+    components:
+      # 越大越好
+      throughput:
+        field: "avg_throughput_reward"
+        desired: "upward_or_stable"
+      processed:
+        field: "avg_processed_reward"
+        desired: "upward_or_stable"
+      completion:
+        field: "avg_completion_reward"
+        desired: "upward_or_stable"
+      security:
+        field: "avg_security_reward"
+        desired: "upward_or_stable"
+      semantic_rate:
+        field: "avg_semantic_rate_reward"
+        desired: "upward_or_stable"
+      task_completion_ratio:
+        field: "avg_task_completion_ratio"
+        desired: "upward_or_stable"
+      similarity:
+        field: "avg_episode_similarity"
+        desired: "upward_or_stable"
+      ssr:
+        field: "avg_ssr_msuts_per_s"
+        desired: "upward_or_stable"
+      rsec:
+        field: "avg_rsec_mbps_diag"
+        desired: "upward_or_stable"
+
+      # 越小越好（惩罚项，CSV 中记录为负值或绝对惩罚）
+      delay_penalty:
+        field: "avg_delay_reward"
+        desired: "minimize_penalty"
+        note: "CSV 中该项为负惩罚，数值越接近 0（即负得越少）越好。"
+      semantic_penalty:
+        field: "avg_semantic_penalty"
+        desired: "minimize_penalty"
+      fake_delay_penalty:
+        field: "avg_fake_delay_penalty"
+        desired: "minimize_penalty"
+      processed_deficit_penalty:
+        field: "avg_processed_deficit_penalty"
+        desired: "minimize_penalty"
+      completion_deficit_penalty:
+        field: "avg_completion_deficit_penalty"
+        desired: "minimize_penalty"
+      semantic_floor_penalty:
+        field: "avg_semantic_floor_penalty"
+        desired: "minimize_penalty"
+      similarity_gap_penalty:
+        field: "avg_similarity_gap_penalty"
+        desired: "minimize_penalty"
+      k_low_penalty:
+        field: "avg_k_low_penalty"
+        desired: "minimize_penalty"
+      collision_penalty:
+        field: "avg_collision_penalty"
+        desired: "minimize_penalty"
+      duplicate_penalty:
+        field: "avg_duplicate_penalty"
+        desired: "minimize_penalty"
+
+      # 稳定即可
+      jammer_power:
+        field: "avg_jammer_power"
+        desired: "stable"
+        note: "Jammer 平均功率，不追求最小或最大，只希望不要长期推满。"
+
+  training_health:
+    allow_nan: false
+    allow_inf: false
+    allow_reward_collapse: false
+    allow_loss_explosion: false
+    loss_explosion_threshold: 1000.0
+
+judgement_rules:
+  uav_upward_trend: |
+    将 UAV 总奖励曲线前 20% 和后 20% 的滑动平均值进行比较。
+    如果后期均值明显高于前期均值，并且整体斜率为正，可认为存在上升趋势。
+
+  uav_convergence: |
+    如果 UAV 总奖励后期滑动平均曲线波动变小（late_std_ratio <= 0.35），
+    且没有持续下降或大幅震荡，可认为初步收敛。
+
+  jammer_convergence: |
+    Jammer 奖励不要求一定上升，但希望后期波动减小。
+    如果 Jammer 与 UAV 对抗导致小幅震荡，可以接受；
+    如果持续剧烈震荡，则认为未收敛。
+
+  uav_components_good_state: |
+    UAV 各奖励成分必须按其真实优化方向改善或保持稳定。
+    如果总奖励上升，但吞吐、时延、安全通信、任务完成率等关键成分明显下降，
+    则不能直接认为训练成功，应优先检查奖励权重是否失衡或策略是否投机。
+
+  failed_training: |
+    如果出现 NaN、inf、loss 绝对值长期超过阈值、奖励突然崩溃到极端值，
+    认为训练失败。
+
+stop_condition:
+  target_reached_when:
+    - "UAV 总奖励有上升趋势"
+    - "UAV 总奖励后期基本收敛"
+    - "UAV 关键奖励成分没有明显恶化"
+    - "无 NaN 或 inf"
+    - "无明显奖励崩溃或 loss 爆炸"
+  jammer_condition: "Jammer 奖励最好收敛，但不是硬性停止条件，除非用户另行指定"
+  consecutive_success_rounds_required: 2
+  min_episodes_per_run: 200
+
+limits:
+  max_total_runs: 30
+  max_failed_runs: 3
+  max_major_parameter_changes_per_run: 3
+  max_reward_weight_changes_per_run: 2
+  min_improvement_for_success: 0.05
+
+protected_statement: |
+  为达成上述目标，agent 只能调整训练参数和奖励权重。
+  不得修改基础场景参数。
+  不得改变奖励函数物理含义。

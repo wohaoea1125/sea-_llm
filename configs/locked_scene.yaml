@@ -1,0 +1,95 @@
+# 基础场景参数锁定规则
+# 本文件不是场景配置本身，而是声明哪些文件、目录和参数绝对禁止 agent 自动修改。
+
+scene_name: "无人机辅助移动边缘计算-海陆混合场景-MAPPO"
+locked: true
+
+description: |
+  本项目场景包含海陆环境、UAV、UE、Jammer、Eve。
+  当前科研任务是优化 MAPPO 训练稳定性和奖励权重，不是重新设计环境。
+  因此基础场景参数均视为固定，不允许 agent 自动修改。
+
+protected_files:
+  # 环境与训练源代码
+  - "case2_LLM/sea_env_noLLM.py"
+  - "case2_LLM/jammer_ddqn.py"
+  - "case2_LLM/train_mappo_sea_noLLM.py"
+  - "case2_LLM/train_curriculum.py"
+  # 固定场景数据
+  - "ss_k_SNR.csv"
+  # 受保护的目标与锁定配置
+  - "configs/locked_scene.yaml"
+  - "configs/target.yaml"
+
+protected_dirs:
+  - "case2_LLM/logs_sea/"
+  - "case2_LLM/figures/"
+  - "experiments/"
+
+protected_scene_items:
+  - "海陆地图与边界"
+  - "海域与陆地区域划分"
+  - "UAV 数量"
+  - "UE 数量"
+  - "Jammer 数量"
+  - "Eve 数量"
+  - "UAV 初始位置"
+  - "UE 初始位置"
+  - "Jammer 初始位置"
+  - "Eve 初始位置"
+  - "UAV 运动规则"
+  - "UE 运动规则"
+  - "Jammer 运动规则"
+  - "Eve 运动规则"
+  - "通信信道模型"
+  - "路径损耗模型"
+  - "噪声功率"
+  - "带宽物理设定"
+  - "发射功率物理限制"
+  - "MEC 计算资源模型"
+  - "任务生成分布"
+  - "任务大小分布"
+  - "卸载模型"
+  - "Jammer 干扰物理模型"
+  - "Eve 窃听或破坏模型"
+  - "环境 reset 逻辑"
+  - "环境 step 逻辑"
+  - "observation 物理含义"
+  - "action 物理含义"
+  - "奖励函数各奖励项的物理定义"
+
+# 与 configs/current.yaml 中对应，校验脚本会检查这些键是否被改动。
+locked_yaml_keys:
+  - "num_uavs"
+  - "num_users"
+  - "map_size"
+  - "max_train_episodes"
+  - "max_episode_steps"
+  - "p_jammer_max_w"
+  - "bandwidth_per_uav_mhz"
+  - "p_uplink_w"
+  - "noise_power_w"
+  - "coastline_y_ratio"
+  - "freq_hz"
+  - "k_factor"
+  - "epsilon_r"
+  - "ground_shadowing_sigma_db"
+  - "v_adv"
+  - "enable_adversary"
+  - "jammer_mode"
+
+reward_rule:
+  reward_weights_can_be_tuned: true
+  reward_physical_meaning_locked: true
+  description: |
+    允许自动调整奖励函数各成分的权重数值。
+    但不允许改变奖励项的物理含义，不允许删除奖励项，
+    不允许把奖励项改成惩罚项或把惩罚项改成奖励项。
+
+allowed_modification_scope: |
+  agent 只允许调整 MAPPO 训练超参数、奖励权重、日志统计、绘图脚本、
+  指标收集脚本、分析报告与下一轮配置。
+  如果某个修改会改变基础场景物理含义，则禁止修改。
+
+scene_parameters_modified_must_be: false
+reward_physical_meaning_modified_must_be: false

@@ -1,0 +1,64 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# PyCharm
+.idea/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment variables / secrets
+.env
+.env.local
+.env.*.local
+
+# Root data folders
+Data/
+data/
+datasets/
+
+# Logs
+logs/
+log/
+*.log
+
+# Common ML outputs
+wandb/
+runs/
+checkpoints/
+outputs/
+
+# Model files
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.bin
+*.safetensors
+
+# Large intermediate files
+*.npy
+*.npz
+*.pkl
+*.joblib
+
+# Ignore all subfolders inside case2_LLM
+case2_LLM/*/
+
+# Ignore data files directly under case2_LLM
+case2_LLM/*.csv
+case2_LLM/*.xlsx
+case2_LLM/*.json
+*.m
+
+# Keep experiment records if needed later
+!case2_LLM/experiment_records/
+!case2_LLM/experiment_records/**

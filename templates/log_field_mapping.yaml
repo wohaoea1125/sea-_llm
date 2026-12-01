@@ -1,0 +1,315 @@
+# 真实 CSV 字段到标准指标、优化方向和分组的映射
+# 基于 case2_LLM/logs_sea/MAPPO_DDQN_NoLLM_v17standardJoint_*.csv 的 96 列 episode 日志。
+
+episode_csv_pattern: "MAPPO_DDQN_NoLLM_*.csv"
+link_diag_csv_pattern: "link_diag_*.csv"
+
+index_field: "episode"
+
+metrics:
+  # ---------------------------------------------------------------------------
+  # 核心总奖励
+  # ---------------------------------------------------------------------------
+  uav_total_reward:
+    fields:
+      - "uav_episode_reward"
+    standard_name: "UAV Total Reward"
+    direction: "maximize"
+    group: "core"
+
+  jammer_total_reward:
+    fields:
+      - "jammer_episode_reward"
+    standard_name: "Jammer Total Reward"
+    direction: "stable_positive"
+    group: "core"
+
+  # ---------------------------------------------------------------------------
+  # 关键性能指标
+  # ---------------------------------------------------------------------------
+  avg_delay:
+    fields:
+      - "avg_episode_delay"
+    standard_name: "Average Episode Delay (s)"
+    direction: "minimize"
+    group: "performance"
+
+  total_throughput:
+    fields:
+      - "total_episode_throughput_mbits"
+    standard_name: "Total Episode Throughput (Mbits)"
+    direction: "maximize"
+    group: "performance"
+
+  similarity:
+    fields:
+      - "avg_episode_similarity"
+    standard_name: "Average Episode Similarity"
+    direction: "maximize"
+    group: "performance"
+
+  ssr:
+    fields:
+      - "avg_ssr_msuts_per_s"
+    standard_name: "Average SSR (Msuts/s)"
+    direction: "maximize"
+    group: "performance"
+
+  rsec:
+    fields:
+      - "avg_rsec_mbps_diag"
+    standard_name: "Average Rsec (Mbps)"
+    direction: "maximize"
+    group: "performance"
+
+  task_completion_ratio:
+    fields:
+      - "avg_task_completion_ratio"
+    standard_name: "Task Completion Ratio"
+    direction: "maximize"
+    group: "performance"
+
+  offload_ratio:
+    fields:
+      - "avg_offload_ratio"
+    standard_name: "Offload Ratio"
+    direction: "target_range"
+    target_range: [0.30, 0.85]
+    group: "performance"
+
+  jammer_power:
+    fields:
+      - "avg_jammer_power"
+    standard_name: "Average Jammer Power (W)"
+    direction: "stable"
+    note: "不希望长期推满到 1.0 W，也不希望一直为 0。"
+    group: "performance"
+
+  # ---------------------------------------------------------------------------
+  # UAV 奖励成分（越大越好）
+  # ---------------------------------------------------------------------------
+  delay_reward:
+    fields:
+      - "avg_delay_reward"
+    standard_name: "Delay Reward"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  throughput_reward:
+    fields:
+      - "avg_throughput_reward"
+    standard_name: "Throughput Reward"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  processed_reward:
+    fields:
+      - "avg_processed_reward"
+    standard_name: "Processed Reward"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  semantic_rate_reward:
+    fields:
+      - "avg_semantic_rate_reward"
+    standard_name: "Semantic Rate Reward"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  security_reward:
+    fields:
+      - "avg_security_reward"
+    standard_name: "Security Reward"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  completion_reward:
+    fields:
+      - "avg_completion_reward"
+    standard_name: "Completion Reward"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  diversity_bonus:
+    fields:
+      - "avg_diversity_bonus"
+    standard_name: "Diversity Bonus"
+    direction: "maximize"
+    group: "uav_reward_component"
+
+  # ---------------------------------------------------------------------------
+  # UAV 惩罚项（越接近 0 越好，CSV 中通常为负值或绝对惩罚）
+  # ---------------------------------------------------------------------------
+  semantic_penalty:
+    fields:
+      - "avg_semantic_penalty"
+    standard_name: "Semantic Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  small_task_penalty:
+    fields:
+      - "avg_small_task_penalty"
+    standard_name: "Small Task Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  collision_penalty:
+    fields:
+      - "avg_collision_penalty"
+    standard_name: "Collision Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  duplicate_penalty:
+    fields:
+      - "avg_duplicate_penalty"
+    standard_name: "Duplicate Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  low_processing_penalty:
+    fields:
+      - "avg_low_processing_penalty"
+    standard_name: "Low Processing Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  processed_deficit_penalty:
+    fields:
+      - "avg_processed_deficit_penalty"
+    standard_name: "Processed Deficit Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  absolute_processed_deficit_penalty:
+    fields:
+      - "avg_absolute_processed_deficit_penalty"
+    standard_name: "Absolute Processed Deficit Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  completion_deficit_penalty:
+    fields:
+      - "avg_completion_deficit_penalty"
+    standard_name: "Completion Deficit Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  fake_delay_penalty:
+    fields:
+      - "avg_fake_delay_penalty"
+    standard_name: "Fake Delay Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  semantic_floor_penalty:
+    fields:
+      - "avg_semantic_floor_penalty"
+    standard_name: "Semantic Floor Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  similarity_gap_penalty:
+    fields:
+      - "avg_similarity_gap_penalty"
+    standard_name: "Similarity Gap Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  k_low_penalty:
+    fields:
+      - "avg_k_low_penalty"
+    standard_name: "K Low Penalty"
+    direction: "minimize_penalty"
+    group: "uav_penalty"
+
+  # ---------------------------------------------------------------------------
+  # Jammer 奖励成分
+  # ---------------------------------------------------------------------------
+  jammer_attack_reward:
+    fields:
+      - "avg_jammer_attack_reward"
+    standard_name: "Jammer Attack Reward"
+    direction: "maximize"
+    group: "jammer_reward_component"
+
+  jammer_power_penalty:
+    fields:
+      - "avg_jammer_power_penalty"
+    standard_name: "Jammer Power Penalty"
+    direction: "minimize_penalty"
+    group: "jammer_reward_component"
+
+  jammer_high_power_penalty:
+    fields:
+      - "avg_jammer_high_power_penalty"
+    standard_name: "Jammer High Power Penalty"
+    direction: "minimize_penalty"
+    group: "jammer_reward_component"
+
+  jammer_ssr_term:
+    fields:
+      - "avg_jammer_ssr_term"
+    standard_name: "Jammer SSR Term"
+    direction: "maximize"
+    group: "jammer_reward_component"
+
+  # ---------------------------------------------------------------------------
+  # 链路诊断聚合指标（可选）
+  # ---------------------------------------------------------------------------
+  target_jsr:
+    fields:
+      - "avg_target_jsr_b_db"
+    standard_name: "Target-link JSR (dB)"
+    direction: "stable"
+    group: "link"
+
+  all_jsr:
+    fields:
+      - "avg_all_jsr_b_db"
+    standard_name: "All-link JSR (dB)"
+    direction: "stable"
+    group: "link"
+
+  target_attack_count:
+    fields:
+      - "avg_target_attack_count"
+    standard_name: "Target Attack Count"
+    direction: "stable"
+    group: "link"
+
+  # ---------------------------------------------------------------------------
+  # Loss / 训练健康指标（如果将来加入日志）
+  # ---------------------------------------------------------------------------
+  actor_loss:
+    fields:
+      - "actor_loss"
+      - "policy_loss"
+    standard_name: "Actor Loss"
+    direction: "minimize"
+    group: "loss"
+
+  critic_loss:
+    fields:
+      - "critic_loss"
+      - "value_loss"
+    standard_name: "Critic Loss"
+    direction: "minimize"
+    group: "loss"
+
+  entropy:
+    fields:
+      - "entropy"
+      - "dist_entropy"
+    standard_name: "Entropy"
+    direction: "stable"
+    group: "loss"
+
+# 方向说明
+# maximize          : 数值越大越好
+# minimize          : 数值越小越好（适用于绝对值较小的正指标）
+# minimize_penalty  : 惩罚项，数值越接近 0 越好（CSV 中可正可负）
+# stable            : 希望保持在合理区间，不追求单向变化
+# stable_positive   : 希望保持为正值且稳定
+# target_range      : 希望落在给定区间内
