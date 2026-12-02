@@ -634,7 +634,9 @@ A 与 B（若同时启用）是两个对立角色，不要把它们当成合作�
                 return plan
             except Exception as e:
                 last_error = e
-                print(f"[LLM] planning failed on attempt {attempt + 1}: {e}")
+                cause = getattr(e, "__cause__", None)
+                detail = f"; cause={cause!r}" if cause is not None else ""
+                print(f"[LLM] planning failed on attempt {attempt + 1}: {e}{detail}")
                 if attempt < int(max_retries) - 1:
                     time.sleep(2 ** attempt)
 

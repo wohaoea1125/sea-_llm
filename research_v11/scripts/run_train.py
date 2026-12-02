@@ -173,6 +173,10 @@ def main() -> int:
     parser.add_argument("--no-llm", action="store_true")
     parser.add_argument("--uav-only-llm", action="store_true")
     parser.add_argument("--jammer-only-llm", action="store_true")
+    parser.add_argument("--llm-update-interval", type=int, default=None,
+                        help="LLM prior refresh interval in slots; 80 means once per 80-slot episode.")
+    parser.add_argument("--llm-max-tokens", type=int, default=None,
+                        help="Maximum tokens returned by the LLM planner.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -213,6 +217,14 @@ def main() -> int:
     if args.jammer_only_llm:
         cfg["llm"]["use_llm_uav"] = False
         cfg["llm"]["use_llm_jammer"] = True
+    if args.llm_update_interval is not None:
+        if args.llm_update_interval <= 0:
+            parser.error("--llm-update-interval must be positive")
+        cfg["llm"]["refresh_interval_slots"] = int(args.llm_update_interval)
+    if args.llm_max_tokens is not None:
+        if args.llm_max_tokens <= 0:
+            parser.error("--llm-max-tokens must be positive")
+        cfg["llm"]["max_tokens"] = int(args.llm_max_tokens)
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")

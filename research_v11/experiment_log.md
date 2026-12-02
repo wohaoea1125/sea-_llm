@@ -737,3 +737,9 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 - `py_compile` 和 `test_invariants.py` 均通过；离线提示词断言确认 UAV-only 模式包含 `uav_priors` 且不包含 `jammer_plan`。
 - 使用用户提供的百炼兼容端点和临时环境变量进行真实冒烟；客户端初始化成功，但请求全部 `Connection error`，独立端点探测也出现 SSL 建连失败，`llm_ok=0`。因此未启动正式 2000 回合，避免将 fallback 结果误标为 LLM 实验。
 - 后续网络分层诊断显示：`curl` 直连百炼端点可完成 TLS 并返回 `401`，经过 Clash `127.0.0.1:7890` 时 TLS 握手失败；Python `httpx` 默认路径曾出现 `EOF`/`WinError 10013`。使用 `httpx.Client(verify=False, trust_env=False)` 并强制 IPv4 的最小 Qwen 请求可成功返回，说明问题主要在 Windows Python TLS/代理兼容性，而非提示词或训练逻辑。训练进程中的长时间重复请求仍不稳定，故尚未启动正式训练。
+
+## 2026-12-02：正式 UAV-LLM 对照启动
+
+- 启动配置：UAV 开启真实 LLM 先验，jammer 使用 `stage2d_jammer_gainm60_seed0/ckpt/ckpt_ep00500.pt` 冻结；seed=0，2000 episode，80 时隙，`k∈[1,20]` 且关闭 k 惩罚，`eve_jam_gain_db=-60`。
+- 按用户要求恢复 `llm_update_interval=20`，即每 20 个时隙刷新一次（step 20、40、60，并包含 episode 边界刷新）。最大输出 1200 tokens，仅用于保证结构化 UAV 先验完整并控制单次响应长度。
+- 启动前 `py_compile`、`test_invariants.py`、UAV-only 提示词契约和 API 最小请求均通过；正式进程已连续收到 `llm success`，未出现 fallback。
