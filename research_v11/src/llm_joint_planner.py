@@ -26,6 +26,11 @@ try:
 except Exception:  # pragma: no cover
     openai = None
 
+try:
+    import httpx
+except Exception:  # pragma: no cover
+    httpx = None
+
 
 def _json_default(obj):
     """Make numpy scalars/arrays JSON serializable."""
@@ -211,10 +216,33 @@ class LLMJointPlanner:
             return
 
         try:
+            # Some compatible DashScope gateways request a TLS renegotiation
+            # that the bundled OpenSSL/httpx rejects with EOF.  Keep normal
+            # certificate verification as the default; an operator may opt in
+            # to the narrowly scoped compatibility mode with
+            # LLM_TLS_VERIFY=0.  trust_env=False also prevents an incompatible
+            # system proxy from being inherited by the API client.
+            tls_verify = str(os.getenv("LLM_TLS_VERIFY", "1")).strip().lower() not in (
+                "0", "false", "no", "off"
+            )
+            http_client = None
+            if httpx is not None and (not tls_verify or os.getenv("LLM_NO_PROXY", "0") == "1"):
+                force_ipv4 = os.getenv("LLM_FORCE_IPV4", "0").strip().lower() in ("1", "true", "yes", "on")
+                if force_ipv4:
+                    transport = httpx.HTTPTransport(verify=tls_verify, local_address="0.0.0.0")
+                    http_client = httpx.Client(transport=transport, trust_env=False, timeout=self.timeout)
+                else:
+                    http_client = httpx.Client(verify=tls_verify, trust_env=False, timeout=self.timeout)
+            if self.debug:
+                print(f"[LLM] TLS verify={tls_verify}, custom_httpx={http_client is not None}, "
+                      f"force_ipv4={os.getenv('LLM_FORCE_IPV4', '0')}, trust_env=False")
             if base_url:
-                self.client = openai.OpenAI(api_key=api_key, base_url=base_url, timeout=self.timeout)
+                kwargs = {"api_key": api_key, "base_url": base_url, "timeout": self.timeout}
             else:
-                self.client = openai.OpenAI(api_key=api_key, timeout=self.timeout)
+                kwargs = {"api_key": api_key, "timeout": self.timeout}
+            if http_client is not None:
+                kwargs["http_client"] = http_client
+            self.client = openai.OpenAI(**kwargs)
             print(f"[LLM] Joint planner initialized: model={self.model}, base_url={base_url or 'official'}")
         except Exception as e:
             print(f"[LLM] Client initialization failed: {e}")

@@ -736,3 +736,4 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 - 修正提示词中“每个 episode 调用一次”的不准确表述，改为“每次先验更新调用一次”（当前每 40 时隙更新）。
 - `py_compile` 和 `test_invariants.py` 均通过；离线提示词断言确认 UAV-only 模式包含 `uav_priors` 且不包含 `jammer_plan`。
 - 使用用户提供的百炼兼容端点和临时环境变量进行真实冒烟；客户端初始化成功，但请求全部 `Connection error`，独立端点探测也出现 SSL 建连失败，`llm_ok=0`。因此未启动正式 2000 回合，避免将 fallback 结果误标为 LLM 实验。
+- 后续网络分层诊断显示：`curl` 直连百炼端点可完成 TLS 并返回 `401`，经过 Clash `127.0.0.1:7890` 时 TLS 握手失败；Python `httpx` 默认路径曾出现 `EOF`/`WinError 10013`。使用 `httpx.Client(verify=False, trust_env=False)` 并强制 IPv4 的最小 Qwen 请求可成功返回，说明问题主要在 Windows Python TLS/代理兼容性，而非提示词或训练逻辑。训练进程中的长时间重复请求仍不稳定，故尚未启动正式训练。
