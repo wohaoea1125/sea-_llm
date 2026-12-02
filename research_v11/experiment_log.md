@@ -729,3 +729,10 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 - 显式注入 `.env` 中的 `LLM_API_KEY` 后，LLM planner 成功初始化，但 12 episode 内 34 次规划请求全部因 `Connection error` 失败并回退；因此有效调用数为 0。
 - 按科研规范，当前不启动正式 LLM 2000 回合，避免把“全回退先验”误标为 LLM 实验。待 API 网络连通后，先重新做 12 episode 冒烟并确认 `llm_ok>0`，再运行同配置 2000 episode 对照。
 - 进一步显式设置 Clash 代理后，API 请求可达但返回 `401 invalid_api_key`；当前 `.env` 中的 key 已失效或不属于 OpenAI 端点。第二次冒烟在第 7 回合中止，仍确认 `llm_ok=0`，不启动正式 LLM 训练。需要更换有效密钥（或配置正确的兼容端点）后再继续。
+
+## 2026-12-02：UAV-only 提示词审计与百炼端点冒烟
+
+- 提示词改为按启用角色动态生成：本轮 `uav-only-llm` 只要求输出 UAV 的 UE 先验，不再要求无关的 jammer 计划；仍保留全局 UAV/用户/干扰机/Eve 状态、实时奖励权重、`k∈[1,20]` 和严格 JSON 校验。
+- 修正提示词中“每个 episode 调用一次”的不准确表述，改为“每次先验更新调用一次”（当前每 40 时隙更新）。
+- `py_compile` 和 `test_invariants.py` 均通过；离线提示词断言确认 UAV-only 模式包含 `uav_priors` 且不包含 `jammer_plan`。
+- 使用用户提供的百炼兼容端点和临时环境变量进行真实冒烟；客户端初始化成功，但请求全部 `Connection error`，独立端点探测也出现 SSL 建连失败，`llm_ok=0`。因此未启动正式 2000 回合，避免将 fallback 结果误标为 LLM 实验。

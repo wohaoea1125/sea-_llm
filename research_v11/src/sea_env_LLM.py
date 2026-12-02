@@ -163,6 +163,8 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
                 sim_floor=float(getattr(self, "uav_similarity_floor", 0.91)),
                 sim_target=float(getattr(self, "uav_similarity_target", 0.93)),
                 k_soft_high=float(getattr(self, "uav_k_soft_high", 14.5)),
+                use_llm_uav=self.use_llm_uav,
+                use_llm_jammer=self.use_llm_jammer,
             )
             print(
                 f"[INFO] LLM assistance enabled: update_interval={self.prior_update_interval}, "

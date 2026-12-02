@@ -1,13 +1,13 @@
 """
 llm_joint_planner.py
 ====================
-One-call LLM planner for UAV-user service priors and jammer macro attack priors.
+    One-call LLM planner for UAV-user service priors and jammer macro attack priors.
 
 Design:
 - One LLM API call per update interval.
-- The prompt explicitly asks the LLM to act as two independent experts:
-  1) UAV-side optimizer: output UE service prior distributions for every UAV.
-  2) Jammer-side attacker: output a macro attack prior over target channel, movement and power.
+    - The prompt explicitly asks only for the enabled role(s):
+      1) UAV-side optimizer: output UE service prior distributions for every UAV.
+      2) Jammer-side attacker: output a macro attack prior over target channel, movement and power.
 - Eve is intentionally NOT controlled by LLM in this version.
 - Safe fallback: if LLM fails, UAV priors become uniform and jammer macro plan becomes zero.
 """
@@ -98,6 +98,8 @@ class LLMJointPlanner:
         sim_floor: float = 0.91,
         sim_target: float = 0.93,
         k_soft_high: float = 14.5,
+        use_llm_uav: bool = True,
+        use_llm_jammer: bool = True,
     ):
         self.num_users = int(num_users)
         self.num_uavs = int(num_uavs)
@@ -140,6 +142,8 @@ class LLMJointPlanner:
         self.sim_target = float(sim_target)
         self.k_soft_high = float(
             self.reward_weights.get("uav_k_soft_high", k_soft_high) or k_soft_high)
+        self.use_llm_uav = bool(use_llm_uav)
+        self.use_llm_jammer = bool(use_llm_jammer)
 
         self.call_count = 0
         self.success_count = 0
@@ -370,12 +374,46 @@ class LLMJointPlanner:
                 "把概率尽可能集中到 2~4 个 UE 上（不要摊平到 25 个），但对第二、第三候选也要留可观概率——",
                 "因为如果本 UAV 的首选已被别的 UAV 占用，下层会屏蔽它并改用你的次选。",
             ])
+        roles = []
+        if self.use_llm_uav:
+            roles.append(
+                f"A.【UAV 优化者】为每架 UAV 给出它服务 {self.num_users} 个 UE 的先验概率分布。"
+            )
+        if self.use_llm_jammer:
+            roles.append(
+                "B.【干扰机攻击者】给干扰机一个宏观攻击计划（攻击哪个 UAV 子信道、朝哪移动、移动多远、用多大功率）。"
+            )
+        role_text = "\n".join(roles)
+        output_fields = []
+        if self.use_llm_uav:
+            output_fields.append(
+                f'  "uav_priors": {{"uav_0": [{self.num_users} 个非负浮点数，和为 1], "uav_1": [...], ...}}'
+            )
+        if self.use_llm_jammer:
+            output_fields.append(
+                f'  "jammer_plan": {{"target_channel": 0~{max(self.num_uavs - 1, 0)} 的整数,\n'
+                f'                   "theta": 0~{2 * math.pi:.6f} 的弧度, "distance": 0~1, "power": 0~1}}'
+            )
+        output_fields.append('  "uav_reasoning": "≤80字，说明 UAV 侧依据"')
+        if self.use_llm_jammer:
+            output_fields.append('  "jammer_reasoning": "≤60字，说明攻击依据"')
+        output_schema = "\n".join(output_fields)
+        jammer_method = "" if not self.use_llm_jammer else f"""
+【Jammer 计划方法】
+- target_channel：优先打“价值高但链路脆弱”的 UAV 子信道（服务长距/被遮挡 UE、离干扰机近、当前未被压制）。
+- theta：朝目标 UAV 或目标链路方向；distance：0=不动，1=最大步长，通常 0.3~0.8。
+- power：0=不干扰，1=满功率。强压制可用 0.75~1.0，但长期满功率收益递减。
+"""
+        uav_method = "" if not self.use_llm_uav else """
+【UAV 输出要求】
+- 先验只表达 UE 选择偏好，逐时隙的连续动作（飞行、卸载、k）由 MAPPO 决定。
+- 不要把概率平均摊到 25 个 UE；给高净收益候选集中概率，同时保留次选，避免多 UAV 冲突。
+"""
         return f"""
 你是"海陆域无人机辅助移动边缘计算 + 语义通信 + 恶意干扰"场景的低频宏观规划器。
-每个 episode 只调用你一次，你输出两类互相独立的决策：
-A.【UAV 优化者】为每架 UAV 给出它服务 {self.num_users} 个 UE 的先验概率分布。
-B.【干扰机攻击者】给干扰机一个宏观攻击计划（攻击哪个 UAV 子信道、朝哪移动、移动多远、用多大功率）。
-A 与 B 是两个对立角色，不要把它们当成合作方。Eve 不受你控制，不要输出 Eve 策略。
+每次先验更新调用你一次；本实验当前启用的角色如下：
+{role_text}
+A 与 B（若同时启用）是两个对立角色，不要把它们当成合作方。Eve 不受你控制，不要输出 Eve 策略。
 你只给宏观先验，逐时隙的精细动作由下层 DRL 决定。
 
 {self._reward_block()}
@@ -383,21 +421,14 @@ A 与 B 是两个对立角色，不要把它们当成合作方。Eve 不受你�
 {_facts}
 
 {_pick}
-
-【Jammer 计划方法】
-- target_channel：优先打"价值高但链路脆弱"的 UAV 子信道（服务长距/被遮挡 UE、离干扰机近、当前未被压制）。
-- theta：朝目标 UAV 或目标链路方向；distance：0=不动，1=最大步长，通常 0.3~0.8。
-- power：0=不干扰，1=满功率。强压制可用 0.75~1.0，但长期满功率收益递减。
+{uav_method}
+{jammer_method}
 
 【输出格式】只输出严格 JSON：不要 markdown 代码块、不要解释文字、不要注释、不要尾随逗号。
 {{
-  "uav_reasoning": "≤80字，说明 UAV 侧依据",
-  "jammer_reasoning": "≤60字，说明攻击依据",
-  "uav_priors": {{"uav_0": [{self.num_users} 个非负浮点数，和为 1], "uav_1": [...], ...}},
-  "jammer_plan": {{"target_channel": 0~{max(self.num_uavs - 1, 0)} 的整数,
-                   "theta": 0~{2 * math.pi:.6f} 的弧度, "distance": 0~1, "power": 0~1}}
+{output_schema}
 }}
-必须给出 uav_0 到 uav_{self.num_uavs - 1} 共 {self.num_uavs} 个数组，每个长度 {self.num_users}。
+{"必须给出 uav_0 到 uav_" + str(self.num_uavs - 1) + " 共 " + str(self.num_uavs) + " 个数组，每个长度 " + str(self.num_users) + "。" if self.use_llm_uav else "本轮不启用 UAV 先验时不要输出 uav_priors。"}
 """.strip()
 
     def _user_prompt(self, env_state: Dict[str, Any]) -> str:
@@ -407,8 +438,8 @@ A 与 B 是两个对立角色，不要把它们当成合作方。Eve 不受你�
 
 {state_text}
 
-请基于该状态输出一次宏观计划，严格按 system prompt 的 JSON 格式，不要任何额外文字。
-uav_priors 共 {self.num_uavs} 个数组、每个 {self.num_users} 个非负数且和为 1。
+请基于该全局状态输出一次宏观计划，严格按 system prompt 的 JSON 格式，不要任何额外文字。
+{"uav_priors 共 " + str(self.num_uavs) + " 个数组、每个 " + str(self.num_users) + " 个非负数且和为 1。" if self.use_llm_uav else "本轮只需输出启用角色的字段。"}
 """.strip()
 
     def _parse_json_from_text(self, text: str) -> Optional[Dict[str, Any]]:
