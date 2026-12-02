@@ -1841,7 +1841,12 @@ class MultiUAVEnv(gym.Env):
 
     def step(self, actions):
         self.step_counter += 1
-        if self.step_counter > 1 and self.step_counter % self.prior_update_interval == 0:
+        # Refresh at completed interior block boundaries (20/40/60 for an
+        # 80-slot episode), but not at the terminal slot itself.  The terminal
+        # slot's prior would be consumed only once before reset() creates the
+        # next episode's initial prior.
+        if (self.step_counter > 1 and self.step_counter < self.T
+                and self.step_counter % self.prior_update_interval == 0):
             self._update_policy_priors()
 
         rewards = {}

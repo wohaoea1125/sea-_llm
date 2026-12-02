@@ -743,3 +743,4 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 - 启动配置：UAV 开启真实 LLM 先验，jammer 使用 `stage2d_jammer_gainm60_seed0/ckpt/ckpt_ep00500.pt` 冻结；seed=0，2000 episode，80 时隙，`k∈[1,20]` 且关闭 k 惩罚，`eve_jam_gain_db=-60`。
 - 按用户要求恢复 `llm_update_interval=20`，即每 20 个时隙刷新一次（step 20、40、60，并包含 episode 边界刷新）。最大输出 1200 tokens，仅用于保证结构化 UAV 先验完整并控制单次响应长度。
 - 启动前 `py_compile`、`test_invariants.py`、UAV-only 提示词契约和 API 最小请求均通过；正式进程已连续收到 `llm success`，未出现 fallback。
+- 根据用户确认，终止时隙不再额外调用：更新触发改为每回合 `step=0、20、40、60`，不在 `step=80` 重复刷新。单回合验证已确认调用点正确，且 `py_compile` 与不变量测试再次通过。
