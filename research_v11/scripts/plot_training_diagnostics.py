@@ -72,6 +72,7 @@ def plot_run(run: Path, window: int = 50):
         detailed[1] = (ax[0, 1],
                        ["avg_security_reward", "avg_throughput_reward",
                         "avg_delay_reward", "avg_processed_deficit_penalty",
+                        "avg_backlog_penalty",
                         "avg_semantic_penalty", "avg_battery_penalty"],
                        "UAV reward components")
         detailed[3] = (ax[1, 1],
@@ -105,6 +106,7 @@ def plot_run(run: Path, window: int = 50):
                          "Service and selected-task completion")
             groups[3] = (["avg_security_reward", "avg_throughput_reward",
                           "avg_delay_reward", "avg_processed_deficit_penalty",
+                          "avg_backlog_penalty",
                           "avg_semantic_penalty", "avg_battery_penalty"],
                          "Active reward components")
         for axis, (cols, title) in zip(ax.flat, groups):

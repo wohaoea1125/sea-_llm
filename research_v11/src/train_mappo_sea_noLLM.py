@@ -599,6 +599,7 @@ class Runner_MAPPO_UAV:
             "avg_processed_reward", "avg_semantic_rate_reward", "avg_low_processing_penalty",
             "avg_quality_gate", "avg_semantic_floor_penalty", "avg_similarity_gap_penalty",
             "avg_k_low_penalty", "avg_k_high_penalty", "avg_processed_deficit_penalty",
+            "avg_backlog_penalty",
             "avg_task_completion_ratio", "avg_completion_reward", "avg_completion_deficit_penalty",
             "avg_on_time_constraint_penalty", "avg_on_time_completion_fraction",
             "avg_absolute_processed_deficit_penalty",
@@ -787,6 +788,7 @@ class Runner_MAPPO_UAV:
             ep_k_low_penalty = []
             ep_k_high_penalty = []
             ep_processed_deficit_penalty = []
+            ep_backlog_penalty = []
             ep_task_completion_ratio = []
             ep_completion_reward = []
             ep_completion_deficit_penalty = []
@@ -952,6 +954,7 @@ class Runner_MAPPO_UAV:
                 step_k_low_penalties = []
                 step_k_high_penalties = []
                 step_processed_deficit_penalties = []
+                step_backlog_penalties = []
                 step_task_completion_ratios = []
                 step_completion_rewards = []
                 step_completion_deficit_penalties = []
@@ -983,6 +986,7 @@ class Runner_MAPPO_UAV:
                     step_k_low_penalties.append(inf.get("k_low_penalty", 0.0))
                     step_k_high_penalties.append(inf.get("k_high_penalty", 0.0))
                     step_processed_deficit_penalties.append(inf.get("processed_deficit_penalty", 0.0))
+                    step_backlog_penalties.append(inf.get("backlog_penalty", 0.0))
                     step_task_completion_ratios.append(inf.get("task_completion_ratio", 0.0))
                     step_completion_rewards.append(inf.get("completion_reward", 0.0))
                     step_completion_deficit_penalties.append(inf.get("completion_deficit_penalty", 0.0))
@@ -1015,6 +1019,7 @@ class Runner_MAPPO_UAV:
                 ep_k_low_penalty.append(self._mean(step_k_low_penalties))
                 ep_k_high_penalty.append(self._mean(step_k_high_penalties))
                 ep_processed_deficit_penalty.append(self._mean(step_processed_deficit_penalties))
+                ep_backlog_penalty.append(self._mean(step_backlog_penalties))
                 ep_task_completion_ratio.append(self._mean(step_task_completion_ratios))
                 ep_completion_reward.append(self._mean(step_completion_rewards))
                 ep_completion_deficit_penalty.append(self._mean(step_completion_deficit_penalties))
@@ -1250,6 +1255,7 @@ class Runner_MAPPO_UAV:
             avg_k_low_penalty = self._mean(ep_k_low_penalty)
             avg_k_high_penalty = self._mean(ep_k_high_penalty)
             avg_processed_deficit_penalty = self._mean(ep_processed_deficit_penalty)
+            avg_backlog_penalty = self._mean(ep_backlog_penalty)
             avg_task_completion_ratio = self._mean(ep_task_completion_ratio)
             avg_completion_reward = self._mean(ep_completion_reward)
             avg_completion_deficit_penalty = self._mean(ep_completion_deficit_penalty)
@@ -1361,6 +1367,7 @@ class Runner_MAPPO_UAV:
                     avg_processed_reward, avg_semantic_rate_reward, avg_low_processing_penalty,
                     avg_quality_gate, avg_semantic_floor_penalty, avg_similarity_gap_penalty,
                     avg_k_low_penalty, avg_k_high_penalty, avg_processed_deficit_penalty,
+                    avg_backlog_penalty,
                     avg_task_completion_ratio, avg_completion_reward, avg_completion_deficit_penalty,
                     avg_on_time_constraint_penalty, avg_on_time_completion_fraction,
                     avg_absolute_processed_deficit_penalty,

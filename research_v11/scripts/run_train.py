@@ -203,6 +203,7 @@ def main() -> int:
     parser.add_argument("--guard-delay-weight", type=float, default=None)
     parser.add_argument("--guard-arrival-weight", type=float, default=None)
     parser.add_argument("--guard-arrival-ratio", type=float, default=None)
+    parser.add_argument("--guard-backlog-weight", type=float, default=None)
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -348,6 +349,8 @@ def main() -> int:
             "uav_v4_delay_ref_s": 1.0,
             "W_V4_ARRIVAL_GUARD": 6.0,
             "uav_v4_arrival_guard_ratio": 0.88,
+            "W_V4_BACKLOG": 0.0,
+            "uav_v4_backlog_ref_bits": 50.0e6,
             "W_V9_TAU": 0.0,
             "W_V10_GP": 0.0,
             "W_V4_ON_TIME": 0.0,
@@ -368,6 +371,8 @@ def main() -> int:
             cfg["reward"]["W_V4_ARRIVAL_GUARD"] = args.guard_arrival_weight
         if args.guard_arrival_ratio is not None:
             cfg["reward"]["uav_v4_arrival_guard_ratio"] = args.guard_arrival_ratio
+        if args.guard_backlog_weight is not None:
+            cfg["reward"]["W_V4_BACKLOG"] = args.guard_backlog_weight
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")
@@ -415,13 +420,18 @@ def main() -> int:
         if any(float(rw.get(key, 0.0)) != 0.0 for key in disabled):
             parser.error("SSR-delay arm has an active obsolete reward term")
         if not (float(rw["W_V4_SSR"]) > 0 and float(rw["W_V4_DLY"]) > 0
-                and float(rw["W_V4_TEAM_RATE"]) >= 0 and float(rw["W_V4_ARRIVAL_GUARD"]) > 0
+                and float(rw["W_V4_TEAM_RATE"]) >= 0
+                and float(rw["W_V4_ARRIVAL_GUARD"]) >= 0
+                and float(rw["W_V4_BACKLOG"]) >= 0
+                and (float(rw["W_V4_ARRIVAL_GUARD"]) > 0
+                     or float(rw["W_V4_BACKLOG"]) > 0)
                 and 0 < float(rw["uav_v4_arrival_guard_ratio"]) <= 1):
             parser.error("SSR-delay weights or arrival guard are invalid")
         if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
             parser.error("SSR-delay arm requires no LLM")
     elif any(x is not None for x in (args.guard_rate_weight, args.guard_delay_weight,
-                                     args.guard_arrival_weight, args.guard_arrival_ratio)):
+                                     args.guard_arrival_weight, args.guard_arrival_ratio,
+                                     args.guard_backlog_weight)):
         parser.error("--guard-* overrides require --uav-ssr-delay-rate-guard")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(

@@ -29,6 +29,7 @@ METRICS = {
     "avg_delay_reward": "Delay reward",
     "avg_throughput_reward": "Processing-rate reward",
     "avg_processed_deficit_penalty": "Arrival guard penalty",
+    "avg_backlog_penalty": "Backlog penalty",
     "avg_semantic_penalty": "Semantic penalty",
 }
 
@@ -56,6 +57,7 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
             "--guard-delay-weight", str(args.reward_config["W_V4_DLY"]),
             "--guard-arrival-weight", str(args.reward_config["W_V4_ARRIVAL_GUARD"]),
             "--guard-arrival-ratio", str(args.reward_config["uav_v4_arrival_guard_ratio"]),
+            "--guard-backlog-weight", str(args.reward_config.get("W_V4_BACKLOG", 0.0)),
         ])
     else:
         command.extend(["--uav-ssr-processing-rate",

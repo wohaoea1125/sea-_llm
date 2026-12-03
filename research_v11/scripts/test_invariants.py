@@ -258,9 +258,20 @@ def check_ssr_delay_arrival_guard():
     expected = -6.0 * env.T * max(
         0.0, 0.88 - env._episode_processed_bits / env._episode_arrived_bits)
     assert abs(step["processed_deficit_penalty"] - expected) < 1e-8
+    dense_weights = dict(weights, W_V4_ARRIVAL_GUARD=0.0, W_V4_BACKLOG=0.5,
+                         uav_v4_backlog_ref_bits=50e6)
+    dense = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
+                        max_steps=2, seed=37, reward_weights=dense_weights)
+    dense.reset(seed=37)
+    _, _, _, _, dense_infos = dense.step(actions)
+    dense_step = next(iter(dense_infos.values()))
+    dense_expected = -0.5 * dense_step["step_backlog_after_service_bits"] / 50e6
+    assert abs(dense_step["backlog_penalty"] - dense_expected) < 1e-8
+    assert dense_step["processed_deficit_penalty"] == 0.0
     return {"fast_delay_reward": fast_info["delay_reward"],
             "slow_delay_reward": slow_info["delay_reward"],
-            "arrival_guard_penalty": expected}
+            "arrival_guard_penalty": expected,
+            "backlog_penalty": dense_expected}
 
 
 if __name__ == "__main__":

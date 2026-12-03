@@ -358,6 +358,7 @@ class MultiUAVEnv(gym.Env):
             "uav_two_rate_mode", "uav_ssr_delay_rate_mode",
             "W_V4_TEAM_RATE", "uav_v4_team_rate_ref_bps",
             "W_V4_ARRIVAL_GUARD", "uav_v4_arrival_guard_ratio",
+            "W_V4_BACKLOG", "uav_v4_backlog_ref_bits",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -2191,6 +2192,14 @@ class MultiUAVEnv(gym.Env):
                     infos[agent]["v4_objective"] = float(infos[agent].get("v4_objective", 0.0) + team_rate_reward)
                     infos[agent]["team_rate_reward"] = team_rate_reward
         backlog_after_service = float(max(np.sum(self.task_list) - np.sum(ptu), 0.0))
+        if bool(getattr(self, "uav_ssr_delay_rate_mode", False)):
+            backlog_weight = float(getattr(self, "W_V4_BACKLOG", 0.0))
+            backlog_ref = max(float(getattr(self, "uav_v4_backlog_ref_bits", 50.0e6)), 1e-9)
+            backlog_penalty = -backlog_weight * backlog_after_service / backlog_ref
+            for agent in rewards:
+                if not terminations.get(agent, False):
+                    rewards[agent] += backlog_penalty
+                    infos[agent]["backlog_penalty"] = backlog_penalty
         arrived_bits = float(getattr(self, "_last_arrival_bits", 0.0))
         self._episode_arrived_bits += arrived_bits
         self._episode_processed_bits += stp
