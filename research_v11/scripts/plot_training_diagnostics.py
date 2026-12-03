@@ -74,6 +74,28 @@ def plot_run(run: Path, window: int = 50):
     plt.close(fig)
     out["reward_components"] = str(path)
 
+    if "episode_arrived_mbits" in d:
+        fig, ax = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)
+        groups = [
+            (["episode_arrived_mbits", "total_episode_throughput_mbits"], "Workload (Mb/episode)"),
+            (["end_backlog_mbits"], "End-of-episode backlog (Mb)"),
+            (["episode_served_over_arrived", "avg_task_completion_ratio",
+              "avg_on_time_completion_fraction"], "Completion definitions"),
+            (["avg_low_processing_penalty", "avg_processed_deficit_penalty",
+              "avg_delay_reward", "avg_throughput_reward"], "Competing reward components"),
+        ]
+        for axis, (cols, title) in zip(ax.flat, groups):
+            for c in cols:
+                if c in d:
+                    axis.plot(d.episode, smooth(pd.to_numeric(d[c]), window), label=c)
+            axis.set(title=title, xlabel="episode")
+            axis.grid(alpha=.25)
+            axis.legend(fontsize=7)
+        path = run / "workload_diagnostics.png"
+        fig.savefig(path, dpi=160)
+        plt.close(fig)
+        out["workload_diagnostics"] = str(path)
+
     if dgf is not None:
         q = pd.read_csv(dgf)
         fig, ax = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)

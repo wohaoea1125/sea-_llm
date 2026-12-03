@@ -604,6 +604,8 @@ class Runner_MAPPO_UAV:
             "avg_absolute_processed_deficit_penalty",
             "avg_fake_delay_penalty", "avg_delay_completion_gate",
             "avg_processed_task_mbits", "avg_offload_ratio", "avg_processed_local_mbits", "avg_processed_edge_mbits",
+            "episode_arrived_mbits", "end_backlog_mbits", "episode_served_over_arrived",
+            "avg_selected_available_mbits",
             "avg_jammer_delta_ssr_msuts", "avg_jammer_delta_phi_b_msuts",
             "avg_jammer_attack_reward", "avg_jammer_power_penalty",
             "avg_jammer_ssr_term", "avg_jammer_ssr_norm", "avg_jammer_high_power_penalty",
@@ -793,6 +795,7 @@ class Runner_MAPPO_UAV:
             ep_delay_completion_gate = []
             ep_processed_task_mbits, ep_offload_ratio = [], []
             ep_processed_local_mbits, ep_processed_edge_mbits = [], []
+            ep_arrived_bits, ep_backlog_bits, ep_selected_available_bits = [], [], []
 
             ep_jam_delta_ssr, ep_jam_delta_phi_b = [], []
             ep_jam_attack_reward, ep_jam_power_penalty = [], []
@@ -922,6 +925,9 @@ class Runner_MAPPO_UAV:
 
                 ep_delays.append(info.get("step_avg_delay", 0.0))
                 ep_tps.append(info.get("step_total_throughput", 0.0))
+                ep_arrived_bits.append(info.get("step_arrived_bits", 0.0))
+                ep_backlog_bits.append(info.get("step_backlog_after_service_bits", 0.0))
+                ep_selected_available_bits.append(info.get("step_selected_available_bits", 0.0))
                 ep_sims.append(info.get("step_avg_similarity", 0.0))
                 ep_fly_e.append(info.get("step_total_flight_energy", 0.0))
                 ep_comp_e.append(info.get("step_total_compute_energy", 0.0))
@@ -1168,6 +1174,10 @@ class Runner_MAPPO_UAV:
             # Episode statistics.
             ad = self._mean(ep_delays)
             ttp = float(np.sum(ep_tps)) / 1e6 if ep_tps else 0.0
+            episode_arrived_mbits = float(np.sum(ep_arrived_bits)) / 1e6
+            end_backlog_mbits = float(ep_backlog_bits[-1]) / 1e6 if ep_backlog_bits else 0.0
+            episode_served_over_arrived = ttp / max(episode_arrived_mbits, 1e-9)
+            avg_selected_available_mbits = self._mean(ep_selected_available_bits) / 1e6
             asim = self._mean(ep_sims)
             tfe = float(np.sum(ep_fly_e)) if ep_fly_e else 0.0
             tce = float(np.sum(ep_comp_e)) if ep_comp_e else 0.0
@@ -1323,7 +1333,7 @@ class Runner_MAPPO_UAV:
             print(f"  | completion: ratio={avg_task_completion_ratio:.3f}, on_time={avg_on_time_completion_fraction:.3f}, on_time_pen={avg_on_time_constraint_penalty:.3f}, reward={avg_completion_reward:.3f}, comp_def={avg_completion_deficit_penalty:.3f}")
             print(f"  | Link: Rb={avg_rb_mbps:.3f}Mbps Re={avg_re_mbps:.3f}Mbps Jloss={avg_jloss_db:.2f}dB dJU={avg_d_jam_uav:.1f}m")
             print(f"  | Target J/S: JSR={avg_target_jsr_db:.2f}dB INR={avg_target_inr_db:.2f}dB Jloss={avg_target_jloss_db:.2f}dB count={avg_target_attack_count:.2f}")
-            print(f"  | Process: proc={avg_processed_task_mbits:.4f}Mb offload={avg_offload_ratio:.3f} local={avg_processed_local_mbits:.4f}Mb edge={avg_processed_edge_mbits:.4f}Mb")
+            print(f"  | Process: proc={avg_processed_task_mbits:.4f}Mb arrived={episode_arrived_mbits:.1f}Mb served/arrived={episode_served_over_arrived:.3f} backlog={end_backlog_mbits:.1f}Mb")
             print(f"  ╚{'═'*50}")
 
             with open(self.csv_path, "a", newline="", encoding="utf-8") as f:
@@ -1352,6 +1362,8 @@ class Runner_MAPPO_UAV:
                     avg_absolute_processed_deficit_penalty,
                     avg_fake_delay_penalty, avg_delay_completion_gate,
                     avg_processed_task_mbits, avg_offload_ratio, avg_processed_local_mbits, avg_processed_edge_mbits,
+                    episode_arrived_mbits, end_backlog_mbits, episode_served_over_arrived,
+                    avg_selected_available_mbits,
                     avg_jam_delta_ssr, avg_jam_delta_phi_b,
                     avg_jam_attack_reward, avg_jam_power_penalty,
                     avg_jam_ssr_term, avg_jam_ssr_norm, avg_jam_high_power_penalty,

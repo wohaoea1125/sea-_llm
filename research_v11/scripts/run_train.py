@@ -183,6 +183,10 @@ def main() -> int:
                         help="Disable W_V10_GP so reward uses the explicit V4 delay term.")
     parser.add_argument("--joint-three-objective-bob-power", action="store_true",
                         help="No-LLM joint MAPPO/DDQN: UAV SSR+throughput+delay with on-time constraint; jammer Bob degradation minus power.")
+    parser.add_argument("--workload-guard", action="store_true",
+                        help="Add per-link and system-wide workload deficit penalties to the joint three-objective arm.")
+    parser.add_argument("--workload-guard-v2", action="store_true",
+                        help="Rebalance the three-objective arm toward delivered workload after the first guard pilot.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -252,6 +256,24 @@ def main() -> int:
             "jammer_reward_w_high_power": 0.20,
             "W_V4_K": 0.0, "uav_v11_k_w": 0.0,
         })
+    if args.workload_guard:
+        if not args.joint_three_objective_bob_power:
+            parser.error("--workload-guard requires --joint-three-objective-bob-power")
+        cfg["reward"].update({
+            "W_V4_LOW_PROC": 1.5,
+            "uav_v4_min_processed_bits": 800000.0,
+            "W_V4_SYSTEM_DEFICIT": 1.0,
+            "uav_v4_system_target_bits": 3200000.0,
+        })
+    if args.workload_guard_v2:
+        if not args.workload_guard:
+            parser.error("--workload-guard-v2 requires --workload-guard")
+        cfg["reward"].update({
+            "W_V4_THR": 2.5,
+            "W_V4_DLY": 0.3,
+            "W_V4_ON_TIME": 0.5,
+            "W_V4_SYSTEM_DEFICIT": 2.0,
+        })
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")
@@ -277,6 +299,10 @@ def main() -> int:
         cfg["reward"]["jammer_reward_disable_ssr"] = 1.0
     if args.eve_jam_gain_db is not None:
         cfg.setdefault("scene", {})["eve_jam_gain_db"] = float(args.eve_jam_gain_db)
+    if args.workload_guard:
+        for key in ("W_V4_LOW_PROC", "W_V4_SYSTEM_DEFICIT"):
+            if float(cfg["reward"].get(key, 0.0)) <= 0.0:
+                parser.error(f"--workload-guard requires positive {key}")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")

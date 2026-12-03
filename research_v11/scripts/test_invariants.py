@@ -153,10 +153,35 @@ def check_eve_gain():
             "gain_linear_at_minus40": float(weak.eve_rx_gain_linear)}
 
 
+def check_workload_guard():
+    """The configured V4 arm must charge a small processed task."""
+    env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600, max_steps=2,
+                      seed=19, reward_weights={
+                          "REWARD_VERSION": 4, "W_V11": 1,
+                          "W_V4_LOW_PROC": 1.5,
+                          "uav_v4_min_processed_bits": 800000,
+                          "W_V4_SYSTEM_DEFICIT": 2,
+                          "uav_v4_system_target_bits": 3200000,
+                      })
+    def components(bits):
+        _, parts = env._calculate_reward(
+            delay=0.2, energy=0.0, similarity=0.96,
+            processed_task=bits, ssr_suts_per_s=0.2e6,
+            semantic_rate_bps=0.0, task_available=bits,
+            semantic_k=10, battery_frac=1.0)
+        return parts
+    small, enough = components(200000), components(800000)
+    assert small["low_processing_penalty"] < -1.0
+    assert enough["low_processing_penalty"] == 0.0
+    assert env.W_V4_SYSTEM_DEFICIT == 2.0
+    return {"small_task_penalty": small["low_processing_penalty"]}
+
+
 if __name__ == "__main__":
     results = {"env": check_env(), "policy": check_policy_prior(),
                "jammer": check_jammer_prior(),
                "signed_ssr": check_signed_jammer_ssr_reward(),
                "eve_residual": check_eve_residual(),
-               "eve_gain": check_eve_gain()}
+               "eve_gain": check_eve_gain(),
+               "workload_guard": check_workload_guard()}
     print("INVARIANTS_PASS", results)

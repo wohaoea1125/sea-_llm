@@ -353,6 +353,8 @@ class MultiUAVEnv(gym.Env):
             "W_V4_SSR", "W_V4_THR", "W_V4_DLY",
             # constraint weights: semantic floor, battery reserve, k cap
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
+            "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
+            "W_V4_SYSTEM_DEFICIT", "uav_v4_system_target_bits",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -488,7 +490,9 @@ class MultiUAVEnv(gym.Env):
         self.eve_macro_plan = {"theta": 0.0, "distance": 0.0}
 
     def _generate_new_tasks(self):
-        self.task_list += self.rng.uniform(self.PER_STEP_TASK_MIN, self.PER_STEP_TASK_MAX, size=self.M)
+        arrivals = self.rng.uniform(self.PER_STEP_TASK_MIN, self.PER_STEP_TASK_MAX, size=self.M)
+        self.task_list += arrivals
+        self._last_arrival_bits = float(np.sum(arrivals))
 
     def _get_obs(self):
         base_obs = np.concatenate([
@@ -1515,6 +1519,8 @@ class MultiUAVEnv(gym.Env):
             W4_SIM = float(getattr(self, "W_V4_SIM", 2.0))
             W4_BATT = float(getattr(self, "W_V4_BATT", 1.0))
             W4_K = float(getattr(self, "W_V4_K", 0.45))
+            W4_LOW_PROC = float(getattr(self, "W_V4_LOW_PROC", 0.0))
+            MIN_PROC = max(float(getattr(self, "uav_v4_min_processed_bits", 0.8e6)), 1e-9)
             W4_ON_TIME = float(getattr(self, "W_V4_ON_TIME", 0.0))
             ON_TIME_MIN = float(np.clip(getattr(self, "uav_v4_on_time_min", 0.90), 0.0, 1.0))
             ON_TIME_D = max(float(getattr(self, "uav_v4_on_time_deadline_s", 0.30)), 1e-9)
@@ -1601,6 +1607,7 @@ class MultiUAVEnv(gym.Env):
 
             v4_ssr_term = W4_SSR * s_ssr
             v4_thr_term = W4_THR * s_thr
+            low_proc_penalty = -W4_LOW_PROC * max(0.0, 1.0 - processed_task / MIN_PROC)
             if W9_TAU > 0.0:
                 v4_dly_term = -W9_TAU * min(max(0.0, delay - V9_SLA), V9_CAP / W9_TAU)
             else:
@@ -1632,7 +1639,8 @@ class MultiUAVEnv(gym.Env):
                 v4_k_pen = -W4_K * max(0.0, float(semantic_k) - V4_K_SOFT)
 
             v4_reward = (v4_ssr_term + v4_thr_term + v4_dly_term
-                         + v4_sim_pen + v4_batt_pen + v4_k_pen + on_time_penalty)
+                         + v4_sim_pen + v4_batt_pen + v4_k_pen + on_time_penalty
+                         + low_proc_penalty)
             return float(v4_reward), {
                 # --- the three objectives, one column each ---
                 "security_reward": float(v4_ssr_term),
@@ -1659,7 +1667,7 @@ class MultiUAVEnv(gym.Env):
                 "delay_completion_gate": float(completion_gate),
                 "semantic_rate_reward": 0.0,
                 "semantic_rate_reward_raw": 0.0,
-                "low_processing_penalty": 0.0,
+                "low_processing_penalty": float(low_proc_penalty),
                 "processed_deficit_penalty": 0.0,
                 "semantic_floor_penalty": float(v4_sim_pen),
                 "similarity_gap_penalty": 0.0,
@@ -2156,6 +2164,17 @@ class MultiUAVEnv(gym.Env):
 
         sad = float(np.mean(sdl)) if sdl else 0.0
         stp = float(np.sum(stl)) if stl else 0.0
+        backlog_after_service = float(max(np.sum(self.task_list) - np.sum(ptu), 0.0))
+        arrived_bits = float(getattr(self, "_last_arrival_bits", 0.0))
+        system_deficit_penalty = 0.0
+        if int(getattr(self, "REWARD_VERSION", 1)) == 4:
+            deficit_weight = float(getattr(self, "W_V4_SYSTEM_DEFICIT", 0.0))
+            target_bits = max(float(getattr(self, "uav_v4_system_target_bits", 3.2e6)), 1e-9)
+            system_deficit_penalty = -deficit_weight * max(0.0, 1.0 - stp / target_bits)
+            for agent in rewards:
+                if not terminations.get(agent, False):
+                    rewards[agent] += system_deficit_penalty
+                    infos[agent]["processed_deficit_penalty"] = system_deficit_penalty
         sas = float(np.mean(ssl)) if ssl else 0.0
         stf = float(np.sum(sfl)) if sfl else 0.0
         stc = float(np.sum(scl)) if scl else 0.0
@@ -2236,6 +2255,11 @@ class MultiUAVEnv(gym.Env):
         for a in infos:
             infos[a].update({
                 "step_avg_delay": sad, "step_total_throughput": stp,
+                "step_arrived_bits": arrived_bits,
+                "step_backlog_after_service_bits": backlog_after_service,
+                "step_selected_available_bits": float(sum(
+                    float(inf.get("task_available", 0.0)) for inf in infos.values()
+                    if inf.get("link_data_available", False))),
                 "step_avg_similarity": sas, "step_total_flight_energy": stf,
                 "step_total_compute_energy": stc, "step_total_ssr_suts_per_s": str_,
                 "step_total_rsec_bps_diag": step_rsec_diag,
