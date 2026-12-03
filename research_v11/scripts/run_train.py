@@ -187,6 +187,10 @@ def main() -> int:
                         help="Add per-link and system-wide workload deficit penalties to the joint three-objective arm.")
     parser.add_argument("--workload-guard-v2", action="store_true",
                         help="Rebalance the three-objective arm toward delivered workload after the first guard pilot.")
+    parser.add_argument("--uav-ssr-processing-rate", action="store_true",
+                        help="Two-objective UAV arm: realized SSR plus team processed bits per second; no deadline or delay reward.")
+    parser.add_argument("--processing-rate-weight", type=float, default=None,
+                        help="Override the team processing-rate weight in the two-objective arm.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -274,6 +278,37 @@ def main() -> int:
             "W_V4_ON_TIME": 0.5,
             "W_V4_SYSTEM_DEFICIT": 2.0,
         })
+    if args.uav_ssr_processing_rate:
+        if args.joint_three_objective_bob_power or args.workload_guard or args.workload_guard_v2:
+            parser.error("--uav-ssr-processing-rate cannot be combined with older reward arms")
+        if args.delay_weight is not None:
+            parser.error("--delay-weight is incompatible with --uav-ssr-processing-rate")
+        cfg["llm"]["use_llm_uav"] = False
+        cfg["llm"]["use_llm_jammer"] = False
+        cfg["reward"].update({
+            "uav_two_rate_mode": True,
+            "W_V4_SSR": 4.0,
+            "uav_v4_ssr_ref_msuts": 0.03,
+            "W_V4_THR": 0.0,
+            "W_V4_TEAM_RATE": 1.0,
+            "uav_v4_team_rate_ref_bps": 5.0e6,
+            "W_V4_DLY": 0.0,
+            "W_V9_TAU": 0.0,
+            "W_V10_GP": 0.0,
+            "W_V4_ON_TIME": 0.0,
+            "W_V4_LOW_PROC": 0.0,
+            "W_V4_SYSTEM_DEFICIT": 0.0,
+            "W_V4_K": 0.0,
+            "uav_v11_k_w": 0.0,
+            "jammer_reward_mode": "bob_power",
+            "jammer_phi_b_ref_msuts": 0.80,
+            "jammer_reward_w_power_cost": 0.10,
+            "jammer_reward_w_high_power": 0.20,
+        })
+    if args.processing_rate_weight is not None:
+        if not args.uav_ssr_processing_rate or args.processing_rate_weight <= 0.0:
+            parser.error("--processing-rate-weight requires the two-rate arm and a positive value")
+        cfg["reward"]["W_V4_TEAM_RATE"] = float(args.processing_rate_weight)
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")
@@ -303,6 +338,17 @@ def main() -> int:
         for key in ("W_V4_LOW_PROC", "W_V4_SYSTEM_DEFICIT"):
             if float(cfg["reward"].get(key, 0.0)) <= 0.0:
                 parser.error(f"--workload-guard requires positive {key}")
+    if args.uav_ssr_processing_rate:
+        rw = cfg["reward"]
+        disabled = ("W_V4_THR", "W_V4_DLY", "W_V9_TAU", "W_V10_GP",
+                    "W_V4_ON_TIME", "W_V4_LOW_PROC", "W_V4_SYSTEM_DEFICIT",
+                    "W_V4_K", "uav_v11_k_w")
+        if any(float(rw.get(key, 0.0)) != 0.0 for key in disabled):
+            parser.error("two-rate arm has an active legacy reward term")
+        if not (float(rw["W_V4_SSR"]) > 0 and float(rw["W_V4_TEAM_RATE"]) > 0):
+            parser.error("both SSR and processing-rate weights must be positive")
+        if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
+            parser.error("two-rate no-LLM arm must disable both LLM priors")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -23,6 +24,10 @@ def plot_run(run: Path, window: int = 50):
     if epf is None:
         raise FileNotFoundError(f"No MAPPO episode CSV in {run}")
     d = pd.read_csv(epf)
+    protocol = run / "protocol_resolved.json"
+    two_rate = (bool(json.loads(protocol.read_text(encoding="utf-8"))
+                     .get("reward", {}).get("uav_two_rate_mode", False))
+                if protocol.exists() else False)
     out = {}
 
     fig, ax = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)
@@ -62,6 +67,15 @@ def plot_run(run: Path, window: int = 50):
         (ax[1, 1], ["avg_task_completion_ratio", "avg_on_time_completion_fraction",
                     "avg_ssr_msuts_per_s", "avg_jammer_delta_phi_b_msuts"], "Physical diagnostics"),
     ]
+    if two_rate:
+        detailed[1] = (ax[0, 1],
+                       ["avg_security_reward", "avg_throughput_reward",
+                        "avg_semantic_penalty", "avg_battery_penalty"],
+                       "UAV reward components")
+        detailed[3] = (ax[1, 1],
+                       ["avg_task_completion_ratio", "avg_ssr_msuts_per_s",
+                        "avg_jammer_delta_phi_b_msuts"],
+                       "Physical diagnostics")
     for axis, cols, title in detailed:
         for c in cols:
             if c in d:
@@ -84,6 +98,12 @@ def plot_run(run: Path, window: int = 50):
             (["avg_low_processing_penalty", "avg_processed_deficit_penalty",
               "avg_delay_reward", "avg_throughput_reward"], "Competing reward components"),
         ]
+        if two_rate:
+            groups[2] = (["episode_served_over_arrived", "avg_task_completion_ratio"],
+                         "Service and selected-task completion")
+            groups[3] = (["avg_security_reward", "avg_throughput_reward",
+                          "avg_semantic_penalty", "avg_battery_penalty"],
+                         "Active reward components")
         for axis, (cols, title) in zip(ax.flat, groups):
             for c in cols:
                 if c in d:

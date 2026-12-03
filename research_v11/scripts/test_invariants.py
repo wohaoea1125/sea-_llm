@@ -177,11 +177,53 @@ def check_workload_guard():
     return {"small_task_penalty": small["low_processing_penalty"]}
 
 
+def check_two_rate_reward():
+    """The new arm rewards real edge traffic and team work, without a deadline."""
+    weights = {
+        "REWARD_VERSION": 4, "W_V11": 1,
+        "uav_two_rate_mode": True, "W_V4_SSR": 4.0,
+        "uav_v4_ssr_ref_msuts": 0.03, "W_V4_THR": 0.0,
+        "W_V4_TEAM_RATE": 1.0, "uav_v4_team_rate_ref_bps": 5e6,
+        "W_V4_DLY": 0.0, "W_V9_TAU": 0.0, "W_V10_GP": 0.0,
+        "W_V4_ON_TIME": 0.0, "W_V4_LOW_PROC": 0.0,
+        "W_V4_SYSTEM_DEFICIT": 0.0, "W_V4_K": 0.0,
+        "uav_v11_k_w": 0.0,
+    }
+    env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600, max_steps=2,
+                      seed=31, reward_weights=weights)
+    def score(delay, edge):
+        return env._calculate_reward(
+            delay=delay, energy=0.0, similarity=0.96,
+            processed_task=500000, ssr_suts_per_s=30000,
+            semantic_rate_bps=0.0, task_available=500000,
+            processed_edge_task=edge, processed_local_task=500000-edge,
+            semantic_k=10, battery_frac=1.0)
+    local_reward, local = score(0.2, 0.0)
+    edge_reward, edge = score(0.2, 500000)
+    late_reward, late = score(0.8, 500000)
+    assert local["security_reward"] == 0.0
+    assert edge["security_reward"] > 0.0
+    assert edge_reward == late_reward
+    assert all(edge[k] == 0.0 for k in (
+        "throughput_reward", "delay_reward", "on_time_constraint_penalty",
+        "low_processing_penalty", "processed_deficit_penalty", "k_high_penalty"))
+    obs, _ = env.reset(seed=31)
+    actions = {agent: np.array([-1.0 + i * 2.0 / 24, 0, 0, 0, 0], dtype=np.float32)
+               for i, agent in enumerate(env.agents)}
+    _, _, _, _, infos = env.step(actions)
+    step = next(iter(infos.values()))
+    expected = step["step_total_throughput"] / 5e6
+    assert abs(step["team_rate_reward"] - expected) < 1e-8
+    assert expected > 0.0
+    return {"team_rate_reward": expected, "edge_ssr_reward": edge["security_reward"]}
+
+
 if __name__ == "__main__":
     results = {"env": check_env(), "policy": check_policy_prior(),
                "jammer": check_jammer_prior(),
                "signed_ssr": check_signed_jammer_ssr_reward(),
                "eve_residual": check_eve_residual(),
                "eve_gain": check_eve_gain(),
-               "workload_guard": check_workload_guard()}
+               "workload_guard": check_workload_guard(),
+               "two_rate_reward": check_two_rate_reward()}
     print("INVARIANTS_PASS", results)

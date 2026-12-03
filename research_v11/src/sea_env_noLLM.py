@@ -355,6 +355,7 @@ class MultiUAVEnv(gym.Env):
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
             "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
             "W_V4_SYSTEM_DEFICIT", "uav_v4_system_target_bits",
+            "uav_two_rate_mode", "W_V4_TEAM_RATE", "uav_v4_team_rate_ref_bps",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -1554,6 +1555,10 @@ class MultiUAVEnv(gym.Env):
             V11_SIM_SPAN = max(float(getattr(self, "uav_v11_sim_span", 0.09)), 1e-9)
             V11_K_W = float(getattr(self, "uav_v11_k_w", 0.30))
 
+            two_rate_mode = bool(getattr(self, "uav_two_rate_mode", False))
+            ssr_reward_msuts = (ssr_msuts * float(np.clip(
+                                    processed_edge_task / max(processed_task, 1e-9), 0.0, 1.0))
+                                if two_rate_mode else ssr_msuts)
             if W11 > 0.0:
                 # Soft clip   s = 2x/(1+x),  x = ssr/ssr_ref.
                 # It shares both landmarks with the hard clip it replaces --
@@ -1565,10 +1570,10 @@ class MultiUAVEnv(gym.Env):
                 # A plain x/(x+c) was tried first and rejected: 62.4 % of links
                 # carry ssr = 0, so it cannot be calibrated to the old scale
                 # (mean falls to 0.44x) and would silently cut the SSR weight.
-                _v11_x = ssr_msuts / V4_SSR_REF
+                _v11_x = ssr_reward_msuts / V4_SSR_REF
                 s_ssr = float(2.0 * _v11_x / (1.0 + _v11_x))
             else:
-                s_ssr = float(np.clip(ssr_msuts / V4_SSR_REF, 0.0, 2.0))
+                s_ssr = float(np.clip(ssr_reward_msuts / V4_SSR_REF, 0.0, 2.0))
             # --- v10: throughput objective = bits delivered *inside* the deadline --
             # v4.1 credits `processed_task` (everything the link carried) and handles
             # latency through a separate term built on the EPISODE-MEAN delay.  That
@@ -1594,10 +1599,10 @@ class MultiUAVEnv(gym.Env):
             else:
                 s_thr = float(np.clip(processed_norm, 0.0, 2.0))
             s_dly = float(np.clip(1.0 - delay / V4_DLY_REF, -1.0, 1.0))
-            on_time_fraction = float(np.clip(
+            on_time_fraction = (0.0 if two_rate_mode else float(np.clip(
                 task_completion_ratio / max(COMPLETION_TARGET, 1e-9)
                 * (1.0 / (1.0 + np.exp((delay - ON_TIME_D) / ON_TIME_SIG))),
-                0.0, 1.0))
+                0.0, 1.0)))
             on_time_penalty = -W4_ON_TIME * max(0.0, ON_TIME_MIN - on_time_fraction)
             if os.environ.get("DBG_V4") and not getattr(self, "_dbg_v4_done", False):
                 self._dbg_v4_done = True
@@ -1678,6 +1683,7 @@ class MultiUAVEnv(gym.Env):
                 "task_completion_ratio": float(task_completion_ratio),
                 "semantic_rate_norm": float(semantic_rate_norm),
                 "ssr_msuts_per_s": float(ssr_msuts),
+                "rewarded_ssr_msuts_per_s": float(ssr_reward_msuts),
                 "ssr_norm": float(ssr_norm),
                 "proc_factor": float(proc_factor),
                 "quality_gate": float(quality_gate),
@@ -2066,7 +2072,9 @@ class MultiUAVEnv(gym.Env):
                 processed_local_task=cm.get("actual_processed_locally", 0.0),
                 battery_frac=_batt_after,
             )
-            diversity_bonus = 0.3 if uid_counts.get(uid, 1) == 1 else 0.0
+            diversity_bonus = (0.3 if uid_counts.get(uid, 1) == 1 else 0.0)
+            if bool(getattr(self, "uav_two_rate_mode", False)):
+                diversity_bonus = 0.0
             rewards[agent] = float(r + diversity_bonus)
 
             sinr_b_db_val = 10.0 * np.log10(max(cm["sinr_b"], 1e-12))
@@ -2164,6 +2172,17 @@ class MultiUAVEnv(gym.Env):
 
         sad = float(np.mean(sdl)) if sdl else 0.0
         stp = float(np.sum(stl)) if stl else 0.0
+        if bool(getattr(self, "uav_two_rate_mode", False)):
+            rate_ref = max(float(getattr(self, "uav_v4_team_rate_ref_bps", 5.0e6)), 1e-9)
+            rate_weight = float(getattr(self, "W_V4_TEAM_RATE", 1.0))
+            team_rate_reward = rate_weight * (stp / max(self.delta_t, 1e-9)) / rate_ref
+            for agent in rewards:
+                if not terminations.get(agent, False):
+                    rewards[agent] += team_rate_reward
+                    infos[agent]["throughput_reward"] = team_rate_reward
+                    infos[agent]["processed_reward"] = team_rate_reward
+                    infos[agent]["v4_objective"] = float(infos[agent].get("v4_objective", 0.0) + team_rate_reward)
+                    infos[agent]["team_rate_reward"] = team_rate_reward
         backlog_after_service = float(max(np.sum(self.task_list) - np.sum(ptu), 0.0))
         arrived_bits = float(getattr(self, "_last_arrival_bits", 0.0))
         system_deficit_penalty = 0.0
