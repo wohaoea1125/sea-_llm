@@ -355,7 +355,9 @@ class MultiUAVEnv(gym.Env):
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
             "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
             "W_V4_SYSTEM_DEFICIT", "uav_v4_system_target_bits",
-            "uav_two_rate_mode", "W_V4_TEAM_RATE", "uav_v4_team_rate_ref_bps",
+            "uav_two_rate_mode", "uav_ssr_delay_rate_mode",
+            "W_V4_TEAM_RATE", "uav_v4_team_rate_ref_bps",
+            "W_V4_ARRIVAL_GUARD", "uav_v4_arrival_guard_ratio",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -876,6 +878,8 @@ class MultiUAVEnv(gym.Env):
         self.p_jammer_t = 0.0
         self.task_list = np.zeros(self.M, dtype=np.float64)
         self._generate_new_tasks()
+        self._episode_arrived_bits = 0.0
+        self._episode_processed_bits = 0.0
         self._last_uid_by_agent = {}
         self.agents = self.possible_agents.copy()
         self._update_policy_priors()
@@ -1556,9 +1560,10 @@ class MultiUAVEnv(gym.Env):
             V11_K_W = float(getattr(self, "uav_v11_k_w", 0.30))
 
             two_rate_mode = bool(getattr(self, "uav_two_rate_mode", False))
+            delay_rate_mode = bool(getattr(self, "uav_ssr_delay_rate_mode", False))
             ssr_reward_msuts = (ssr_msuts * float(np.clip(
                                     processed_edge_task / max(processed_task, 1e-9), 0.0, 1.0))
-                                if two_rate_mode else ssr_msuts)
+                                if (two_rate_mode or delay_rate_mode) else ssr_msuts)
             if W11 > 0.0:
                 # Soft clip   s = 2x/(1+x),  x = ssr/ssr_ref.
                 # It shares both landmarks with the hard clip it replaces --
@@ -1599,7 +1604,7 @@ class MultiUAVEnv(gym.Env):
             else:
                 s_thr = float(np.clip(processed_norm, 0.0, 2.0))
             s_dly = float(np.clip(1.0 - delay / V4_DLY_REF, -1.0, 1.0))
-            on_time_fraction = (0.0 if two_rate_mode else float(np.clip(
+            on_time_fraction = (0.0 if (two_rate_mode or delay_rate_mode) else float(np.clip(
                 task_completion_ratio / max(COMPLETION_TARGET, 1e-9)
                 * (1.0 / (1.0 + np.exp((delay - ON_TIME_D) / ON_TIME_SIG))),
                 0.0, 1.0)))
@@ -2073,7 +2078,8 @@ class MultiUAVEnv(gym.Env):
                 battery_frac=_batt_after,
             )
             diversity_bonus = (0.3 if uid_counts.get(uid, 1) == 1 else 0.0)
-            if bool(getattr(self, "uav_two_rate_mode", False)):
+            if bool(getattr(self, "uav_two_rate_mode", False)
+                    or getattr(self, "uav_ssr_delay_rate_mode", False)):
                 diversity_bonus = 0.0
             rewards[agent] = float(r + diversity_bonus)
 
@@ -2172,7 +2178,8 @@ class MultiUAVEnv(gym.Env):
 
         sad = float(np.mean(sdl)) if sdl else 0.0
         stp = float(np.sum(stl)) if stl else 0.0
-        if bool(getattr(self, "uav_two_rate_mode", False)):
+        if bool(getattr(self, "uav_two_rate_mode", False)
+                or getattr(self, "uav_ssr_delay_rate_mode", False)):
             rate_ref = max(float(getattr(self, "uav_v4_team_rate_ref_bps", 5.0e6)), 1e-9)
             rate_weight = float(getattr(self, "W_V4_TEAM_RATE", 1.0))
             team_rate_reward = rate_weight * (stp / max(self.delta_t, 1e-9)) / rate_ref
@@ -2185,8 +2192,27 @@ class MultiUAVEnv(gym.Env):
                     infos[agent]["team_rate_reward"] = team_rate_reward
         backlog_after_service = float(max(np.sum(self.task_list) - np.sum(ptu), 0.0))
         arrived_bits = float(getattr(self, "_last_arrival_bits", 0.0))
+        self._episode_arrived_bits += arrived_bits
+        self._episode_processed_bits += stp
+        if bool(getattr(self, "uav_ssr_delay_rate_mode", False)):
+            target_ratio = float(getattr(self, "uav_v4_arrival_guard_ratio", 0.88))
+            guard_weight = float(getattr(self, "W_V4_ARRIVAL_GUARD", 0.0))
+            # The first few slots cannot serve 88% of arrivals: only four of
+            # twenty-five newly generated user tasks can be chosen. Enforce
+            # the service ratio once per episode, when queued work can be
+            # recovered, rather than charging an infeasible per-slot target.
+            at_end = self.step_counter >= self.T or all(terminations.values())
+            service_ratio = self._episode_processed_bits / max(self._episode_arrived_bits, 1e-9)
+            arrival_guard_penalty = (-guard_weight * self.T * max(0.0, target_ratio - service_ratio)
+                                     if at_end else 0.0)
+            for agent in rewards:
+                if not terminations.get(agent, False):
+                    rewards[agent] += arrival_guard_penalty
+                    infos[agent]["processed_deficit_penalty"] = arrival_guard_penalty
+                    infos[agent]["arrival_guard_penalty"] = arrival_guard_penalty
         system_deficit_penalty = 0.0
-        if int(getattr(self, "REWARD_VERSION", 1)) == 4:
+        if (int(getattr(self, "REWARD_VERSION", 1)) == 4
+                and not bool(getattr(self, "uav_ssr_delay_rate_mode", False))):
             deficit_weight = float(getattr(self, "W_V4_SYSTEM_DEFICIT", 0.0))
             target_bits = max(float(getattr(self, "uav_v4_system_target_bits", 3.2e6)), 1e-9)
             system_deficit_penalty = -deficit_weight * max(0.0, 1.0 - stp / target_bits)

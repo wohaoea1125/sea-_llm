@@ -735,6 +735,8 @@ class Runner_MAPPO_UAV:
         train_start_time = time.time()
         rollout_episodes = max(1, int(getattr(self.args, "rollout_episodes", 5)))
         self.buffer.clear_buffer()
+        if bool(getattr(self.args, "save_initial_ckpt", False)):
+            self._maybe_save_ckpt(0)
 
         for episode in range(1, self.args.max_train_episodes + 1):
             current_jammer_mode, train_uav, train_jammer, uav_evaluate, stage_name = self.get_training_stage(episode)
@@ -850,7 +852,9 @@ class Runner_MAPPO_UAV:
                 priors = {k: v.copy() for k, v in self.env.llm_priors.items()}
                 a_dict, lp_dict, mask_dict = self.agent.choose_action(
                     obs_dict, agents_order, prior_n_dict=priors,
-                    evaluate=uav_evaluate, current_step=global_step,
+                    evaluate=(uav_evaluate and not bool(getattr(
+                        self.args, "eval_stochastic_uav", False))),
+                    current_step=global_step,
                 )
 
                 obs_next, r_dict, term, trunc, infos = self.env.step(a_dict)
@@ -1453,6 +1457,10 @@ if __name__ == "__main__":
                              "UE layouts / task draws in episode k (paired A/B comparison).")
     parser.add_argument("--save_ckpt_every", type=int, default=0,
                         help=">0: torch.save(actor, critic, jammer) every N episodes for warm-start A/B.")
+    parser.add_argument("--save_initial_ckpt", action="store_true",
+                        help="Save the initial episode-0 actor for fixed evaluation.")
+    parser.add_argument("--eval_stochastic_uav", action="store_true",
+                        help="Keep loaded UAV weights frozen but sample from its policy.")
     parser.add_argument("--ckpt_dir", type=str, default="",
                         help="Directory for checkpoints (default: <output_dir>/ckpt).")
     parser.add_argument("--stop_after_episodes", type=int, default=0,

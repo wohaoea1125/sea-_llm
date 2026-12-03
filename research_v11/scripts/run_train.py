@@ -170,6 +170,12 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--episodes", type=int, default=None)
     parser.add_argument("--max-steps", type=int, default=None)
+    parser.add_argument("--checkpoint-every", type=int, default=None,
+                        help="Save UAV and jammer checkpoints every N episodes.")
+    parser.add_argument("--save-initial-checkpoint", action="store_true",
+                        help="Also save the untrained episode-0 policy for fixed evaluation.")
+    parser.add_argument("--eval-stochastic-uav", action="store_true",
+                        help="Freeze a loaded UAV checkpoint but sample its policy during evaluation.")
     parser.add_argument("--no-llm", action="store_true")
     parser.add_argument("--uav-only-llm", action="store_true")
     parser.add_argument("--jammer-only-llm", action="store_true")
@@ -191,6 +197,12 @@ def main() -> int:
                         help="Two-objective UAV arm: realized SSR plus team processed bits per second; no deadline or delay reward.")
     parser.add_argument("--processing-rate-weight", type=float, default=None,
                         help="Override the team processing-rate weight in the two-objective arm.")
+    parser.add_argument("--uav-ssr-delay-rate-guard", action="store_true",
+                        help="UAV SSR and service delay, with optional rate reward and arrival-based service guard.")
+    parser.add_argument("--guard-rate-weight", type=float, default=None)
+    parser.add_argument("--guard-delay-weight", type=float, default=None)
+    parser.add_argument("--guard-arrival-weight", type=float, default=None)
+    parser.add_argument("--guard-arrival-ratio", type=float, default=None)
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -222,6 +234,14 @@ def main() -> int:
         cfg["training"]["max_train_episodes"] = args.episodes
     if args.max_steps is not None:
         cfg["scene"]["max_episode_steps"] = args.max_steps
+    if args.checkpoint_every is not None:
+        if args.checkpoint_every <= 0:
+            parser.error("--checkpoint-every must be positive")
+        cfg["logging"]["checkpoint_interval_episodes"] = args.checkpoint_every
+    if args.save_initial_checkpoint and cfg["logging"]["checkpoint_interval_episodes"] <= 0:
+        parser.error("--save-initial-checkpoint requires checkpoint saving")
+    if args.eval_stochastic_uav and args.uav_ckpt is None:
+        parser.error("--eval-stochastic-uav requires --uav-ckpt")
     if args.no_llm:
         cfg["llm"]["use_llm_uav"] = False
         cfg["llm"]["use_llm_jammer"] = False
@@ -309,6 +329,45 @@ def main() -> int:
         if not args.uav_ssr_processing_rate or args.processing_rate_weight <= 0.0:
             parser.error("--processing-rate-weight requires the two-rate arm and a positive value")
         cfg["reward"]["W_V4_TEAM_RATE"] = float(args.processing_rate_weight)
+    if args.uav_ssr_delay_rate_guard:
+        if (args.joint_three_objective_bob_power or args.workload_guard
+                or args.workload_guard_v2 or args.uav_ssr_processing_rate):
+            parser.error("--uav-ssr-delay-rate-guard cannot combine with older reward arms")
+        if args.delay_weight is not None or args.processing_rate_weight is not None:
+            parser.error("use --guard-delay-weight and --guard-rate-weight for this arm")
+        cfg["llm"]["use_llm_uav"] = False
+        cfg["llm"]["use_llm_jammer"] = False
+        cfg["reward"].update({
+            "uav_ssr_delay_rate_mode": True,
+            "W_V4_SSR": 4.0,
+            "uav_v4_ssr_ref_msuts": 0.03,
+            "W_V4_THR": 0.0,
+            "W_V4_TEAM_RATE": 2.0,
+            "uav_v4_team_rate_ref_bps": 5.0e6,
+            "W_V4_DLY": 0.5,
+            "uav_v4_delay_ref_s": 1.0,
+            "W_V4_ARRIVAL_GUARD": 6.0,
+            "uav_v4_arrival_guard_ratio": 0.88,
+            "W_V9_TAU": 0.0,
+            "W_V10_GP": 0.0,
+            "W_V4_ON_TIME": 0.0,
+            "W_V4_LOW_PROC": 0.0,
+            "W_V4_SYSTEM_DEFICIT": 0.0,
+            "W_V4_K": 0.0,
+            "uav_v11_k_w": 0.0,
+            "jammer_reward_mode": "bob_power",
+            "jammer_phi_b_ref_msuts": 0.80,
+            "jammer_reward_w_power_cost": 0.10,
+            "jammer_reward_w_high_power": 0.20,
+        })
+        if args.guard_rate_weight is not None:
+            cfg["reward"]["W_V4_TEAM_RATE"] = args.guard_rate_weight
+        if args.guard_delay_weight is not None:
+            cfg["reward"]["W_V4_DLY"] = args.guard_delay_weight
+        if args.guard_arrival_weight is not None:
+            cfg["reward"]["W_V4_ARRIVAL_GUARD"] = args.guard_arrival_weight
+        if args.guard_arrival_ratio is not None:
+            cfg["reward"]["uav_v4_arrival_guard_ratio"] = args.guard_arrival_ratio
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")
@@ -349,6 +408,21 @@ def main() -> int:
             parser.error("both SSR and processing-rate weights must be positive")
         if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
             parser.error("two-rate no-LLM arm must disable both LLM priors")
+    if args.uav_ssr_delay_rate_guard:
+        rw = cfg["reward"]
+        disabled = ("W_V4_THR", "W_V9_TAU", "W_V10_GP", "W_V4_ON_TIME",
+                    "W_V4_LOW_PROC", "W_V4_SYSTEM_DEFICIT", "W_V4_K", "uav_v11_k_w")
+        if any(float(rw.get(key, 0.0)) != 0.0 for key in disabled):
+            parser.error("SSR-delay arm has an active obsolete reward term")
+        if not (float(rw["W_V4_SSR"]) > 0 and float(rw["W_V4_DLY"]) > 0
+                and float(rw["W_V4_TEAM_RATE"]) >= 0 and float(rw["W_V4_ARRIVAL_GUARD"]) > 0
+                and 0 < float(rw["uav_v4_arrival_guard_ratio"]) <= 1):
+            parser.error("SSR-delay weights or arrival guard are invalid")
+        if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
+            parser.error("SSR-delay arm requires no LLM")
+    elif any(x is not None for x in (args.guard_rate_weight, args.guard_delay_weight,
+                                     args.guard_arrival_weight, args.guard_arrival_ratio)):
+        parser.error("--guard-* overrides require --uav-ssr-delay-rate-guard")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "protocol_resolved.json").write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -357,6 +431,10 @@ def main() -> int:
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = str(SRC) + (os.pathsep + existing if existing else "")
     command = build_command(cfg, args.output_dir, args.seed)
+    if args.save_initial_checkpoint:
+        command.append("--save_initial_ckpt")
+    if args.eval_stochastic_uav:
+        command.append("--eval_stochastic_uav")
     if args.jammer_ckpt is not None:
         ckpt = args.jammer_ckpt
         if not ckpt.is_absolute():

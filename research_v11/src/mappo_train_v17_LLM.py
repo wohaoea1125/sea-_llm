@@ -600,6 +600,10 @@ def build_parser():
                              "UE layouts / task draws in episode k (paired A/B comparison).")
     parser.add_argument("--save_ckpt_every", type=int, default=0,
                         help=">0: torch.save(actor, critic, jammer) every N episodes for warm-start A/B.")
+    parser.add_argument("--save_initial_ckpt", action="store_true",
+                        help="Save the initial episode-0 actor for fixed evaluation.")
+    parser.add_argument("--eval_stochastic_uav", action="store_true",
+                        help="Keep loaded UAV weights frozen but sample from its policy.")
     parser.add_argument("--ckpt_dir", type=str, default="",
                         help="Directory for checkpoints (default: <output_dir>/ckpt).")
     parser.add_argument("--stop_after_episodes", type=int, default=0,

@@ -218,6 +218,51 @@ def check_two_rate_reward():
     return {"team_rate_reward": expected, "edge_ssr_reward": edge["security_reward"]}
 
 
+def check_ssr_delay_arrival_guard():
+    """SSR and delay are active; only real arrival shortfall triggers the guard."""
+    weights = {
+        "REWARD_VERSION": 4, "W_V11": 1,
+        "uav_ssr_delay_rate_mode": True, "W_V4_SSR": 4.0,
+        "uav_v4_ssr_ref_msuts": 0.03, "W_V4_THR": 0.0,
+        "W_V4_TEAM_RATE": 2.0, "uav_v4_team_rate_ref_bps": 5e6,
+        "W_V4_DLY": 0.5, "uav_v4_delay_ref_s": 1.0,
+        "W_V4_ARRIVAL_GUARD": 6.0, "uav_v4_arrival_guard_ratio": 0.88,
+        "W_V9_TAU": 0.0, "W_V10_GP": 0.0, "W_V4_ON_TIME": 0.0,
+        "W_V4_LOW_PROC": 0.0, "W_V4_SYSTEM_DEFICIT": 0.0,
+        "W_V4_K": 0.0, "uav_v11_k_w": 0.0,
+    }
+    env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600, max_steps=2,
+                      seed=37, reward_weights=weights)
+    def score(delay, edge):
+        return env._calculate_reward(
+            delay=delay, energy=0.0, similarity=0.96,
+            processed_task=500000, ssr_suts_per_s=30000,
+            semantic_rate_bps=0.0, task_available=500000,
+            processed_edge_task=edge, processed_local_task=500000-edge,
+            semantic_k=10, battery_frac=1.0)
+    fast, fast_info = score(0.2, 500000)
+    slow, slow_info = score(0.8, 500000)
+    _, local_info = score(0.2, 0)
+    assert fast > slow and fast_info["delay_reward"] > slow_info["delay_reward"]
+    assert fast_info["security_reward"] > 0 and local_info["security_reward"] == 0
+    assert fast_info["throughput_reward"] == 0
+    assert fast_info["on_time_constraint_penalty"] == 0
+    env.reset(seed=37)
+    actions = {agent: np.array([-1.0 + i * 2.0 / 24, 0, 0, 0, 0], dtype=np.float32)
+               for i, agent in enumerate(env.agents)}
+    _, _, _, _, infos = env.step(actions)
+    step = next(iter(infos.values()))
+    assert step["processed_deficit_penalty"] == 0.0
+    _, _, _, _, infos = env.step(actions)
+    step = next(iter(infos.values()))
+    expected = -6.0 * env.T * max(
+        0.0, 0.88 - env._episode_processed_bits / env._episode_arrived_bits)
+    assert abs(step["processed_deficit_penalty"] - expected) < 1e-8
+    return {"fast_delay_reward": fast_info["delay_reward"],
+            "slow_delay_reward": slow_info["delay_reward"],
+            "arrival_guard_penalty": expected}
+
+
 if __name__ == "__main__":
     results = {"env": check_env(), "policy": check_policy_prior(),
                "jammer": check_jammer_prior(),
@@ -225,5 +270,6 @@ if __name__ == "__main__":
                "eve_residual": check_eve_residual(),
                "eve_gain": check_eve_gain(),
                "workload_guard": check_workload_guard(),
-               "two_rate_reward": check_two_rate_reward()}
+               "two_rate_reward": check_two_rate_reward(),
+               "ssr_delay_guard": check_ssr_delay_arrival_guard()}
     print("INVARIANTS_PASS", results)
