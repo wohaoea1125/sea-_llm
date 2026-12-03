@@ -600,6 +600,7 @@ class Runner_MAPPO_UAV:
             "avg_quality_gate", "avg_semantic_floor_penalty", "avg_similarity_gap_penalty",
             "avg_k_low_penalty", "avg_k_high_penalty", "avg_processed_deficit_penalty",
             "avg_task_completion_ratio", "avg_completion_reward", "avg_completion_deficit_penalty",
+            "avg_on_time_constraint_penalty", "avg_on_time_completion_fraction",
             "avg_absolute_processed_deficit_penalty",
             "avg_fake_delay_penalty", "avg_delay_completion_gate",
             "avg_processed_task_mbits", "avg_offload_ratio", "avg_processed_local_mbits", "avg_processed_edge_mbits",
@@ -785,6 +786,8 @@ class Runner_MAPPO_UAV:
             ep_task_completion_ratio = []
             ep_completion_reward = []
             ep_completion_deficit_penalty = []
+            ep_on_time_constraint_penalty = []
+            ep_on_time_completion_fraction = []
             ep_absolute_processed_deficit_penalty = []
             ep_fake_delay_penalty = []
             ep_delay_completion_gate = []
@@ -942,6 +945,8 @@ class Runner_MAPPO_UAV:
                 step_task_completion_ratios = []
                 step_completion_rewards = []
                 step_completion_deficit_penalties = []
+                step_on_time_constraint_penalties = []
+                step_on_time_completion_fractions = []
                 step_absolute_processed_deficit_penalties = []
                 step_fake_delay_penalties = []
                 step_delay_completion_gates = []
@@ -971,6 +976,8 @@ class Runner_MAPPO_UAV:
                     step_task_completion_ratios.append(inf.get("task_completion_ratio", 0.0))
                     step_completion_rewards.append(inf.get("completion_reward", 0.0))
                     step_completion_deficit_penalties.append(inf.get("completion_deficit_penalty", 0.0))
+                    step_on_time_constraint_penalties.append(inf.get("on_time_constraint_penalty", 0.0))
+                    step_on_time_completion_fractions.append(inf.get("on_time_completion_fraction", 0.0))
                     step_absolute_processed_deficit_penalties.append(inf.get("absolute_processed_deficit_penalty", inf.get("processed_deficit_penalty", 0.0)))
                     step_fake_delay_penalties.append(inf.get("fake_delay_penalty", 0.0))
                     step_delay_completion_gates.append(inf.get("delay_completion_gate", 0.0))
@@ -1001,6 +1008,8 @@ class Runner_MAPPO_UAV:
                 ep_task_completion_ratio.append(self._mean(step_task_completion_ratios))
                 ep_completion_reward.append(self._mean(step_completion_rewards))
                 ep_completion_deficit_penalty.append(self._mean(step_completion_deficit_penalties))
+                ep_on_time_constraint_penalty.append(self._mean(step_on_time_constraint_penalties))
+                ep_on_time_completion_fraction.append(self._mean(step_on_time_completion_fractions))
                 ep_absolute_processed_deficit_penalty.append(self._mean(step_absolute_processed_deficit_penalties))
                 ep_fake_delay_penalty.append(self._mean(step_fake_delay_penalties))
                 ep_delay_completion_gate.append(self._mean(step_delay_completion_gates))
@@ -1230,6 +1239,8 @@ class Runner_MAPPO_UAV:
             avg_task_completion_ratio = self._mean(ep_task_completion_ratio)
             avg_completion_reward = self._mean(ep_completion_reward)
             avg_completion_deficit_penalty = self._mean(ep_completion_deficit_penalty)
+            avg_on_time_constraint_penalty = self._mean(ep_on_time_constraint_penalty)
+            avg_on_time_completion_fraction = self._mean(ep_on_time_completion_fraction)
             avg_absolute_processed_deficit_penalty = self._mean(ep_absolute_processed_deficit_penalty)
             avg_fake_delay_penalty = self._mean(ep_fake_delay_penalty)
             avg_delay_completion_gate = self._mean(ep_delay_completion_gate)
@@ -1309,7 +1320,7 @@ class Runner_MAPPO_UAV:
             print(f"  | Reward parts: delay={avg_delay_reward:.3f}, throughput={avg_throughput_reward:.3f}, semantic={avg_semantic_penalty:.3f}, security={avg_security_reward:.3f}")
             print(f"  | Reward subparts: processed={avg_processed_reward:.3f}, sem_rate={avg_semantic_rate_reward:.3f}, low_proc={avg_low_processing_penalty:.3f}")
             print(f"  | v16 guards: qgate={avg_quality_gate:.3f}, sim_floor={avg_semantic_floor_penalty:.3f}, gap_pen={avg_similarity_gap_penalty:.3f}, k_pen={avg_k_low_penalty:.3f}, proc_def={avg_processed_deficit_penalty:.3f}")
-            print(f"  | completion: ratio={avg_task_completion_ratio:.3f}, reward={avg_completion_reward:.3f}, comp_def={avg_completion_deficit_penalty:.3f}, abs_proc_def={avg_absolute_processed_deficit_penalty:.3f}, fake_delay={avg_fake_delay_penalty:.3f}")
+            print(f"  | completion: ratio={avg_task_completion_ratio:.3f}, on_time={avg_on_time_completion_fraction:.3f}, on_time_pen={avg_on_time_constraint_penalty:.3f}, reward={avg_completion_reward:.3f}, comp_def={avg_completion_deficit_penalty:.3f}")
             print(f"  | Link: Rb={avg_rb_mbps:.3f}Mbps Re={avg_re_mbps:.3f}Mbps Jloss={avg_jloss_db:.2f}dB dJU={avg_d_jam_uav:.1f}m")
             print(f"  | Target J/S: JSR={avg_target_jsr_db:.2f}dB INR={avg_target_inr_db:.2f}dB Jloss={avg_target_jloss_db:.2f}dB count={avg_target_attack_count:.2f}")
             print(f"  | Process: proc={avg_processed_task_mbits:.4f}Mb offload={avg_offload_ratio:.3f} local={avg_processed_local_mbits:.4f}Mb edge={avg_processed_edge_mbits:.4f}Mb")
@@ -1337,6 +1348,7 @@ class Runner_MAPPO_UAV:
                     avg_quality_gate, avg_semantic_floor_penalty, avg_similarity_gap_penalty,
                     avg_k_low_penalty, avg_k_high_penalty, avg_processed_deficit_penalty,
                     avg_task_completion_ratio, avg_completion_reward, avg_completion_deficit_penalty,
+                    avg_on_time_constraint_penalty, avg_on_time_completion_fraction,
                     avg_absolute_processed_deficit_penalty,
                     avg_fake_delay_penalty, avg_delay_completion_gate,
                     avg_processed_task_mbits, avg_offload_ratio, avg_processed_local_mbits, avg_processed_edge_mbits,

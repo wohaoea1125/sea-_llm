@@ -50,6 +50,30 @@ def plot_run(run: Path, window: int = 50):
     plt.close(fig)
     out["training_diagnostics"] = str(path)
 
+    # Keep the original overview, and provide separate scales for reward audit.
+    fig, ax = plt.subplots(2, 2, figsize=(15, 10), constrained_layout=True)
+    detailed = [
+        (ax[0, 0], ["uav_episode_reward", "jammer_episode_reward"], "Episode rewards"),
+        (ax[0, 1], ["avg_security_reward", "avg_throughput_reward", "avg_delay_reward",
+                    "avg_semantic_penalty", "avg_battery_penalty",
+                    "avg_on_time_constraint_penalty"], "UAV reward components"),
+        (ax[1, 0], ["avg_jammer_attack_reward", "avg_jammer_power_penalty",
+                    "jam_high_power_pen", "jam_power_cost_pen"], "Jammer reward components"),
+        (ax[1, 1], ["avg_task_completion_ratio", "avg_on_time_completion_fraction",
+                    "avg_ssr_msuts_per_s", "avg_jammer_delta_phi_b_msuts"], "Physical diagnostics"),
+    ]
+    for axis, cols, title in detailed:
+        for c in cols:
+            if c in d:
+                axis.plot(d.episode, smooth(pd.to_numeric(d[c]), window), label=c)
+        axis.set(title=f"{title} (rolling {window})", xlabel="episode")
+        axis.grid(alpha=.25)
+        axis.legend(fontsize=7)
+    path = run / "reward_components.png"
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+    out["reward_components"] = str(path)
+
     if dgf is not None:
         q = pd.read_csv(dgf)
         fig, ax = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)

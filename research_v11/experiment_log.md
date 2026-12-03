@@ -1,5 +1,43 @@
 # Research V11 experiment log
 
+## 2026-12-03：三目标 UAV 与 Bob 退化 jammer 联合训练（seed 0）
+
+### 修改与原因
+
+- 新增显式实验开关 `--joint-three-objective-bob-power`，关闭两侧 LLM；UAV 用 MAPPO，jammer 用在线 Double-DQN，均不加载冻结 checkpoint。
+- UAV 奖励使用 V11 SSR soft clip（权重 1.5）、处理量（1.0）、归一化时延（1.0）；关闭 deadline goodput。另以每条任务的完成比例乘 0.30 s 截止时间的 sigmoid 作为按时完成代理量，低于 0.90 时罚 `2.0 × deficit`。保留语义相似度低于 0.91 的约束、电池余量约束和 k∈[1,20]；经验性 k 惩罚为零。
+- jammer 新模式仅以系统 Bob 合法语义速率的有符号退化 `clip((Phi_B^nojam-Phi_B^jam)/0.80,-1,1)` 为收益，扣除 `0.10(P/Pmax)^2` 与超过 0.90 Pmax 的原高功率罚（系数 0.20）。SSR、JSR、INR 只作诊断。旧奖励模式保持默认，以保证历史实验可复现。
+- 场景沿用 600 m × 600 m、4 UAV、25 用户、80 时隙、`eve_jam_gain_db=-60`；seed 0，逐回合环境种子递增。
+
+### 检查、运行及图
+
+- `py_compile`、原有不变量检查通过；2 回合冒烟 CSV 确认 `train_uav=1`、`train_jammer=1`、两侧 LLM 关闭、奖励与日志字段生效。
+- 正式训练 2000/2000，退出码 0；健康检查 PASS，400 条 PPO 诊断，无关键告警。
+- 本地输出：`research_v11/runs/joint_three_objective_bob_power_seed0_2000/`，含 `training_diagnostics.png`、`reward_components.png`、`ppo_diagnostics.png` 和原始 CSV/checkpoint。
+
+### 前 100 与末 100 回合均值
+
+| 指标 | 前 100 | 末 100 |
+|---|---:|---:|
+| UAV 回合奖励 | 124.43 | 447.17 |
+| jammer 回合奖励 | 25.45 | 18.03 |
+| 平均时延 (s) | 0.4360 | 0.0787 |
+| 处理量 (Mb/回合) | 318.33 | 65.25 |
+| 任务完成率 | 0.8476 | 0.9832 |
+| 按时完成代理量 | 0.4423 | 0.9844 |
+| SSR (Msuts/s) | 0.2796 | 0.5666 |
+| Bob 退化 (Msuts/s) | 0.9059 | 0.6706 |
+| jammer 功率 (W) | 0.5318 | 0.5589 |
+| jammer TD loss | 0.5963 | 0.1299 |
+
+UAV 奖励分量末 100：SSR `+0.1806`、处理量 `+0.2257`、时延 `+0.8426`、语义约束 `-0.1266`、按时约束 `-0.0249`、电池约束 `0`。奖励上升主要来自时延和按时约束改善，处理量分量从 `1.0198` 跌至 `0.2257`。
+
+### 对照与限制
+
+旧固定 jammer、无 LLM、deadline gate 2000 回合基线末 100：处理量 `115.86 Mb`、时延 `0.1378 s`、完成率 `0.9584`、SSR `0.3394`。本轮时延、完成率和 SSR 较好，但处理量低约 43.7%；且 jammer 同时训练，奖励函数也不同，不能将差值归因于某一改动。旧 UAV-LLM 组使用固定 jammer，亦不能直接作严格配对因果比较。不同奖励定义下的回合奖励数值不可直接比较。
+
+当前按时代理量是“所选任务的完成比例 × 时延门”，没有以全部到达任务的工作量作分母；它可能奖励选择小任务。处理量大幅下降说明本轮尚未满足“高任务处理量”目标。下一步应先审计到达任务量、选择任务大小与积压，再将按时完成约束改为按全部到达工作量计的真实期限完成率，并做固定对手/相同场景的消融；不能把本轮视为最终论文方案。
+
 This file is the audit trail for every training change. Raw CSVs, plots and
 checkpoints remain local under `research_v11/runs/` and are intentionally not
 committed; this Markdown record contains the reproducible protocol and the

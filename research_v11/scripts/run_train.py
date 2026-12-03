@@ -177,6 +177,12 @@ def main() -> int:
                         help="LLM prior refresh interval in slots; 80 means once per 80-slot episode.")
     parser.add_argument("--llm-max-tokens", type=int, default=None,
                         help="Maximum tokens returned by the LLM planner.")
+    parser.add_argument("--delay-weight", type=float, default=None,
+                        help="Override the independent normalized delay objective weight.")
+    parser.add_argument("--disable-deadline-gate", action="store_true",
+                        help="Disable W_V10_GP so reward uses the explicit V4 delay term.")
+    parser.add_argument("--joint-three-objective-bob-power", action="store_true",
+                        help="No-LLM joint MAPPO/DDQN: UAV SSR+throughput+delay with on-time constraint; jammer Bob degradation minus power.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -225,6 +231,27 @@ def main() -> int:
         if args.llm_max_tokens <= 0:
             parser.error("--llm-max-tokens must be positive")
         cfg["llm"]["max_tokens"] = int(args.llm_max_tokens)
+    if args.delay_weight is not None:
+        if args.delay_weight < 0.0:
+            parser.error("--delay-weight must be non-negative")
+        cfg["reward"]["W_V4_DLY"] = float(args.delay_weight)
+    if args.disable_deadline_gate:
+        cfg["reward"]["W_V10_GP"] = 0.0
+    if args.joint_three_objective_bob_power:
+        cfg["llm"]["use_llm_uav"] = False
+        cfg["llm"]["use_llm_jammer"] = False
+        cfg["reward"].update({
+            "W_V4_SSR": 1.5, "W_V4_THR": 1.0, "W_V4_DLY": 1.0,
+            "W_V10_GP": 0.0, "W_V4_ON_TIME": 2.0,
+            "uav_v4_on_time_min": 0.90,
+            "uav_v4_on_time_deadline_s": 0.30,
+            "uav_v4_on_time_sigma_s": 0.06,
+            "jammer_reward_mode": "bob_power",
+            "jammer_phi_b_ref_msuts": 0.80,
+            "jammer_reward_w_power_cost": 0.10,
+            "jammer_reward_w_high_power": 0.20,
+            "W_V4_K": 0.0, "uav_v11_k_w": 0.0,
+        })
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")

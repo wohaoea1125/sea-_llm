@@ -289,6 +289,8 @@ class MultiUAVEnv(gym.Env):
         self.jammer_power_high_threshold = 0.90
         self.jammer_reward_w_high_power = 0.03
         self.jammer_reward_w_power_cost = 0.005
+        self.jammer_reward_mode = "legacy_v17"
+        self.jammer_phi_b_ref_msuts = 0.80
         self.jammer_reward_w_signed_ssr = 0.0
         self.jammer_reward_disable_ssr = 0.0
         self.jammer_target_phi_b_delta_ref_msuts = 0.25
@@ -320,6 +322,7 @@ class MultiUAVEnv(gym.Env):
         self._REWARD_WEIGHT_NAMES = [
             "jammer_reward_w_high_power", "jammer_reward_w_power_cost",
             "jammer_reward_w_signed_ssr",
+            "jammer_reward_mode", "jammer_phi_b_ref_msuts",
             "jammer_reward_disable_ssr",
             # Chapter 4 Eq. (4-12): rho in [0,1] is the residual (un-suppressed)
             # fraction of jammer power seen at Eve.  rho=1.0 means Eve performs no
@@ -365,7 +368,9 @@ class MultiUAVEnv(gym.Env):
             "W_V9_TAU", "uav_v9_tau_sla_s", "uav_v9_tau_cap",
             # v10: throughput counted only when the link meets the deadline
             "W_V10_GP", "uav_v10_gp_deadline_s", "uav_v10_gp_sigma_s",
-            "uav_v10_gp_ref_bits",
+            "uav_v10_gp_ref_bits", "W_V4_ON_TIME", "uav_v4_on_time_min",
+            "uav_v4_on_time_deadline_s", "uav_v4_on_time_sigma_s",
+            "uav_v4_on_time_weight",
             # ---- v11: reshape the objective/constraint curves (v4 branch) ----
             # Fixes three measured defects of the v10 reward (see lab_v11/AUDIT):
             #   (1) SSR clip(x/0.30,0,2) leaves 22.4 % of links pinned at the ceiling
@@ -444,7 +449,7 @@ class MultiUAVEnv(gym.Env):
         allowed = set(self._REWARD_WEIGHT_NAMES)
         for key, value in reward_weights.items():
             if key in allowed:
-                setattr(self, key, float(value))
+                setattr(self, key, str(value) if key == "jammer_reward_mode" else float(value))
             else:
                 print(f"[WARN] MultiUAVEnv: unknown reward weight '{key}' ignored")
 
@@ -652,8 +657,20 @@ class MultiUAVEnv(gym.Env):
         physical_attack_term = loss_term + jsr_term + inr_term + target_presence_bonus
         semantic_degradation_term = target_phi_term + system_phi_term
         causal_ssr_term = ssr_delta_term
-        rw = float(physical_attack_term + semantic_degradation_term + causal_ssr_term - power_penalty)
-
+        if str(getattr(self, "jammer_reward_mode", "legacy_v17")) == "bob_power":
+            # Explicit two-objective pilot: normalized system Bob-rate loss minus
+            # normalized transmit-power cost. SSR/JSR/INR remain diagnostics.
+            phi_ref = max(float(getattr(self, "jammer_phi_b_ref_msuts", 0.80)), 1e-9)
+            bob_term = float(np.clip(system_phi_b_delta_msuts / phi_ref, -1.0, 1.0))
+            power_penalty = (w_power_cost * pr ** 2) + high_power_penalty
+            rw = float(bob_term - power_penalty)
+            physical_attack_term = bob_term
+            semantic_degradation_term = 0.0
+            causal_ssr_term = 0.0
+            reward_mode = "bob_degradation_power_cost"
+        else:
+            bob_term = float(system_phi_term + target_phi_term)
+            rw = float(physical_attack_term + semantic_degradation_term + causal_ssr_term - power_penalty)
         return rw, {
             "jammer_reward_total": float(rw),
             "jammer_reward_mode": reward_mode,
@@ -675,6 +692,7 @@ class MultiUAVEnv(gym.Env):
             "jammer_system_ssr_delta_msuts": float(system_ssr_delta_msuts),
             "jammer_target_ssr_delta_msuts": float(target_ssr_delta_msuts),
             "jammer_target_phi_term": float(target_phi_term),
+            "jammer_bob_degradation_term": float(bob_term),
             "jammer_system_phi_term": float(system_phi_term),
             "jammer_loss_term": float(loss_term),
             "jammer_jsr_term": float(jsr_term),
@@ -1497,6 +1515,10 @@ class MultiUAVEnv(gym.Env):
             W4_SIM = float(getattr(self, "W_V4_SIM", 2.0))
             W4_BATT = float(getattr(self, "W_V4_BATT", 1.0))
             W4_K = float(getattr(self, "W_V4_K", 0.45))
+            W4_ON_TIME = float(getattr(self, "W_V4_ON_TIME", 0.0))
+            ON_TIME_MIN = float(np.clip(getattr(self, "uav_v4_on_time_min", 0.90), 0.0, 1.0))
+            ON_TIME_D = max(float(getattr(self, "uav_v4_on_time_deadline_s", 0.30)), 1e-9)
+            ON_TIME_SIG = max(float(getattr(self, "uav_v4_on_time_sigma_s", 0.06)), 1e-6)
             # ---- v9 delta: delay demoted from objective to SLA constraint ----
             # W_V9_TAU == 0.0 (default) reproduces v4.1 bit-for-bit.
             #
@@ -1566,6 +1588,11 @@ class MultiUAVEnv(gym.Env):
             else:
                 s_thr = float(np.clip(processed_norm, 0.0, 2.0))
             s_dly = float(np.clip(1.0 - delay / V4_DLY_REF, -1.0, 1.0))
+            on_time_fraction = float(np.clip(
+                task_completion_ratio / max(COMPLETION_TARGET, 1e-9)
+                * (1.0 / (1.0 + np.exp((delay - ON_TIME_D) / ON_TIME_SIG))),
+                0.0, 1.0))
+            on_time_penalty = -W4_ON_TIME * max(0.0, ON_TIME_MIN - on_time_fraction)
             if os.environ.get("DBG_V4") and not getattr(self, "_dbg_v4_done", False):
                 self._dbg_v4_done = True
                 print(f"[DBG_V4] rver={_rver} ref={V4_SSR_REF} ssr_M={ssr_msuts:.6f} "
@@ -1605,7 +1632,7 @@ class MultiUAVEnv(gym.Env):
                 v4_k_pen = -W4_K * max(0.0, float(semantic_k) - V4_K_SOFT)
 
             v4_reward = (v4_ssr_term + v4_thr_term + v4_dly_term
-                         + v4_sim_pen + v4_batt_pen + v4_k_pen)
+                         + v4_sim_pen + v4_batt_pen + v4_k_pen + on_time_penalty)
             return float(v4_reward), {
                 # --- the three objectives, one column each ---
                 "security_reward": float(v4_ssr_term),
@@ -1614,6 +1641,8 @@ class MultiUAVEnv(gym.Env):
                 # --- the three constraints ---
                 "semantic_penalty": float(v4_sim_pen),
                 "battery_penalty": float(v4_batt_pen),
+                "on_time_constraint_penalty": float(on_time_penalty),
+                "on_time_completion_fraction": float(on_time_fraction),
                 "k_high_penalty": float(v4_k_pen),
                 # --- normalised objective values (for plots / sanity checks) ---
                 "v4_s_ssr": s_ssr, "v4_s_thr": s_thr, "v4_s_dly": s_dly,
