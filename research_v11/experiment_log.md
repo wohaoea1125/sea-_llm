@@ -786,3 +786,11 @@ SSR 方向，但不代表 `-60 dB` 本身是强攻击场景。
 
 - `research_v11/runs/stage3_uav_llm_gainm60_seed0_interval20_no80/training_diagnostics.png`
 - `research_v11/runs/stage3_uav_llm_gainm60_seed0_interval20_no80/ppo_diagnostics.png`
+
+### UAV-LLM 与 No-LLM 对比图
+
+- 统一 rolling=50 的训练曲线（奖励、SSR、时延、完成率、语义相似度、平均 k）：
+  `research_v11/runs/compare_uav_llm_vs_nollm/ssr_calibration_curves.png`
+- 末 100 回合时延–SSR 工作点图，并标注完成率和语义相似度：
+  `research_v11/runs/compare_uav_llm_vs_nollm/ssr_calibration_pareto.png`
+- 数值汇总：`research_v11/runs/compare_uav_llm_vs_nollm/ssr_calibration_summary.json`
