@@ -206,6 +206,8 @@ def main() -> int:
     parser.add_argument("--guard-backlog-weight", type=float, default=None)
     parser.add_argument("--guard-task-obs-log-scale-mbits", type=float, default=None,
                         help="Log-scale UAV queue observations using this Mb scale; jammer state is unchanged.")
+    parser.add_argument("--guard-secure-work", action="store_true",
+                        help="Reward actual SSR times transmission time (secure semantic work).")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -354,6 +356,7 @@ def main() -> int:
             "W_V4_BACKLOG": 0.0,
             "uav_v4_backlog_ref_bits": 50.0e6,
             "uav_task_obs_log_scale_bits": 0.0,
+            "uav_v4_secure_work_mode": 0.0,
             "W_V9_TAU": 0.0,
             "W_V10_GP": 0.0,
             "W_V4_ON_TIME": 0.0,
@@ -381,6 +384,10 @@ def main() -> int:
                 parser.error("--guard-task-obs-log-scale-mbits must be positive")
             cfg["reward"]["uav_task_obs_log_scale_bits"] = (
                 args.guard_task_obs_log_scale_mbits * 1.0e6)
+        if args.guard_secure_work:
+            cfg["reward"]["uav_v4_secure_work_mode"] = 1.0
+            # 1000 secure semantic units delivered in one slot is the reference.
+            cfg["reward"]["uav_v4_ssr_ref_msuts"] = 0.001
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")
@@ -437,7 +444,7 @@ def main() -> int:
             parser.error("SSR-delay weights or arrival guard are invalid")
         if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
             parser.error("SSR-delay arm requires no LLM")
-    elif any(x is not None for x in (args.guard_rate_weight, args.guard_delay_weight,
+    elif args.guard_secure_work or any(x is not None for x in (args.guard_rate_weight, args.guard_delay_weight,
                                      args.guard_arrival_weight, args.guard_arrival_ratio,
                                      args.guard_backlog_weight,
                                      args.guard_task_obs_log_scale_mbits)):

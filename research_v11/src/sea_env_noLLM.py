@@ -360,6 +360,7 @@ class MultiUAVEnv(gym.Env):
             "W_V4_ARRIVAL_GUARD", "uav_v4_arrival_guard_ratio",
             "W_V4_BACKLOG", "uav_v4_backlog_ref_bits",
             "uav_task_obs_log_scale_bits",
+            "uav_v4_secure_work_mode",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -1134,7 +1135,7 @@ class MultiUAVEnv(gym.Env):
                           processed_task, ssr_suts_per_s, semantic_rate_bps,
                           task_available=None, semantic_k=None, similarity_gap=None,
                           processed_edge_task=0.0, processed_local_task=0.0,
-                          battery_frac=None):
+                          battery_frac=None, transmission_time_s=0.0):
         """
         UAV reward v17-final.
 
@@ -1575,6 +1576,13 @@ class MultiUAVEnv(gym.Env):
             ssr_reward_msuts = (ssr_msuts * float(np.clip(
                                     processed_edge_task / max(processed_task, 1e-9), 0.0, 1.0))
                                 if (two_rate_mode or delay_rate_mode) else ssr_msuts)
+            secure_work_suts = 0.0
+            if delay_rate_mode and bool(getattr(self, "uav_v4_secure_work_mode", False)):
+                # Secrecy rate is available only while edge data is transmitted.
+                # Rate [sut/s] times actual transmission time [s] is delivered
+                # secure semantic work [sut], so an idle link earns no credit.
+                secure_work_suts = max(ssr_suts_per_s, 0.0) * max(transmission_time_s, 0.0)
+                ssr_reward_msuts = secure_work_suts / max(self.delta_t, 1e-9) / 1e6
             if W11 > 0.0:
                 # Soft clip   s = 2x/(1+x),  x = ssr/ssr_ref.
                 # It shares both landmarks with the hard clip it replaces --
@@ -1700,6 +1708,7 @@ class MultiUAVEnv(gym.Env):
                 "semantic_rate_norm": float(semantic_rate_norm),
                 "ssr_msuts_per_s": float(ssr_msuts),
                 "rewarded_ssr_msuts_per_s": float(ssr_reward_msuts),
+                "secure_semantic_work_suts": float(secure_work_suts),
                 "ssr_norm": float(ssr_norm),
                 "proc_factor": float(proc_factor),
                 "quality_gate": float(quality_gate),
@@ -2087,6 +2096,7 @@ class MultiUAVEnv(gym.Env):
                 processed_edge_task=cm.get("actual_processed_on_edge", 0.0),
                 processed_local_task=cm.get("actual_processed_locally", 0.0),
                 battery_frac=_batt_after,
+                transmission_time_s=cm.get("t_tr", 0.0),
             )
             diversity_bonus = (0.3 if uid_counts.get(uid, 1) == 1 else 0.0)
             if bool(getattr(self, "uav_two_rate_mode", False)

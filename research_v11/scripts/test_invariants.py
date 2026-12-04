@@ -280,6 +280,23 @@ def check_ssr_delay_arrival_guard():
     linear_feature = linear_env._get_obs()[linear_env.agents[0]][offset]
     assert 0 < linear_feature < log_feature < 1
     assert np.array_equal(log_env.get_jammer_state(), linear_env.get_jammer_state())
+    secure_weights = dict(weights, uav_v4_secure_work_mode=1.0,
+                          uav_v4_ssr_ref_msuts=0.001)
+    secure_env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
+                             max_steps=2, seed=37, reward_weights=secure_weights)
+    def secure_score(tx_s):
+        return secure_env._calculate_reward(
+            delay=0.4, energy=0.0, similarity=0.96,
+            processed_task=500000, ssr_suts_per_s=100000,
+            semantic_rate_bps=0.0, task_available=500000,
+            processed_edge_task=500000, processed_local_task=0,
+            semantic_k=10, battery_frac=1.0,
+            transmission_time_s=tx_s)
+    _, idle = secure_score(0.0)
+    _, active = secure_score(0.01)
+    assert idle["security_reward"] == 0.0
+    assert abs(active["secure_semantic_work_suts"] - 1000.0) < 1e-8
+    assert active["security_reward"] > idle["security_reward"]
     return {"fast_delay_reward": fast_info["delay_reward"],
             "slow_delay_reward": slow_info["delay_reward"],
             "arrival_guard_penalty": expected,

@@ -26,6 +26,7 @@ METRICS = {
     "avg_episode_delay": "Selected service delay (s)",
     "avg_episode_similarity": "Semantic similarity",
     "avg_security_reward": "SSR reward",
+    "avg_secure_semantic_work_suts": "Delivered secure semantic work (sut/UAV/slot)",
     "avg_delay_reward": "Delay reward",
     "avg_throughput_reward": "Processing-rate reward",
     "avg_processed_deficit_penalty": "Arrival guard penalty",
@@ -62,6 +63,8 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
         task_obs_scale = float(args.reward_config.get("uav_task_obs_log_scale_bits", 0.0))
         if task_obs_scale > 0:
             command.extend(["--guard-task-obs-log-scale-mbits", str(task_obs_scale / 1.0e6)])
+        if float(args.reward_config.get("uav_v4_secure_work_mode", 0.0)) > 0:
+            command.append("--guard-secure-work")
     else:
         command.extend(["--uav-ssr-processing-rate",
                         "--processing-rate-weight", str(rate_weight)])
@@ -94,6 +97,8 @@ def main() -> None:
     parser.add_argument("--eval-seed", type=int, default=10000)
     parser.add_argument("--eval-episodes", type=int, default=30)
     parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--checkpoint-episodes", type=int, nargs="+", default=None,
+                        help="Evaluate only these saved episode numbers (including 0 when a baseline is needed).")
     parser.add_argument("--stochastic-uav", action="store_true",
                         help="Sample the frozen UAV policy; default is per-agent greedy action.")
     args = parser.parse_args()
@@ -119,6 +124,12 @@ def main() -> None:
     checkpoints = sorted((args.train_run / "ckpt").glob("ckpt_ep*.pt"))
     if not checkpoints or "ckpt_ep00000.pt" not in [p.name for p in checkpoints]:
         parser.error("Training run needs episode-0 and later checkpoints")
+    if args.checkpoint_episodes is not None:
+        selected = set(args.checkpoint_episodes)
+        checkpoints = [p for p in checkpoints
+                       if int(p.stem.rsplit("ep", 1)[-1]) in selected]
+        if {int(p.stem.rsplit("ep", 1)[-1]) for p in checkpoints} != selected:
+            parser.error("Some requested checkpoint episodes are missing")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:

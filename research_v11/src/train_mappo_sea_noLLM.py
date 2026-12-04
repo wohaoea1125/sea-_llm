@@ -584,6 +584,7 @@ class Runner_MAPPO_UAV:
             "total_flight_energy_joules", "total_compute_energy_joules",
             "avg_jammer_power", "avg_ssr_msuts_per_s", "avg_rsec_mbps_diag",
             "avg_delay_reward", "avg_throughput_reward", "avg_semantic_penalty", "avg_security_reward",
+            "avg_secure_semantic_work_suts",
             "avg_small_task_penalty", "avg_collision_penalty", "avg_duplicate_penalty", "avg_diversity_bonus",
             "avg_collision_ratio", "avg_duplicate_ratio", "avg_duplicate_count", "avg_unique_selected_users",
             "avg_small_task_ratio", "avg_served_ratio",
@@ -755,6 +756,7 @@ class Runner_MAPPO_UAV:
 
             ep_delay_reward, ep_throughput_reward = [], []
             ep_semantic_penalty, ep_security_reward = [], []
+            ep_secure_semantic_work = []
             ep_small_task_penalty, ep_collision_penalty = [], []
             ep_battery_penalty = []
             ep_duplicate_penalty, ep_diversity_bonus = [], []
@@ -943,6 +945,7 @@ class Runner_MAPPO_UAV:
 
                 step_delay_rewards, step_throughput_rewards = [], []
                 step_semantic_penalties, step_security_rewards = [], []
+                step_secure_semantic_work = []
                 step_small_task_penalties, step_collision_penalties = [], []
                 step_battery_penalties = []
                 step_duplicate_penalties, step_diversity_bonuses = [], []
@@ -972,6 +975,7 @@ class Runner_MAPPO_UAV:
                     step_throughput_rewards.append(inf.get("throughput_reward", 0.0))
                     step_semantic_penalties.append(inf.get("semantic_penalty", 0.0))
                     step_security_rewards.append(inf.get("security_reward", 0.0))
+                    step_secure_semantic_work.append(inf.get("secure_semantic_work_suts", 0.0))
                     step_small_task_penalties.append(inf.get("small_task_penalty", 0.0))
                     step_collision_penalties.append(inf.get("collision_penalty", 0.0))
                     step_battery_penalties.append(inf.get("battery_penalty", 0.0))
@@ -1005,6 +1009,7 @@ class Runner_MAPPO_UAV:
                 ep_throughput_reward.append(self._mean(step_throughput_rewards))
                 ep_semantic_penalty.append(self._mean(step_semantic_penalties))
                 ep_security_reward.append(self._mean(step_security_rewards))
+                ep_secure_semantic_work.append(self._mean(step_secure_semantic_work))
                 ep_small_task_penalty.append(self._mean(step_small_task_penalties))
                 ep_collision_penalty.append(self._mean(step_collision_penalties))
                 ep_battery_penalty.append(self._mean(step_battery_penalties))
@@ -1198,6 +1203,7 @@ class Runner_MAPPO_UAV:
             avg_throughput_reward = self._mean(ep_throughput_reward)
             avg_semantic_penalty = self._mean(ep_semantic_penalty)
             avg_security_reward = self._mean(ep_security_reward)
+            avg_secure_semantic_work = self._mean(ep_secure_semantic_work)
             avg_small_task_penalty = self._mean(ep_small_task_penalty)
             avg_collision_penalty = self._mean(ep_collision_penalty)
             avg_battery_penalty = self._mean(ep_battery_penalty)
@@ -1352,6 +1358,7 @@ class Runner_MAPPO_UAV:
                     ep_uav_r, ep_jam_r,
                     ad, ttp, asim, tfe, tce, ajp, assr, arsec,
                     avg_delay_reward, avg_throughput_reward, avg_semantic_penalty, avg_security_reward,
+                    avg_secure_semantic_work,
                     avg_small_task_penalty, avg_collision_penalty, avg_duplicate_penalty, avg_diversity_bonus,
                     avg_collision_ratio, avg_duplicate_ratio, avg_duplicate_count, avg_unique_selected_users,
                     avg_small_task_ratio, avg_served_ratio,
