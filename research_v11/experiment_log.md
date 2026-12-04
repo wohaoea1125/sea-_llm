@@ -1247,3 +1247,32 @@ D=1 s→0.15、2 s→0.31、**3 s→0.46、4 s→0.61**、6 s→0.90、8 s→0.9
 `runs/v12_gp055_q02_nollm_seed0_500`（`--no-llm`）。
 判据：在同一批 50 个固定场景上做 checkpoint 0→N 配对评估，要求**吞吐与完成时延同向改善**；
 若仍出现"某项变好、某项变差"，则问题在目标结构而非权重，需停止加权扫描。
+
+### LLM 调用节奏核定为「每集 2 次」（2026-12-04 14:35）
+
+怀疑点：`--llm_update_interval` 的 argparse 默认值仍是 **20**，`sea_env_noLLM.py` 里
+`prior_update_interval = 20` 也还是 20，看起来像 4 次/集。
+
+实测结论：**配置层已经把 40 传下去了，实际就是 2 次/集**。
+- `configs/main.yaml: refresh_interval_slots: 40` → `run_train.py` 映射为 `--llm_update_interval 40`
+  → `sea_env_LLM` 覆盖基类 `prior_update_interval = 40`。
+- 刷新条件 `step_counter > 1 and step_counter < T and step_counter % interval == 0`，
+  T=80 → 命中 **step 40**；加上 reset() 里的第一次 → **step 0 + step 40 = 2 次/集**。
+- 硬证据（运行中的 `v12_gp055_q02_llm_seed0_500`）：`llm_priors.jsonl` 的累计
+  `llm_calls` 逐集增量恒为 **+2**，52 集共 103 次（含环境构造时多出的 1 次），`llm_fail=0`。
+- `joint_request: true` 下一次调用只发 **1 个 HTTP 请求**，同时返回 UAV 先验与干扰机计划；
+  不存在「UAV 一次、干扰机再一次」的双倍计费。
+
+为防再被 20 误导，做了三处收口：
+1. `mappo_train_v17_LLM.py` 的 `--llm_update_interval` 默认值 20 → **40**，help 明确写
+   「80 slot 两调用，不要低于 T/2」。
+2. `run_train.py` 新增启动打印：`[LLM-CADENCE] refresh_interval_slots=40,
+   max_episode_steps=80 -> 2 call(s)/episode at steps [0, 40]`；若 >2 次打
+   `[LLM-CADENCE-WARN]`。注意该行是父进程输出，加 `flush=True` 后才会出现在日志开头。
+3. `sea_env_LLM` 的初始化打印加上 `cadence=N call(s)/T-slot episode`；每次刷新打印
+   `(episode call k/N)`，单集调用次数可当场数出来。
+4. `configs/main.yaml` 的 `refresh_interval_slots` 补注释说明 40 的含义与禁止下调的原因。
+
+单集实跑验证（seed 12345，1 集）：日志 `cadence=2 call(s)/80-slot episode`，
+`priors updated at step=0 (episode call 1/2)`、`step=40 (episode call 2/2)`，共 3 个 HTTP
+请求（含环境构造那 1 次）。验证目录已删除，不占额度也不再使用。

@@ -526,7 +526,10 @@ def build_parser():
     parser.add_argument("--llm_model", type=str, default="gpt-4o-mini")
     parser.add_argument("--llm_base_url", type=str, default="")
     parser.add_argument("--llm_api_key_env", type=str, default="OPENAI_API_KEY")
-    parser.add_argument("--llm_update_interval", type=int, default=20)
+    parser.add_argument("--llm_update_interval", type=int, default=40,
+                        help="Slots between LLM planner calls. Default 40 gives exactly two calls "
+                             "per 80-slot episode (step 0 and step 40). Do not set below T/2: the "
+                             "macro plan is a coarse spatial hint and finer refresh only burns quota.")
     parser.add_argument("--llm_warmup_episodes", type=int, default=0,
                         help="Number of initial episodes to use LLM priors; 0 means always use LLM if enabled.")
     parser.add_argument("--llm_max_retries", type=int, default=3)

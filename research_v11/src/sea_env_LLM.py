@@ -166,12 +166,20 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
                 use_llm_uav=self.use_llm_uav,
                 use_llm_jammer=self.use_llm_jammer,
             )
+            _interval = max(1, int(self.prior_update_interval))
+            _calls_per_ep = 1 + max(0, (int(self.T) - 2) // _interval)
             print(
-                f"[INFO] LLM assistance enabled: update_interval={self.prior_update_interval}, "
+                f"[INFO] LLM assistance enabled: update_interval={_interval} slots, "
+                f"cadence={_calls_per_ep} call(s)/{int(self.T)}-slot episode "
+                f"(first at step 0, then every {_interval} slots), "
                 f"model={self.llm_model}, Eve=random, "
                 f"prompt weights from live config (REWARD_VERSION="
                 f"{int(getattr(self, 'REWARD_VERSION', 3))})"
             )
+            if _calls_per_ep > 2:
+                print(f"[LLM-WARN] {_calls_per_ep} calls/episode: update_interval="
+                      f"{_interval} is shorter than half an episode; this burns quota "
+                      f"without adding information.")
         elif self.use_llm:
             # Placebo arm: no LLM is constructed and no HTTP call is ever made,
             # but the prior channel itself is kept alive (alpha_prior mixing and
@@ -422,8 +430,12 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         }
 
         if getattr(self, "llm_debug", False):
+            _interval = max(1, int(self.prior_update_interval))
+            _total = 1 + max(0, (int(self.T) - 2) // _interval)
+            _idx = 1 + int(self.step_counter) // _interval
             print(
-                f"[LLM] priors updated at step={self.step_counter}. "
+                f"[LLM] priors updated at step={self.step_counter} "
+                f"(episode call {_idx}/{_total}). "
                 f"jammer_plan: ch={target_channel}, power={power:.2f}, dist={distance:.2f}, theta={theta:.2f}"
             )
 

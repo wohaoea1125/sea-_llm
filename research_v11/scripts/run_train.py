@@ -303,6 +303,24 @@ def main() -> int:
         cfg["llm"]["base_url"] = str(args.llm_base_url)
     if args.llm_api_key_env is not None:
         cfg["llm"]["api_key_env"] = str(args.llm_api_key_env)
+
+    # Quota is the binding constraint on long arms: every refresh is a full
+    # request to the relay.  Spell out the cadence so a stray 20 never slips in
+    # unnoticed (the historical argparse default was 20, i.e. four calls per
+    # 80-slot episode, even though the config asked for two).
+    if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
+        _interval = int(cfg["llm"]["refresh_interval_slots"])
+        _steps = int(cfg["scene"]["max_episode_steps"])
+        if _interval <= 0:
+            parser.error("llm.refresh_interval_slots must be positive")
+        _at = [0] + list(range(_interval, _steps, _interval))
+        _calls = len(_at)
+        print(f"[LLM-CADENCE] refresh_interval_slots={_interval}, max_episode_steps={_steps} "
+              f"-> {_calls} call(s)/episode at steps {_at}", flush=True)
+        if _calls > 2:
+            print(f"[LLM-CADENCE-WARN] {_calls} calls/episode. The macro plan is a coarse spatial "
+                  f"hint, so any interval below {_steps // 2} slots burns quota without adding "
+                  f"information; use {_steps // 2} for two calls.", flush=True)
     if args.delay_weight is not None:
         if args.delay_weight < 0.0:
             parser.error("--delay-weight must be non-negative")

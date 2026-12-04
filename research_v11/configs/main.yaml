@@ -50,6 +50,10 @@ llm:
   global_teacher_state: true
   training_only: true
   joint_request: true
+  # Slots between LLM planner calls.  With max_episode_steps=80, 40 means
+  # exactly two calls per episode: once at step 0 and once at step 40.
+  # Do NOT lower this: each call is a full request against the relay, and
+  # 20 would quadruple quota use while the macro plan is only a coarse hint.
   refresh_interval_slots: 40
   model: qwen-flash
   # OpenAI-compatible endpoint of the DashScope/Qwen relay.  Must be set here or
