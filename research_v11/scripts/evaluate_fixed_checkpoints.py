@@ -24,6 +24,10 @@ METRICS = {
     "episode_served_over_arrived": "Processed / arrived",
     "end_backlog_mbits": "End backlog (Mb)",
     "avg_episode_delay": "Selected service delay (s)",
+    "avg_completed_task_sojourn_s": "Completed-task queue plus service time (s)",
+    "episode_task_completion_fraction": "Fraction of arrived tasks completed",
+    "episode_unfinished_tasks": "Unfinished task count",
+    "avg_task_time_cost_s": "Task occupancy time per slot (task-s)",
     "avg_episode_similarity": "Semantic similarity",
     "avg_security_reward": "SSR reward",
     "avg_secure_semantic_work_suts": "Delivered secure semantic work (sut/UAV/slot)",
@@ -65,6 +69,8 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
             command.extend(["--guard-task-obs-log-scale-mbits", str(task_obs_scale / 1.0e6)])
         if float(args.reward_config.get("uav_v4_secure_work_mode", 0.0)) > 0:
             command.append("--guard-secure-work")
+        if float(args.reward_config.get("uav_queue_delay_reward_mode", 0.0)) > 0:
+            command.append("--guard-queue-delay")
     else:
         command.extend(["--uav-ssr-processing-rate",
                         "--processing-rate-weight", str(rate_weight)])

@@ -121,6 +121,28 @@ def plot_run(run: Path, window: int = 50):
         plt.close(fig)
         out["workload_diagnostics"] = str(path)
 
+    if "avg_completed_task_sojourn_s" in d:
+        fig, axes = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)
+        task_groups = [
+            (["avg_episode_delay", "avg_completed_task_sojourn_s"],
+             "Service versus completed-task sojourn (s)"),
+            (["episode_task_completion_fraction"], "Fraction of arrived tasks completed"),
+            (["episode_completed_tasks", "episode_unfinished_tasks"],
+             "Completed and unfinished task counts"),
+            (["total_episode_throughput_mbits", "end_backlog_mbits"],
+             "Processed work and remaining backlog (Mb)"),
+        ]
+        for axis, (cols, title) in zip(axes.flat, task_groups):
+            for c in cols:
+                axis.plot(d.episode, smooth(pd.to_numeric(d[c]), window), label=c)
+            axis.set(title=title, xlabel="episode")
+            axis.grid(alpha=.25)
+            axis.legend(fontsize=7)
+        path = run / "task_delay_diagnostics.png"
+        fig.savefig(path, dpi=160)
+        plt.close(fig)
+        out["task_delay_diagnostics"] = str(path)
+
     if dgf is not None:
         q = pd.read_csv(dgf)
         fig, ax = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)

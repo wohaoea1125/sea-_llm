@@ -4,6 +4,7 @@ Run with the project runtime, e.g. ``D:/anaconda/python.exe ...``.  These are
 not performance tests; they catch silent protocol errors before long runs.
 """
 from pathlib import Path
+from collections import deque
 import sys
 from types import SimpleNamespace
 
@@ -42,6 +43,30 @@ def check_env():
     assert env._use_legacy_action_range is False
     return {"obs_shape": obs_dim, "obs_min": float(x.min()),
             "obs_max": float(x.max()), "task_obs_ref": env.task_obs_ref}
+
+
+def check_task_delay_accounting():
+    env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
+                      max_steps=2, seed=19)
+    env._task_batches[0] = deque([[0.0, 100.0], [1.0, 200.0]])
+    count, delay_sum = env._record_task_service(0, 150.0, 1.5)
+    assert count == 1 and abs(delay_sum - 1.5) < 1e-9
+    assert abs(env._task_batches[0][0][1] - 150.0) < 1e-9
+    count, delay_sum = env._record_task_service(0, 150.0, 2.4)
+    assert count == 1 and abs(delay_sum - 1.4) < 1e-9
+    assert not env._task_batches[0]
+    env.reset(seed=19)
+    actions = {agent: np.array([-1.0 + i * 2.0 / 24, 0, 0, 0, 0], dtype=np.float32)
+               for i, agent in enumerate(env.agents)}
+    for step in (1, 2):
+        _, _, _, _, infos = env.step(actions)
+        info = next(iter(infos.values()))
+        assert info["episode_completed_tasks"] + info["episode_unfinished_tasks"] == 25 * step
+        queued = sum(bits for queue in env._task_batches for _, bits in queue)
+        assert abs(queued - float(env.task_list.sum())) < 1e-3
+        assert np.isfinite(info["episode_mean_completed_task_sojourn_s"])
+    return {"completed": info["episode_completed_tasks"],
+            "unfinished": info["episode_unfinished_tasks"]}
 
 
 def _ppo_args(mode, alpha):
@@ -310,6 +335,24 @@ def check_ssr_delay_arrival_guard():
     assert idle["security_reward"] == 0.0
     assert abs(active["secure_semantic_work_suts"] - 1000.0) < 1e-8
     assert active["security_reward"] > idle["security_reward"]
+    queue_weights = dict(weights, W_V4_ARRIVAL_GUARD=0.0, W_V4_BACKLOG=0.0,
+                         uav_queue_delay_reward_mode=1.0,
+                         uav_queue_delay_ref_s=10.0)
+    queue_env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
+                            max_steps=2, seed=37, reward_weights=queue_weights)
+    _, direct = queue_env._calculate_reward(
+        delay=0.4, energy=0.0, similarity=0.96,
+        processed_task=500000, ssr_suts_per_s=100000,
+        semantic_rate_bps=0.0, task_available=500000,
+        processed_edge_task=500000, processed_local_task=0,
+        semantic_k=10, battery_frac=1.0)
+    assert direct["delay_reward"] == 0.0
+    queue_env.reset(seed=37)
+    _, _, _, _, queue_infos = queue_env.step(actions)
+    queue_step = next(iter(queue_infos.values()))
+    queue_expected = -0.5 * queue_step["step_task_time_cost_s"] / (25 * 10.0)
+    assert abs(queue_step["delay_reward"] - queue_expected) < 1e-8
+    assert queue_step["backlog_penalty"] == 0.0
     return {"fast_delay_reward": fast_info["delay_reward"],
             "slow_delay_reward": slow_info["delay_reward"],
             "arrival_guard_penalty": expected,
@@ -317,7 +360,8 @@ def check_ssr_delay_arrival_guard():
 
 
 if __name__ == "__main__":
-    results = {"env": check_env(), "policy": check_policy_prior(),
+    results = {"env": check_env(), "task_delay": check_task_delay_accounting(),
+               "policy": check_policy_prior(),
                "jammer": check_jammer_prior(),
                "signed_ssr": check_signed_jammer_ssr_reward(),
                "eve_residual": check_eve_residual(),

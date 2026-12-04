@@ -209,6 +209,8 @@ def main() -> int:
                         help="Log-scale UAV queue observations using this Mb scale; jammer state is unchanged.")
     parser.add_argument("--guard-secure-work", action="store_true",
                         help="Reward actual SSR times transmission time (secure semantic work).")
+    parser.add_argument("--guard-queue-delay", action="store_true",
+                        help="Replace selected-link service-time reward with queue-wide task-time cost.")
     parser.add_argument("--queue-bias-beta", type=float, default=None,
                         help="Soft backlog factor in the MAPPO user-selection distribution.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
@@ -360,6 +362,8 @@ def main() -> int:
             "uav_v4_backlog_ref_bits": 50.0e6,
             "uav_task_obs_log_scale_bits": 0.0,
             "uav_v4_secure_work_mode": 0.0,
+            "uav_queue_delay_reward_mode": 0.0,
+            "uav_queue_delay_ref_s": 10.0,
             "W_V9_TAU": 0.0,
             "W_V10_GP": 0.0,
             "W_V4_ON_TIME": 0.0,
@@ -391,6 +395,8 @@ def main() -> int:
             cfg["reward"]["uav_v4_secure_work_mode"] = 1.0
             # 1000 secure semantic units delivered in one slot is the reference.
             cfg["reward"]["uav_v4_ssr_ref_msuts"] = 0.001
+        if args.guard_queue_delay:
+            cfg["reward"]["uav_queue_delay_reward_mode"] = 1.0
     if args.queue_bias_beta is not None:
         if not args.uav_ssr_delay_rate_guard or args.queue_bias_beta < 0:
             parser.error("--queue-bias-beta requires the SSR-delay arm and a nonnegative value")
@@ -448,12 +454,13 @@ def main() -> int:
                 and float(rw["W_V4_ARRIVAL_GUARD"]) >= 0
                 and float(rw["W_V4_BACKLOG"]) >= 0
                 and (float(rw["W_V4_ARRIVAL_GUARD"]) > 0
-                     or float(rw["W_V4_BACKLOG"]) > 0)
+                     or float(rw["W_V4_BACKLOG"]) > 0
+                     or float(rw["uav_queue_delay_reward_mode"]) > 0)
                 and 0 < float(rw["uav_v4_arrival_guard_ratio"]) <= 1):
             parser.error("SSR-delay weights or arrival guard are invalid")
         if cfg["llm"]["use_llm_uav"] or cfg["llm"]["use_llm_jammer"]:
             parser.error("SSR-delay arm requires no LLM")
-    elif args.guard_secure_work or any(x is not None for x in (args.guard_rate_weight, args.guard_delay_weight,
+    elif args.guard_secure_work or args.guard_queue_delay or any(x is not None for x in (args.guard_rate_weight, args.guard_delay_weight,
                                      args.guard_arrival_weight, args.guard_arrival_ratio,
                                      args.guard_backlog_weight,
                                      args.guard_task_obs_log_scale_mbits)):

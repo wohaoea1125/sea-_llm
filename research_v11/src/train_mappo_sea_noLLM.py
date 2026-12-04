@@ -626,6 +626,9 @@ class Runner_MAPPO_UAV:
             "avg_fake_delay_penalty", "avg_delay_completion_gate",
             "avg_processed_task_mbits", "avg_offload_ratio", "avg_processed_local_mbits", "avg_processed_edge_mbits",
             "episode_arrived_mbits", "end_backlog_mbits", "episode_served_over_arrived",
+            "episode_arrived_tasks", "episode_completed_tasks", "episode_unfinished_tasks",
+            "episode_task_completion_fraction", "avg_completed_task_sojourn_s",
+            "avg_task_time_cost_s",
             "avg_selected_available_mbits",
             "avg_jammer_delta_ssr_msuts", "avg_jammer_delta_phi_b_msuts",
             "avg_jammer_attack_reward", "avg_jammer_power_penalty",
@@ -770,6 +773,7 @@ class Runner_MAPPO_UAV:
             ep_uav_r = 0.0
             ep_jam_r = 0.0
             ep_delays, ep_tps, ep_sims = [], [], []
+            ep_task_time_cost_s = []
             ep_fly_e, ep_comp_e = [], []
             ep_jam_pow, ep_rsec, ep_ssr = [], [], []
 
@@ -951,6 +955,7 @@ class Runner_MAPPO_UAV:
                 ep_target_attack_count.append(info.get("step_target_attack_count", 0.0))
 
                 ep_delays.append(info.get("step_avg_delay", 0.0))
+                ep_task_time_cost_s.append(info.get("step_task_time_cost_s", 0.0))
                 ep_tps.append(info.get("step_total_throughput", 0.0))
                 ep_arrived_bits.append(info.get("step_arrived_bits", 0.0))
                 ep_backlog_bits.append(info.get("step_backlog_after_service_bits", 0.0))
@@ -1210,6 +1215,12 @@ class Runner_MAPPO_UAV:
             episode_arrived_mbits = float(np.sum(ep_arrived_bits)) / 1e6
             end_backlog_mbits = float(ep_backlog_bits[-1]) / 1e6 if ep_backlog_bits else 0.0
             episode_served_over_arrived = ttp / max(episode_arrived_mbits, 1e-9)
+            episode_arrived_tasks = int(info.get("step_arrived_tasks", 0) * ep_steps)
+            episode_completed_tasks = int(info.get("episode_completed_tasks", 0))
+            episode_unfinished_tasks = int(info.get("episode_unfinished_tasks", 0))
+            episode_task_completion_fraction = float(info.get("episode_task_completion_fraction", 0.0))
+            avg_completed_task_sojourn_s = float(info.get("episode_mean_completed_task_sojourn_s", 0.0))
+            avg_task_time_cost_s = self._mean(ep_task_time_cost_s)
             avg_selected_available_mbits = self._mean(ep_selected_available_bits) / 1e6
             asim = self._mean(ep_sims)
             tfe = float(np.sum(ep_fly_e)) if ep_fly_e else 0.0
@@ -1400,6 +1411,9 @@ class Runner_MAPPO_UAV:
                     avg_fake_delay_penalty, avg_delay_completion_gate,
                     avg_processed_task_mbits, avg_offload_ratio, avg_processed_local_mbits, avg_processed_edge_mbits,
                     episode_arrived_mbits, end_backlog_mbits, episode_served_over_arrived,
+                    episode_arrived_tasks, episode_completed_tasks, episode_unfinished_tasks,
+                    episode_task_completion_fraction, avg_completed_task_sojourn_s,
+                    avg_task_time_cost_s,
                     avg_selected_available_mbits,
                     avg_jam_delta_ssr, avg_jam_delta_phi_b,
                     avg_jam_attack_reward, avg_jam_power_penalty,

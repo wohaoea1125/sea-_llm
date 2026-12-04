@@ -1,4 +1,5 @@
 import math
+from collections import deque
 import os
 import numpy as np
 import pandas as pd
@@ -361,6 +362,7 @@ class MultiUAVEnv(gym.Env):
             "W_V4_BACKLOG", "uav_v4_backlog_ref_bits",
             "uav_task_obs_log_scale_bits",
             "uav_v4_secure_work_mode",
+            "uav_queue_delay_reward_mode", "uav_queue_delay_ref_s",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -499,6 +501,34 @@ class MultiUAVEnv(gym.Env):
         arrivals = self.rng.uniform(self.PER_STEP_TASK_MIN, self.PER_STEP_TASK_MAX, size=self.M)
         self.task_list += arrivals
         self._last_arrival_bits = float(np.sum(arrivals))
+        birth_s = self.step_counter * self.delta_t
+        for uid, bits in enumerate(arrivals):
+            self._task_batches[uid].append([birth_s, float(bits)])
+
+    def _record_task_service(self, uid, served_bits, completion_time_s):
+        """Consume one user's FIFO task batches; return completed-task statistics.
+
+        All bits served by one UAV in a slot are assigned that link's measured
+        completion time. This is a conservative slot-level completion estimate
+        because the simulator does not track within-slot bit ordering.
+        """
+        remaining = max(float(served_bits), 0.0)
+        completed, delay_sum = 0, 0.0
+        queue = self._task_batches[uid]
+        while remaining > 1e-6 and queue:
+            birth_s, batch_bits = queue[0]
+            used = min(remaining, batch_bits)
+            batch_bits -= used
+            remaining -= used
+            if batch_bits <= 1e-6:
+                queue.popleft()
+                completed += 1
+                delay_sum += max(0.0, completion_time_s - birth_s)
+            else:
+                queue[0][1] = batch_bits
+        if remaining > 1e-3:
+            raise RuntimeError("served task bits exceeded FIFO queue")
+        return completed, delay_sum
 
     def _get_obs(self):
         task_log_scale = float(getattr(self, "uav_task_obs_log_scale_bits", 0.0))
@@ -889,6 +919,9 @@ class MultiUAVEnv(gym.Env):
 
         self.p_jammer_t = 0.0
         self.task_list = np.zeros(self.M, dtype=np.float64)
+        self._task_batches = [deque() for _ in range(self.M)]
+        self._episode_tasks_completed = 0
+        self._episode_task_delay_sum_s = 0.0
         self._generate_new_tasks()
         self._episode_arrived_bits = 0.0
         self._episode_processed_bits = 0.0
@@ -1639,6 +1672,10 @@ class MultiUAVEnv(gym.Env):
             low_proc_penalty = -W4_LOW_PROC * max(0.0, 1.0 - processed_task / MIN_PROC)
             if W9_TAU > 0.0:
                 v4_dly_term = -W9_TAU * min(max(0.0, delay - V9_SLA), V9_CAP / W9_TAU)
+            elif delay_rate_mode and bool(getattr(self, "uav_queue_delay_reward_mode", False)):
+                # The queue-wide task time is charged after every user's FIFO
+                # service has been applied in step(), including unfinished work.
+                v4_dly_term = 0.0
             else:
                 v4_dly_term = W4_DLY * s_dly
 
@@ -1970,6 +2007,7 @@ class MultiUAVEnv(gym.Env):
                           for a, u in decoded_uid.items()}
             self._last_uid_by_agent = {a: int(u) for a, u in decoded_uid.items()}
         small_task_count, served_count = 0, 0
+        service_delay_by_user = np.zeros(self.M, dtype=np.float64)
 
         zero_cf = {
             "ssr_nojam_suts_per_s": 0.0, "jammer_delta_ssr_suts_per_s": 0.0,
@@ -2080,6 +2118,7 @@ class MultiUAVEnv(gym.Env):
                                               int(self.user_region[uid]), uid, ta, off, k, channel_id=i)
             proc, dly, sim, es = cm["total_processed"], cm["delay"], cm["similarity"], cm["e_server"]
             ptu[uid] += proc
+            service_delay_by_user[uid] = dly
             te = float(ef + es)
             # Energy constraint needs the state *after* this step's spend, i.e.
             # what the UAV would have left for the next slot.
@@ -2369,6 +2408,45 @@ class MultiUAVEnv(gym.Env):
             })
             infos[a].update(link_diag)
 
+        completed_tasks, completed_delay_sum_s = 0, 0.0
+        completed_service_time_sum_s = 0.0
+        for uid, served_bits in enumerate(ptu):
+            if served_bits > 0.0:
+                finish_s = (self.step_counter - 1) * self.delta_t + service_delay_by_user[uid]
+                count, delay_sum = self._record_task_service(uid, served_bits, finish_s)
+                completed_tasks += count
+                completed_delay_sum_s += delay_sum
+                completed_service_time_sum_s += count * service_delay_by_user[uid]
+        self._episode_tasks_completed += completed_tasks
+        self._episode_task_delay_sum_s += completed_delay_sum_s
+        arrived_tasks = self.M * self.step_counter
+        unfinished_tasks = sum(len(q) for q in self._task_batches)
+        task_time_cost_s = (unfinished_tasks * self.delta_t
+                            + completed_service_time_sum_s)
+        queue_delay_reward = 0.0
+        if (bool(getattr(self, "uav_ssr_delay_rate_mode", False))
+                and bool(getattr(self, "uav_queue_delay_reward_mode", False))):
+            delay_weight = float(getattr(self, "W_V4_DLY", 0.0))
+            delay_ref = max(float(getattr(self, "uav_queue_delay_ref_s", 10.0)), 1e-9)
+            queue_delay_reward = -delay_weight * task_time_cost_s / (self.M * delay_ref)
+            for agent in rewards:
+                if not terminations.get(agent, False):
+                    rewards[agent] += queue_delay_reward
+                    infos[agent]["delay_reward"] = queue_delay_reward
+                    infos[agent]["v4_objective"] = float(
+                        infos[agent].get("v4_objective", 0.0) + queue_delay_reward)
+        for info in infos.values():
+            info["step_completed_tasks"] = completed_tasks
+            info["step_completed_task_delay_sum_s"] = completed_delay_sum_s
+            info["step_arrived_tasks"] = self.M
+            info["episode_completed_tasks"] = self._episode_tasks_completed
+            info["episode_unfinished_tasks"] = unfinished_tasks
+            info["episode_mean_completed_task_sojourn_s"] = (
+                self._episode_task_delay_sum_s / max(self._episode_tasks_completed, 1))
+            info["episode_task_completion_fraction"] = (
+                self._episode_tasks_completed / max(arrived_tasks, 1))
+            info["step_task_time_cost_s"] = task_time_cost_s
+            info["queue_delay_reward"] = queue_delay_reward
         self.task_list -= ptu
         self.task_list = np.maximum(0.0, self.task_list)
 
