@@ -71,9 +71,12 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
             command.append("--guard-secure-work")
         if float(args.reward_config.get("uav_queue_delay_reward_mode", 0.0)) > 0:
             command.append("--guard-queue-delay")
-    else:
+    elif args.reward_mode == "two_rate":
         command.extend(["--uav-ssr-processing-rate",
                         "--processing-rate-weight", str(rate_weight)])
+    else:
+        # Versioned arm: replay the exact reward block, keys and values alike.
+        command.extend(["--reward-json", json.dumps(args.reward_config, sort_keys=True)])
     if args.stochastic_uav:
         command.append("--eval-stochastic-uav")
     queue_beta = float(args.training_config.get("queue_bias_beta", 0.0))
@@ -125,10 +128,12 @@ def main() -> None:
     elif reward.get("uav_two_rate_mode"):
         args.reward_mode = "two_rate"
     else:
-        parser.error("Training protocol must be a supported reward arm")
+        # Any other recipe (the plain v4 arm included) is replayed verbatim
+        # through --reward-json instead of needing a bespoke code path here.
+        args.reward_mode = "versioned"
     args.reward_config = reward
     args.training_config = protocol["training"]
-    rate_weight = float(reward["W_V4_TEAM_RATE"])
+    rate_weight = float(reward.get("W_V4_TEAM_RATE", 0.0))
     eve_gain = float(protocol["scene"]["eve_jam_gain_db"])
     max_steps = int(protocol["scene"]["max_episode_steps"])
     checkpoints = sorted((args.train_run / "ckpt").glob("ckpt_ep*.pt"))

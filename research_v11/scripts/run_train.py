@@ -278,6 +278,13 @@ def main() -> int:
         "--disable-k-penalty", action="store_true",
         help="Set both V4 and V11 high-k reward penalties to zero; k still spans 1..20.",
     )
+    parser.add_argument(
+        "--reward-json", type=str, default=None,
+        help="Merge an arbitrary JSON object into the `reward` section, mirroring every "
+             "key and value.  Used by the paired evaluator to replay the exact reward "
+             "recipe of a finished run, so a new reward no longer needs a new CLI flag "
+             "before it can be evaluated.",
+    )
     args = parser.parse_args()
 
     # The training subprocess runs with ``cwd=research_v11/src``.  Resolve the
@@ -288,6 +295,19 @@ def main() -> int:
     args.config = args.config.resolve()
 
     cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    if args.reward_json is not None:
+        # Generic reward replay.  The paired evaluator reads the finished run's
+        # protocol_resolved.json and feeds the reward block back verbatim, so an
+        # arm can be re-evaluated even when its knobs were never given a CLI
+        # flag.  Explicit flags below still win, because they are applied after
+        # this merge.
+        try:
+            overlay = json.loads(args.reward_json)
+        except json.JSONDecodeError as exc:
+            parser.error(f"--reward-json is not valid JSON: {exc}")
+        if not isinstance(overlay, dict):
+            parser.error("--reward-json must decode to a JSON object")
+        cfg.setdefault("reward", {}).update(overlay)
     if args.episodes is not None:
         cfg["training"]["max_train_episodes"] = args.episodes
     if args.max_steps is not None:
