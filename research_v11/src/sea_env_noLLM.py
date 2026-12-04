@@ -362,6 +362,12 @@ class MultiUAVEnv(gym.Env):
             # backlog first, 2 = longest unserved first.  Measures the scheduling
             # ceiling without touching any historical run.
             "uav_force_rule_ue",
+            # v18 oracle-prior distillation: instead of hard-overriding the UE
+            # head, publish a backlog-shaped 4x25 prior into self.llm_priors so the
+            # existing KL(prior || actor) channel distils the rule into the actor.
+            #   1 = softmax over backlog, temperature = uav_rule_prior_sharp
+            # Default 0 leaves llm_priors at uniform, i.e. no distillation.
+            "uav_rule_prior_mode", "uav_rule_prior_sharp",
             # constraint weights: semantic floor, battery reserve, k cap
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
             "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
@@ -2038,6 +2044,37 @@ class MultiUAVEnv(gym.Env):
         infos = {a: {} for a in self.agents}
         pp = np.copy(self.uav_positions)
         ptu = np.zeros(self.M, dtype=np.float64)
+
+        # ------------------------------------------------------------------
+        # v18 oracle-prior distillation (default 0 = untouched).
+        #
+        # The learned 25-way UE head stays at entropy 3.19/3.22 (uniform) no
+        # matter how the reward is shaped, because the advantage of backlog-aware
+        # scheduling is a long-horizon collective effect that a per-step GAE
+        # cannot resolve.  A hard override (uav_force_rule_ue) proves the ceiling
+        # is 384.5 Mb vs 356.3 Mb for the learned policy, but it also removes the
+        # policy from the loop.  This path instead publishes the rule as a prior
+        # so the existing KL(prior || actor) term can distil it into the actor.
+        #
+        # Prior runs on the previous step's backlog, which is the natural
+        # causality: a UAV decides this slot from what it can observe now.
+        # ------------------------------------------------------------------
+        if float(getattr(self, "uav_rule_prior_mode", 0.0)) > 0.0:
+            _sharp = max(float(getattr(self, "uav_rule_prior_sharp", 4.0)), 1e-6)
+            _x = np.asarray(self.task_list, dtype=np.float64)
+            _lo, _hi = float(_x.min()), float(_x.max())
+            _z = (_x - _lo) / max(_hi - _lo, 1e-9) * _sharp
+            _z -= _z.max()
+            _p = np.exp(_z)
+            _p /= max(_p.sum(), 1e-12)
+            _p32 = _p.astype(np.float32)
+            for _a in self.possible_agents:
+                self.llm_priors[_a] = _p32.copy()
+            if os.environ.get("DBG_RULE_PRIOR") and not getattr(self, "_dbg_rp_done", False):
+                self._dbg_rp_done = True
+                print(f"[DBG_RULE_PRIOR] H={-float(np.sum(_p * np.log(_p + 1e-12))):.4f} "
+                      f"max={_p.max():.4f} min={_p.min():.4f} "
+                      f"backlog=[{_x.min()/1e6:.3f},{_x.max()/1e6:.3f}]Mb", flush=True)
 
         sdl, ssl, stl, sfl, scl, srl, srsec_diag = [], [], [], [], [], [], []
         ssl_sinrb_db, ssl_snrnojam, ssl_jloss_db, ssl_k_list = [], [], [], []

@@ -1,0 +1,187 @@
+# Locked protocol for the new V11 main experiment.
+experiment_name: v11_global_teacher_mappo
+protocol_version: 1
+
+scene:
+  num_uavs: 4
+  num_users: 25
+  map_size_m: 600
+  coastline_y_ratio: 0.5
+  # Historical V11 geometry; diagnostic scans may override this per run.
+  eve_zone_mode: coastal_land
+  # Additional jammer-to-Eve attenuation; 0 dB preserves historical behavior.
+  eve_jam_gain_db: 0.0
+  max_episode_steps: 80
+  slot_duration_s: 1.0
+  uav_max_speed_mps: 15.0
+  jammer_max_speed_mps: 5.0
+  bandwidth_per_uav_mhz: 10.0
+  uplink_power_w: 1.0
+  noise_power_w: 1.0e-13
+  carrier_frequency_hz: 2.4e9
+  rician_k_factor: 31.3
+  ground_shadowing_sigma_db: 4.0
+  dielectric_constant: 80.0
+  offload_range_min: 0.0
+  offload_range_max: 1.0
+  semantic_k_min: 1
+  semantic_k_max: 20
+  jammer_mode: ddqn
+  enable_adversary: true
+
+algorithm:
+  uav: mappo
+  jammer: double_dqn
+  centralized_critic: true
+  decentralized_execution: true
+  uav_prior_mode: kl_regularization
+  jammer_prior_mode: behavior_mixture
+  uav_prior_kl_direction: q_to_policy
+  uav_prior_beta_start: 0.30
+  uav_prior_beta_end: 0.03
+  uav_prior_beta_decay_episodes: 1500
+  jammer_prior_mix_start: 0.30
+  jammer_prior_mix_end: 0.05
+  jammer_prior_mix_decay_episodes: 1500
+
+llm:
+  use_llm_uav: true
+  use_llm_jammer: true
+  global_teacher_state: true
+  training_only: true
+  joint_request: true
+  # Slots between LLM planner calls.  With max_episode_steps=80, 40 means
+  # exactly two calls per episode: once at step 0 and once at step 40.
+  # Do NOT lower this: each call is a full request against the relay, and
+  # 20 would quadruple quota use while the macro plan is only a coarse hint.
+  refresh_interval_slots: 40
+  model: qwen-flash
+  # OpenAI-compatible endpoint of the DashScope/Qwen relay.  Must be set here or
+  # passed with --llm-base-url; an empty value sends the qwen key to the official
+  # OpenAI host, every request fails, and the planner degrades to _fallback_plan()
+  # (uniform priors + zero jammer plan) without raising an error.
+  base_url: https://maas.qianwenaiapi.com/compatible-mode/v1
+  api_key_env: LLM_API_KEY
+  temperature: 0.2
+  max_retries: 2
+  max_tokens: 2000
+  timeout_s: 30.0
+  cache_requests: true
+  replay_cached_requests: true
+
+training:
+  max_train_episodes: 2000
+  seeds: [0, 1, 2, 3, 4]
+  gamma: 0.99
+  gae_lambda: 0.95
+  ppo_clip: 0.15
+  ppo_epochs: 5
+  rollout_episodes: 5
+  mini_batch_size: 200
+  actor_lr: 0.0003
+  critic_lr: 0.0003
+  entropy_coef_discrete: 0.003
+  entropy_coef_continuous: 0.005
+  max_grad_norm: 0.5
+
+jammer_training:
+  gamma: 0.95
+  # Frozen-UAV calibration found statistically similar deterministic attack
+  # performance at 1e-5 and 3e-5, while 3e-5 used about 10.5% less power and
+  # avoided the larger early TD-loss spike.  Revalidate after reward alignment.
+  learning_rate: 0.00003
+  warmup_steps: 800
+  target_update_interval: 100
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay_steps: 20000
+  huber_loss: true
+  td_error_clamp: 150.0
+
+reward:
+  reward_version: 4
+  # Eve's equivalent receiver gain.  -20 dB is the historical value and keeps
+  # every earlier run bit-reproducible, but it is NOT a physically useful
+  # operating point: with it, SINR_Eve lands at ~24 dB where chi has already
+  # saturated, so the clean-link semantic secrecy rate is identically 0 and the
+  # jammer's "reduce SSR" objective is ill-posed.  Lower values move Eve onto
+  # the chi knee and give SSR real dynamic range.
+  eve_rx_gain_db: -20.0
+  W_V11: 1.0
+  uav_v11_sim_w: 1.5
+  uav_v11_sim_span: 0.09
+  # Chapter 4 Eq. (4-27): signed (R_sec_nojam - R_sec) jammer term.
+  # 0.30 is the lower calibration arm; 0.60 is tested in parallel.
+  jammer_reward_w_signed_ssr: 0.30
+  # k remains a free semantic-code action in the physically valid range 1..20.
+  # Do not add an empirical high-k penalty unless the system model supplies an
+  # explicit bandwidth, latency, compute, or energy cost for it.
+  uav_v11_k_w: 0.0
+  # Seed-0 calibration (W_SSR=1.0/1.5/2.0) selected 1.5 as the balanced
+  # operating point: 2.0 gained little extra SSR but further worsened delay,
+  # completion ratio, and semantic similarity.  Confirm across seeds later.
+  W_V4_SSR: 1.5
+  W_V4_THR: 1.0
+  # Delay is encoded once through the per-link deadline gate below.  Keeping
+  # the independent linear delay objective at zero avoids double-counting the
+  # strong throughput-delay correlation measured in this environment.
+  W_V4_DLY: 0.0
+  W_V4_SIM: 6.0
+  W_V4_BATT: 1.0
+  W_V4_K: 0.0
+  uav_v4_ssr_ref_msuts: 0.30
+  uav_v4_delay_ref_s: 0.5
+  uav_v4_sim_floor: 0.91
+  uav_v4_k_soft_high: 14.5
+  uav_v4_batt_reserve_frac: 0.2
+  W_V9_TAU: 0.0
+  W_V10_GP: 1.0
+  uav_v10_gp_deadline_s: 0.30
+  uav_v10_gp_sigma_s: 0.06
+  uav_v10_gp_ref_bits: 380000.0
+  # ---- v13 single-objective on-time goodput ----
+  # Replaces `processed_task * gate(mean link delay)` with the sum of task bits
+  # that actually retired inside the deadline.  Why: on a 500-episode arm the
+  # gated term correlated -0.826 with real throughput and -0.927 with link delay
+  # (a 70 % gate gain paid for a 15 % volume loss), because the gate saw only the
+  # 0.37 s link service time and never the 10.6 s queue.  W_V13_GPUT=0 keeps
+  # every earlier run bit-identical; set it to ~1.0 to switch the objective.
+  # The deadline is on END-TO-END sojourn (measured 3-10 s), not link service
+  # time, and sigma is wide on purpose so the slow end still gets gradient.
+  W_V13_GPUT: 0.0
+  uav_v13_deadline_s: 4.0
+  uav_v13_sigma_s: 0.8
+  uav_v13_ref_bits: 380000.0
+  # Hinge on the cumulative completion fraction.  Without it the goodput alone
+  # is maximised by serving only the freshest task per link: measured on 400
+  # episodes with W_V13_GPUT=1.0 and no hinge, reward rose 11.9 % while real
+  # throughput fell 37.6 % and completion fell 0.886 -> 0.552.  Free above the
+  # target, so it constrains without encouraging over-service.
+  W_V13_COMP: 0.0
+  uav_v13_comp_target: 0.90
+
+evaluation:
+  episodes_per_checkpoint: 100
+  deterministic_policy: true
+  disable_llm: true
+  report_metrics:
+    - composite_objective
+    - ssr
+    - processed_bits
+    - mean_delay_s
+    - p95_delay_s
+    - completion_rate
+    - failed_link_fraction
+    - semantic_similarity
+    - energy
+    - jammer_power
+
+logging:
+  log_dir: research_v11/runs
+  checkpoint_interval_episodes: 250
+  print_interval_episodes: 20
+  save_raw_llm_json: true
+  save_per_link_metrics: true
+  save_action_statistics: true
+  save_reward_components: true
+  save_rng_state: true

@@ -187,6 +187,9 @@ def main() -> int:
     parser.add_argument("--eval-stochastic-uav", action="store_true",
                         help="Freeze a loaded UAV checkpoint but sample its policy during evaluation.")
     parser.add_argument("--no-llm", action="store_true")
+    parser.add_argument("--oracle-prior", action="store_true",
+                        help="Distil a rule-shaped prior into the actor through the existing "
+                             "KL channel, without calling the LLM (see uav_rule_prior_mode).")
     parser.add_argument("--uav-only-llm", action="store_true")
     parser.add_argument("--jammer-only-llm", action="store_true")
     parser.add_argument("--llm-update-interval", type=int, default=None,
@@ -616,6 +619,8 @@ def main() -> int:
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = str(SRC) + (os.pathsep + existing if existing else "")
     command = build_command(cfg, args.output_dir, args.seed)
+    if getattr(args, "oracle_prior", False):
+        command.append("--oracle_prior")
     if args.save_initial_checkpoint:
         command.append("--save_initial_ckpt")
     if args.eval_stochastic_uav:

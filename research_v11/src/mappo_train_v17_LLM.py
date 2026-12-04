@@ -187,7 +187,20 @@ class PPO_agent_LLM(base.PPO_agent):
                 # enable flag rather than by whether a planner object exists.
                 if (getattr(self, "enable_prior_kl", True) and kl_losses and
                         float(getattr(self, "beta_kl", 0.0)) > 0.0):
-                    actor_loss = actor_loss + self.beta_kl * torch.stack(kl_losses).mean()
+                    _kl_mean = torch.stack(kl_losses).mean()
+                    if os.environ.get("DBG_PRIOR_KL") and not getattr(self, "_dbg_pkl_done", False):
+                        self._dbg_pkl_done = True
+                        print(f"[DBG_PRIOR_KL] enable={self.enable_prior_kl} "
+                              f"beta_kl={float(self.beta_kl):.4f} "
+                              f"KL(prior||actor)={float(_kl_mean):.4f} "
+                              f"prior_row0={prior_n[0, 0].detach().cpu().numpy()[:5]}",
+                              flush=True)
+                    actor_loss = actor_loss + self.beta_kl * _kl_mean
+                elif os.environ.get("DBG_PRIOR_KL") and not getattr(self, "_dbg_pkl_done", False):
+                    self._dbg_pkl_done = True
+                    print(f"[DBG_PRIOR_KL] SKIPPED enable={getattr(self, 'enable_prior_kl', None)} "
+                          f"n_kl={len(kl_losses)} beta_kl={float(getattr(self, 'beta_kl', -1)):.4f}",
+                          flush=True)
 
                 self.optimizer_actor.zero_grad()
                 actor_loss.backward()
@@ -279,7 +292,13 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
         print(f"[DIM] obs_dim={args.obs_dim}, actor_obs_dim={args.actor_obs_dim}, "
               f"action_dim={args.action_dim}")
         self.agent = PPO_agent_LLM(args)
-        self.agent.enable_prior_kl = bool(getattr(args, "use_llm_uav", args.use_llm))
+        # The prior channel is normally gated on the LLM being active.  An oracle
+        # prior (a scheduling rule published by the env) needs the same KL channel
+        # without any API call, so it must open the gate explicitly.
+        self.agent.enable_prior_kl = bool(
+            getattr(args, "use_llm_uav", args.use_llm)
+            or getattr(args, "oracle_prior", False)
+        )
         if not self.agent.enable_prior_kl:
             self.agent.beta_kl = 0.0
             self.agent.beta_kl_start = 0.0
@@ -492,6 +511,10 @@ def build_parser():
     parser.add_argument("--rollout_episodes", type=int, default=5)
     parser.add_argument("--K_epochs", type=int, default=3)
     parser.add_argument("--entropy_coef", type=float, default=0.011)
+    parser.add_argument("--oracle_prior", action="store_true", default=False,
+                        help="Open the prior KL channel without the LLM.  The env publishes "
+                             "a rule-shaped prior (uav_rule_prior_mode) and the actor distils "
+                             "it through beta_kl * KL(prior || actor).")
     parser.add_argument("--mini_batch_size", type=int, default=64)
     parser.add_argument("--beta_kl", type=float, default=0.3)
     parser.add_argument("--alpha_prior", type=float, default=0.0,
