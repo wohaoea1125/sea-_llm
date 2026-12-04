@@ -139,6 +139,19 @@ reward:
   uav_v10_gp_deadline_s: 0.30
   uav_v10_gp_sigma_s: 0.06
   uav_v10_gp_ref_bits: 380000.0
+  # ---- v13 single-objective on-time goodput ----
+  # Replaces `processed_task * gate(mean link delay)` with the sum of task bits
+  # that actually retired inside the deadline.  Why: on a 500-episode arm the
+  # gated term correlated -0.826 with real throughput and -0.927 with link delay
+  # (a 70 % gate gain paid for a 15 % volume loss), because the gate saw only the
+  # 0.37 s link service time and never the 10.6 s queue.  W_V13_GPUT=0 keeps
+  # every earlier run bit-identical; set it to ~1.0 to switch the objective.
+  # The deadline is on END-TO-END sojourn (measured 3-10 s), not link service
+  # time, and sigma is wide on purpose so the slow end still gets gradient.
+  W_V13_GPUT: 0.0
+  uav_v13_deadline_s: 4.0
+  uav_v13_sigma_s: 0.8
+  uav_v13_ref_bits: 380000.0
 
 evaluation:
   episodes_per_checkpoint: 100

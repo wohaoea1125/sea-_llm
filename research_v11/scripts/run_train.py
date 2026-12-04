@@ -213,6 +213,18 @@ def main() -> int:
                         help="Softness of the throughput gate; larger keeps more gradient at the slow end.")
     parser.add_argument("--joint-three-objective-bob-power", action="store_true",
                         help="No-LLM joint MAPPO/DDQN: UAV SSR+throughput+delay with on-time constraint; jammer Bob degradation minus power.")
+    parser.add_argument("--goodput-weight", type=float, default=None,
+                        help="v13 single objective: weight on the on-time goodput. Replaces the "
+                             "gated throughput term, so 'serve less, serve faster' earns nothing. "
+                             "0 (default) leaves the v4/v10 reward untouched.")
+    parser.add_argument("--goodput-deadline-s", type=float, default=None,
+                        help="End-to-end sojourn deadline for the goodput gate. Measured sojourn "
+                             "runs 3-10 s; 4 s puts the on-time fraction near 0.6.")
+    parser.add_argument("--goodput-sigma-s", type=float, default=None,
+                        help="Softness of the sojourn gate; wide enough that the slow end keeps "
+                             "a gradient.")
+    parser.add_argument("--goodput-ref-mbits", type=float, default=None,
+                        help="Reference bits per agent-step for normalising the goodput term.")
     parser.add_argument("--workload-guard", action="store_true",
                         help="Add per-link and system-wide workload deficit penalties to the joint three-objective arm.")
     parser.add_argument("--workload-guard-v2", action="store_true",
@@ -335,6 +347,29 @@ def main() -> int:
         if args.gp_sigma_s <= 0.0:
             parser.error("--gp-sigma-s must be positive")
         cfg["reward"]["uav_v10_gp_sigma_s"] = float(args.gp_sigma_s)
+    if args.goodput_weight is not None:
+        if args.goodput_weight < 0.0:
+            parser.error("--goodput-weight must be non-negative")
+        cfg["reward"]["W_V13_GPUT"] = float(args.goodput_weight)
+        if args.goodput_weight > 0.0:
+            # The deadline-gated throughput and the goodput count the same bits
+            # twice.  With the goodput active the gate must go, otherwise the
+            # policy can keep buying delay with volume, and the explicit delay
+            # objective is already encoded in the sojourn deadline.
+            cfg["reward"]["W_V10_GP"] = 0.0
+            cfg["reward"]["W_V4_DLY"] = 0.0
+    if args.goodput_deadline_s is not None:
+        if args.goodput_deadline_s <= 0.0:
+            parser.error("--goodput-deadline-s must be positive")
+        cfg["reward"]["uav_v13_deadline_s"] = float(args.goodput_deadline_s)
+    if args.goodput_sigma_s is not None:
+        if args.goodput_sigma_s <= 0.0:
+            parser.error("--goodput-sigma-s must be positive")
+        cfg["reward"]["uav_v13_sigma_s"] = float(args.goodput_sigma_s)
+    if args.goodput_ref_mbits is not None:
+        if args.goodput_ref_mbits <= 0.0:
+            parser.error("--goodput-ref-mbits must be positive")
+        cfg["reward"]["uav_v13_ref_bits"] = float(args.goodput_ref_mbits) * 1e6
     if args.joint_three_objective_bob_power:
         cfg["llm"]["use_llm_uav"] = False
         cfg["llm"]["use_llm_jammer"] = False

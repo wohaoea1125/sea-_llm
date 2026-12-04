@@ -381,6 +381,17 @@ class MultiUAVEnv(gym.Env):
             "uav_v10_gp_ref_bits", "W_V4_ON_TIME", "uav_v4_on_time_min",
             "uav_v4_on_time_deadline_s", "uav_v4_on_time_sigma_s",
             "uav_v4_on_time_weight",
+            # ---- v13: single-objective on-time goodput ----
+            # Replaces `processed_task * gate(mean link delay)` with
+            # `sum(batch_bits * gate(task sojourn))`.  The multiplicative form
+            # was measured to be gameable: across a 500-episode arm the gated
+            # throughput term correlates -0.826 with real throughput and -0.927
+            # with link delay, so a 70 % gate gain bought a 15 % volume loss.
+            # The gate also only saw link service time (0.37 s) and never the
+            # queue (sojourn 10.6 s), so abandoning tasks was free.
+            # W_V13_GPUT == 0.0 (default) leaves every earlier run bit-identical.
+            "W_V13_GPUT", "uav_v13_deadline_s", "uav_v13_sigma_s",
+            "uav_v13_ref_bits",
             # ---- v11: reshape the objective/constraint curves (v4 branch) ----
             # Fixes three measured defects of the v10 reward (see lab_v11/AUDIT):
             #   (1) SSR clip(x/0.30,0,2) leaves 22.4 % of links pinned at the ceiling
@@ -503,7 +514,10 @@ class MultiUAVEnv(gym.Env):
         self._last_arrival_bits = float(np.sum(arrivals))
         birth_s = self.step_counter * self.delta_t
         for uid, bits in enumerate(arrivals):
-            self._task_batches[uid].append([birth_s, float(bits)])
+            # Third field keeps the batch's original size: the v13 goodput term
+            # credits a completed task with everything it carried, and a batch
+            # can be served across several slots before it retires.
+            self._task_batches[uid].append([birth_s, float(bits), float(bits)])
 
     def _record_task_service(self, uid, served_bits, completion_time_s):
         """Consume one user's FIFO task batches; return completed-task statistics.
@@ -516,21 +530,36 @@ class MultiUAVEnv(gym.Env):
         completed, delay_sum = 0, 0.0
         queue = self._task_batches[uid]
         while remaining > 1e-6 and queue:
-            birth_s, batch_bits = queue[0]
+            entry = queue[0]
+            birth_s, batch_bits = entry[0], entry[1]
+            orig_bits = float(entry[2]) if len(entry) > 2 else float(batch_bits)
             used = min(remaining, batch_bits)
             batch_bits -= used
             remaining -= used
             if batch_bits <= 1e-6:
                 queue.popleft()
                 completed += 1
-                delay_sum += max(0.0, completion_time_s - birth_s)
+                sojourn_s = max(0.0, completion_time_s - birth_s)
+                delay_sum += sojourn_s
                 # Diagnostic only: keeps the full sojourn distribution so a
                 # deadline can be calibrated to the real operating range instead
                 # of guessed (the previous 0.3 s gate sat in dead saturation at a
                 # measured 5-9 s median).  No RNG, no reward, no action change.
                 sojourns = getattr(self, "_completed_sojourns", None)
                 if sojourns is not None:
-                    sojourns.append(max(0.0, completion_time_s - birth_s))
+                    sojourns.append(sojourn_s)
+                # v13 goodput: credit the whole task, weighted by how clearly it
+                # met the end-to-end deadline.  Nothing is credited until the
+                # task actually retires, so leaving work in the queue scores zero
+                # instead of buying a shorter link delay.
+                acc = getattr(self, "_step_on_time_bits", None)
+                if acc is not None:
+                    deadline_s = float(getattr(self, "uav_v13_deadline_s", 4.0))
+                    sigma_s = max(float(getattr(self, "uav_v13_sigma_s", 0.8)), 1e-6)
+                    gate = 1.0 / (1.0 + math.exp(max(-60.0, min(60.0, (sojourn_s - deadline_s) / sigma_s))))
+                    owner = getattr(self, "_serving_agent_by_uid", {}).get(uid)
+                    if owner is not None:
+                        acc[owner] = float(acc.get(owner, 0.0)) + gate * orig_bits
             else:
                 queue[0][1] = batch_bits
         if remaining > 1e-3:
@@ -929,6 +958,10 @@ class MultiUAVEnv(gym.Env):
         self._task_batches = [deque() for _ in range(self.M)]
         self._episode_tasks_completed = 0
         self._episode_task_delay_sum_s = 0.0
+        # v13 diagnostic: bits of tasks that retired inside their deadline.
+        self._episode_on_time_bits = 0.0
+        self._step_on_time_bits = None
+        self._serving_agent_by_uid = {}
         # Diagnostic distribution for deadline calibration (see _record_task_service).
         self._completed_sojourns = []
         self._generate_new_tasks()
@@ -1651,7 +1684,17 @@ class MultiUAVEnv(gym.Env):
             # v10 scores each link on its own delay with a soft gate and removes the
             # independent delay term (W_V4_DLY must be set to 0 in the config).
             # W_V10_GP == 0.0 (default) reproduces v4.1 bit-for-bit.
-            if W10_GP > 0.0:
+            W13_GPUT = float(getattr(self, "W_V13_GPUT", 0.0))
+            if W13_GPUT != 0.0:
+                # v13 replaces this term outright with the on-time goodput, which
+                # is only known after the FIFO service loop runs.  Emitting zero
+                # here keeps the two from double counting; the credit is added at
+                # the end of step().  Keeping the gate as well would restore the
+                # exact arithmetic that let the policy buy delay with volume:
+                # the gate multiplies total bits, so a 70 % gate gain paid for a
+                # 15 % throughput loss.
+                s_thr = 0.0
+            elif W10_GP > 0.0:
                 # Logistic gate, sigma widened from 0.04 to 0.06 on purpose.
                 # sigma=0.04 is sharper at D (separates a tight vs a long-tailed
                 # schedule by 24 %) but dies outside it: at cold start every link
@@ -2424,6 +2467,15 @@ class MultiUAVEnv(gym.Env):
 
         completed_tasks, completed_delay_sum_s = 0, 0.0
         completed_service_time_sum_s = 0.0
+        # v13 bookkeeping.  `_record_task_service` needs to know which agent owns
+        # a user so the retired task's bits are credited to the link that carried
+        # them.  `allowed_agent_for_uid` is exactly that map: when two UAVs pick
+        # the same UE the nearest one wins, and only one link is charged.
+        _gput_on = float(getattr(self, "W_V13_GPUT", 0.0)) != 0.0
+        if _gput_on:
+            self._step_on_time_bits = {a: 0.0 for a in self.agents}
+            self._serving_agent_by_uid = {
+                int(_u): _a for _u, _a in allowed_agent_for_uid.items() if _a is not None}
         for uid, served_bits in enumerate(ptu):
             if served_bits > 0.0:
                 finish_s = (self.step_counter - 1) * self.delta_t + service_delay_by_user[uid]
@@ -2451,6 +2503,33 @@ class MultiUAVEnv(gym.Env):
                     infos[agent]["delay_reward"] = queue_delay_reward
                     infos[agent]["v4_objective"] = float(
                         infos[agent].get("v4_objective", 0.0) + queue_delay_reward)
+        if _gput_on:
+            # v13: the objective is the on-time goodput and nothing else.  Bits
+            # of tasks that have not retired yet, or that retired past the
+            # deadline, contribute zero, so "serve less, serve faster" loses
+            # points instead of winning them.  Reported under the existing
+            # `throughput_reward` key so the CSV column keeps its meaning as
+            # "the throughput objective this run is maximising".
+            if os.environ.get("DBG_V13") and not getattr(self, "_dbg_v13_done", False):
+                self._dbg_v13_done = True
+                print(f"[DBG_V13] step={self.step_counter} agents={len(self.agents)} "
+                      f"uid_map={len(self._serving_agent_by_uid)} "
+                      f"on_time_bits={sum(self._step_on_time_bits.values()):.1f} "
+                      f"ref={float(getattr(self, 'uav_v13_ref_bits', 0.0)):.0f} "
+                      f"W={float(getattr(self, 'W_V13_GPUT', 0.0))}")
+            _gput_ref = max(float(getattr(self, "uav_v13_ref_bits", 0.38e6)), 1e-9)
+            for agent in self.agents:
+                gp_bits = float(self._step_on_time_bits.get(agent, 0.0))
+                gp_term = float(getattr(self, "W_V13_GPUT", 0.0)) * float(
+                    np.clip(gp_bits / _gput_ref, 0.0, 2.0))
+                self._episode_on_time_bits += gp_bits
+                if agent in rewards:
+                    rewards[agent] += gp_term
+                if agent in infos:
+                    infos[agent]["throughput_reward"] = gp_term
+                    infos[agent]["goodput_bits"] = gp_bits
+                    infos[agent]["v4_objective"] = float(
+                        infos[agent].get("v4_objective", 0.0) + gp_term)
         for info in infos.values():
             info["step_completed_tasks"] = completed_tasks
             info["step_completed_task_delay_sum_s"] = completed_delay_sum_s
