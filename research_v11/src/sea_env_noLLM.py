@@ -392,6 +392,14 @@ class MultiUAVEnv(gym.Env):
             # W_V13_GPUT == 0.0 (default) leaves every earlier run bit-identical.
             "W_V13_GPUT", "uav_v13_deadline_s", "uav_v13_sigma_s",
             "uav_v13_ref_bits",
+            # v13 constraint: cumulative completion must stay above target.
+            # The goodput alone is an absolute level, so the cheapest way to
+            # raise it is to serve only the freshest task on each link and let
+            # the backlog rot -- measured: 400 episodes, reward +11.9 %, real
+            # throughput -37.6 %, completion 0.886 -> 0.552.  A hinge on the
+            # cumulative completion fraction makes that trade infeasible while
+            # costing nothing once the target is met.
+            "W_V13_COMP", "uav_v13_comp_target",
             # ---- v11: reshape the objective/constraint curves (v4 branch) ----
             # Fixes three measured defects of the v10 reward (see lab_v11/AUDIT):
             #   (1) SSR clip(x/0.30,0,2) leaves 22.4 % of links pinned at the ceiling
@@ -2530,6 +2538,21 @@ class MultiUAVEnv(gym.Env):
                     infos[agent]["goodput_bits"] = gp_bits
                     infos[agent]["v4_objective"] = float(
                         infos[agent].get("v4_objective", 0.0) + gp_term)
+        _comp_w = float(getattr(self, "W_V13_COMP", 0.0))
+        if _comp_w != 0.0:
+            # Hinge on the cumulative completion fraction.  The goodput is a
+            # level, so "serve only the freshest task, ignore the backlog" raises
+            # it; this makes the missing work cost something.  Zero once the
+            # target is met, so there is no incentive to over-serve.
+            _comp_target = float(getattr(self, "uav_v13_comp_target", 0.90))
+            _comp_now = self._episode_tasks_completed / max(arrived_tasks, 1)
+            comp_penalty = -_comp_w * max(0.0, _comp_target - _comp_now)
+            for agent in rewards:
+                if terminations.get(agent, False):
+                    continue
+                rewards[agent] += comp_penalty
+                if agent in infos:
+                    infos[agent]["completion_penalty"] = comp_penalty
         for info in infos.values():
             info["step_completed_tasks"] = completed_tasks
             info["step_completed_task_delay_sum_s"] = completed_delay_sum_s

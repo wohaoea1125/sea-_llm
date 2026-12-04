@@ -152,6 +152,13 @@ reward:
   uav_v13_deadline_s: 4.0
   uav_v13_sigma_s: 0.8
   uav_v13_ref_bits: 380000.0
+  # Hinge on the cumulative completion fraction.  Without it the goodput alone
+  # is maximised by serving only the freshest task per link: measured on 400
+  # episodes with W_V13_GPUT=1.0 and no hinge, reward rose 11.9 % while real
+  # throughput fell 37.6 % and completion fell 0.886 -> 0.552.  Free above the
+  # target, so it constrains without encouraging over-service.
+  W_V13_COMP: 0.0
+  uav_v13_comp_target: 0.90
 
 evaluation:
   episodes_per_checkpoint: 100

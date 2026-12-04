@@ -225,6 +225,12 @@ def main() -> int:
                              "a gradient.")
     parser.add_argument("--goodput-ref-mbits", type=float, default=None,
                         help="Reference bits per agent-step for normalising the goodput term.")
+    parser.add_argument("--completion-hinge-weight", type=float, default=None,
+                        help="v13 constraint: weight on max(0, target - cumulative completed "
+                             "fraction). Without it the goodput is maximised by serving only the "
+                             "freshest task per link and letting the backlog rot.")
+    parser.add_argument("--completion-hinge-target", type=float, default=None,
+                        help="Cumulative completion fraction the hinge protects (default 0.90).")
     parser.add_argument("--workload-guard", action="store_true",
                         help="Add per-link and system-wide workload deficit penalties to the joint three-objective arm.")
     parser.add_argument("--workload-guard-v2", action="store_true",
@@ -370,6 +376,14 @@ def main() -> int:
         if args.goodput_ref_mbits <= 0.0:
             parser.error("--goodput-ref-mbits must be positive")
         cfg["reward"]["uav_v13_ref_bits"] = float(args.goodput_ref_mbits) * 1e6
+    if args.completion_hinge_weight is not None:
+        if args.completion_hinge_weight < 0.0:
+            parser.error("--completion-hinge-weight must be non-negative")
+        cfg["reward"]["W_V13_COMP"] = float(args.completion_hinge_weight)
+    if args.completion_hinge_target is not None:
+        if not 0.0 < args.completion_hinge_target <= 1.0:
+            parser.error("--completion-hinge-target must be in (0, 1]")
+        cfg["reward"]["uav_v13_comp_target"] = float(args.completion_hinge_target)
     if args.joint_three_objective_bob_power:
         cfg["llm"]["use_llm_uav"] = False
         cfg["llm"]["use_llm_jammer"] = False
