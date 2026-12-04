@@ -52,6 +52,12 @@ llm:
   joint_request: true
   refresh_interval_slots: 40
   model: qwen-flash
+  # OpenAI-compatible endpoint of the DashScope/Qwen relay.  Must be set here or
+  # passed with --llm-base-url; an empty value sends the qwen key to the official
+  # OpenAI host, every request fails, and the planner degrades to _fallback_plan()
+  # (uniform priors + zero jammer plan) without raising an error.
+  base_url: https://maas.qianwenaiapi.com/compatible-mode/v1
+  api_key_env: LLM_API_KEY
   temperature: 0.2
   max_retries: 2
   max_tokens: 2000

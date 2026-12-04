@@ -524,6 +524,13 @@ class MultiUAVEnv(gym.Env):
                 queue.popleft()
                 completed += 1
                 delay_sum += max(0.0, completion_time_s - birth_s)
+                # Diagnostic only: keeps the full sojourn distribution so a
+                # deadline can be calibrated to the real operating range instead
+                # of guessed (the previous 0.3 s gate sat in dead saturation at a
+                # measured 5-9 s median).  No RNG, no reward, no action change.
+                sojourns = getattr(self, "_completed_sojourns", None)
+                if sojourns is not None:
+                    sojourns.append(max(0.0, completion_time_s - birth_s))
             else:
                 queue[0][1] = batch_bits
         if remaining > 1e-3:
@@ -922,6 +929,8 @@ class MultiUAVEnv(gym.Env):
         self._task_batches = [deque() for _ in range(self.M)]
         self._episode_tasks_completed = 0
         self._episode_task_delay_sum_s = 0.0
+        # Diagnostic distribution for deadline calibration (see _record_task_service).
+        self._completed_sojourns = []
         self._generate_new_tasks()
         self._episode_arrived_bits = 0.0
         self._episode_processed_bits = 0.0
@@ -1656,10 +1665,14 @@ class MultiUAVEnv(gym.Env):
             else:
                 s_thr = float(np.clip(processed_norm, 0.0, 2.0))
             s_dly = float(np.clip(1.0 - delay / V4_DLY_REF, -1.0, 1.0))
-            on_time_fraction = (0.0 if (two_rate_mode or delay_rate_mode) else float(np.clip(
-                task_completion_ratio / max(COMPLETION_TARGET, 1e-9)
-                * (1.0 / (1.0 + np.exp((delay - ON_TIME_D) / ON_TIME_SIG))),
-                0.0, 1.0)))
+            _queue_delay_mode = bool(getattr(self, "uav_queue_delay_reward_mode", False))
+            if two_rate_mode or delay_rate_mode or _queue_delay_mode:
+                on_time_fraction = 0.0
+            else:
+                on_time_fraction = float(np.clip(
+                    task_completion_ratio / max(COMPLETION_TARGET, 1e-9)
+                    * (1.0 / (1.0 + np.exp((delay - ON_TIME_D) / ON_TIME_SIG))),
+                    0.0, 1.0))
             on_time_penalty = -W4_ON_TIME * max(0.0, ON_TIME_MIN - on_time_fraction)
             if os.environ.get("DBG_V4") and not getattr(self, "_dbg_v4_done", False):
                 self._dbg_v4_done = True
@@ -1672,9 +1685,10 @@ class MultiUAVEnv(gym.Env):
             low_proc_penalty = -W4_LOW_PROC * max(0.0, 1.0 - processed_task / MIN_PROC)
             if W9_TAU > 0.0:
                 v4_dly_term = -W9_TAU * min(max(0.0, delay - V9_SLA), V9_CAP / W9_TAU)
-            elif delay_rate_mode and bool(getattr(self, "uav_queue_delay_reward_mode", False)):
-                # The queue-wide task time is charged after every user's FIFO
-                # service has been applied in step(), including unfinished work.
+            elif bool(getattr(self, "uav_queue_delay_reward_mode", False)):
+                # Queue-wide task occupancy time is charged after every user's
+                # FIFO service has been applied in step(), so the per-link
+                # service delay must not be scored a second time here.
                 v4_dly_term = 0.0
             else:
                 v4_dly_term = W4_DLY * s_dly
@@ -2424,8 +2438,10 @@ class MultiUAVEnv(gym.Env):
         task_time_cost_s = (unfinished_tasks * self.delta_t
                             + completed_service_time_sum_s)
         queue_delay_reward = 0.0
-        if (bool(getattr(self, "uav_ssr_delay_rate_mode", False))
-                and bool(getattr(self, "uav_queue_delay_reward_mode", False))):
+        if bool(getattr(self, "uav_queue_delay_reward_mode", False)):
+            # Decoupled from the legacy delay-rate arm so the same term can be
+            # used on top of the v4 three-objective branch, with or without LLM
+            # priors.  Default 0 keeps every earlier run bit-identical.
             delay_weight = float(getattr(self, "W_V4_DLY", 0.0))
             delay_ref = max(float(getattr(self, "uav_queue_delay_ref_s", 10.0)), 1e-9)
             queue_delay_reward = -delay_weight * task_time_cost_s / (self.M * delay_ref)

@@ -180,9 +180,22 @@ class LLMJointPlanner:
 
     def _resolve_api_key(self):
         """尝试多个来源获取 API key：指定环境变量、常见环境变量、.env 文件。"""
-        # 1. 优先从项目根目录的 .env 文件加载（若尚未加载）
-        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-        self._load_env_file(os.path.join(project_root, ".env"))
+        # 1. 依次在若干候选位置查找 .env。源码有两层套法：
+        #    <repo>/research_v11/src/llm_joint_planner.py  → 上溯两级才到仓库根，
+        #    只上溯一级会落在 research_v11/ 而静默找不到 key，进而退化成
+        #    uniform prior（"假 LLM 臂"）。这里把两级和三级都试一遍。
+        here = os.path.dirname(os.path.abspath(__file__))
+        candidates_env = [
+            os.environ.get("LLM_ENV_FILE", ""),
+            os.path.join(here, "..", "..", ".env"),   # <repo>/.env
+            os.path.join(here, "..", ".env"),         # <research_v11>/.env
+            os.path.join(os.getcwd(), ".env"),
+        ]
+        for candidate in candidates_env:
+            if candidate and os.path.isfile(candidate):
+                self._load_env_file(os.path.abspath(candidate))
+                self._env_file_used = os.path.abspath(candidate)
+                break
 
         # 2. 使用配置中指定的环境变量名
         candidates = [self.api_key_env]
@@ -207,7 +220,9 @@ class LLMJointPlanner:
             base_url = self.base_url or "http://localhost:11434/v1"
             api_key = os.getenv(self.api_key_env, "ollama")
         else:
-            base_url = self.base_url or os.getenv("OPENAI_BASE_URL", "")
+            base_url = (self.base_url
+                        or os.getenv("LLM_BASE_URL", "")
+                        or os.getenv("OPENAI_BASE_URL", ""))
             api_key = self._resolve_api_key()
 
         if not api_key:

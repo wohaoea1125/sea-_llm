@@ -152,6 +152,15 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
     for name, value in mapping.items():
         _flag(cmd, name, value)
 
+    # LLM endpoint must reach the child process explicitly.  Leaving it empty
+    # makes the planner talk to api.openai.com with a DashScope-style key and
+    # every call fails into _fallback_plan() (uniform priors + zero jammer plan),
+    # which silently invalidates the LLM arm.
+    if llm.get("base_url"):
+        _flag(cmd, "llm_base_url", llm["base_url"])
+    if llm.get("api_key_env"):
+        _flag(cmd, "llm_api_key_env", llm["api_key_env"])
+
     if llm["use_llm_uav"] or llm["use_llm_jammer"]:
         cmd.append("--use_llm")
     if llm["use_llm_uav"]:
@@ -184,10 +193,24 @@ def main() -> int:
                         help="LLM prior refresh interval in slots; 80 means once per 80-slot episode.")
     parser.add_argument("--llm-max-tokens", type=int, default=None,
                         help="Maximum tokens returned by the LLM planner.")
+    parser.add_argument("--llm-base-url", "--llm_base_url", dest="llm_base_url",
+                        type=str, default=None,
+                        help="OpenAI-compatible endpoint for the LLM planner. Without it the "
+                             "client falls back to the official OpenAI host and every request "
+                             "fails, silently turning the LLM arm into a uniform-prior arm.")
+    parser.add_argument("--llm-api-key-env", "--llm_api_key_env", dest="llm_api_key_env",
+                        type=str, default=None,
+                        help="Environment variable that holds the API key (e.g. LLM_API_KEY).")
     parser.add_argument("--delay-weight", type=float, default=None,
                         help="Override the independent normalized delay objective weight.")
     parser.add_argument("--disable-deadline-gate", action="store_true",
                         help="Disable W_V10_GP so reward uses the explicit V4 delay term.")
+    parser.add_argument("--gp-deadline-s", type=float, default=None,
+                        help="Per-link delivery deadline used by the throughput gate. The frozen-policy "
+                             "response surface puts service delay at 0.36-0.84 s, so the historical "
+                             "0.30 s sat in saturation.")
+    parser.add_argument("--gp-sigma-s", type=float, default=None,
+                        help="Softness of the throughput gate; larger keeps more gradient at the slow end.")
     parser.add_argument("--joint-three-objective-bob-power", action="store_true",
                         help="No-LLM joint MAPPO/DDQN: UAV SSR+throughput+delay with on-time constraint; jammer Bob degradation minus power.")
     parser.add_argument("--workload-guard", action="store_true",
@@ -211,6 +234,13 @@ def main() -> int:
                         help="Reward actual SSR times transmission time (secure semantic work).")
     parser.add_argument("--guard-queue-delay", action="store_true",
                         help="Replace selected-link service-time reward with queue-wide task-time cost.")
+    parser.add_argument("--uav-queue-delay-reward", action="store_true",
+                        help="Use the team FIFO task-occupancy clock as the latency term on top of the "
+                             "v4 branch (LLM and no-LLM both allowed). Independent of the legacy guard arm.")
+    parser.add_argument("--queue-delay-weight", type=float, default=None,
+                        help="Weight of the queue-occupancy clock (stored as W_V4_DLY).")
+    parser.add_argument("--queue-delay-ref-s", type=float, default=None,
+                        help="Reference task sojourn in seconds for the queue-occupancy clock.")
     parser.add_argument("--queue-bias-beta", type=float, default=None,
                         help="Soft backlog factor in the MAPPO user-selection distribution.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
@@ -269,12 +299,24 @@ def main() -> int:
         if args.llm_max_tokens <= 0:
             parser.error("--llm-max-tokens must be positive")
         cfg["llm"]["max_tokens"] = int(args.llm_max_tokens)
+    if args.llm_base_url is not None:
+        cfg["llm"]["base_url"] = str(args.llm_base_url)
+    if args.llm_api_key_env is not None:
+        cfg["llm"]["api_key_env"] = str(args.llm_api_key_env)
     if args.delay_weight is not None:
         if args.delay_weight < 0.0:
             parser.error("--delay-weight must be non-negative")
         cfg["reward"]["W_V4_DLY"] = float(args.delay_weight)
     if args.disable_deadline_gate:
         cfg["reward"]["W_V10_GP"] = 0.0
+    if args.gp_deadline_s is not None:
+        if args.gp_deadline_s <= 0.0:
+            parser.error("--gp-deadline-s must be positive")
+        cfg["reward"]["uav_v10_gp_deadline_s"] = float(args.gp_deadline_s)
+    if args.gp_sigma_s is not None:
+        if args.gp_sigma_s <= 0.0:
+            parser.error("--gp-sigma-s must be positive")
+        cfg["reward"]["uav_v10_gp_sigma_s"] = float(args.gp_sigma_s)
     if args.joint_three_objective_bob_power:
         cfg["llm"]["use_llm_uav"] = False
         cfg["llm"]["use_llm_jammer"] = False
@@ -407,6 +449,20 @@ def main() -> int:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")
         cfg["reward"]["W_V4_SSR"] = float(args.ssr_weight)
+    if args.uav_queue_delay_reward:
+        cfg["reward"]["uav_queue_delay_reward_mode"] = 1.0
+        if args.queue_delay_weight is not None:
+            if args.queue_delay_weight <= 0.0:
+                parser.error("--queue-delay-weight must be positive")
+            cfg["reward"]["W_V4_DLY"] = float(args.queue_delay_weight)
+        if float(cfg["reward"].get("W_V4_DLY", 0.0)) <= 0.0:
+            parser.error("--uav-queue-delay-reward needs a positive W_V4_DLY / --queue-delay-weight")
+    if args.queue_delay_ref_s is not None:
+        if not args.uav_queue_delay_reward:
+            parser.error("--queue-delay-ref-s requires --uav-queue-delay-reward")
+        if args.queue_delay_ref_s <= 0.0:
+            parser.error("--queue-delay-ref-s must be positive")
+        cfg["reward"]["uav_queue_delay_ref_s"] = float(args.queue_delay_ref_s)
     if args.disable_k_penalty:
         cfg["reward"]["W_V4_K"] = 0.0
         cfg["reward"]["uav_v11_k_w"] = 0.0
