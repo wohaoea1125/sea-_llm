@@ -352,6 +352,16 @@ class MultiUAVEnv(gym.Env):
             # objective weights (SSR / throughput / delay), deliberately equal
             # because each objective is already divided by its own reference.
             "W_V4_SSR", "W_V4_THR", "W_V4_DLY",
+            # v18: the throughput normaliser.  0.90e6 was calibrated against the
+            # random-scheduler operating point (proc ~ 1.10 Mb), which caps
+            # s_thr = clip(proc/Q_REF, 0, 2) at 2.45 Mb -- just above the single
+            # step compute ceiling 2.34 Mb, so the clip never binds.  Exposing it
+            # lets the throughput term be rescaled without touching W_V4_THR.
+            "uav_q_ref_bits",
+            # v18 diagnostic: 0 = policy decides the UE (default), 1 = largest
+            # backlog first, 2 = longest unserved first.  Measures the scheduling
+            # ceiling without touching any historical run.
+            "uav_force_rule_ue",
             # constraint weights: semantic floor, battery reserve, k cap
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
             "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
@@ -963,6 +973,9 @@ class MultiUAVEnv(gym.Env):
 
         self.p_jammer_t = 0.0
         self.task_list = np.zeros(self.M, dtype=np.float64)
+        # Diagnostic only (uav_force_rule_ue == 2): last time each UE was served.
+        # A new attribute, so nothing else changes and all runs stay bit-identical.
+        self._last_served_t = np.zeros(self.M, dtype=np.float64)
         self._task_batches = [deque() for _ in range(self.M)]
         self._episode_tasks_completed = 0
         self._episode_task_delay_sum_s = 0.0
@@ -2048,7 +2061,41 @@ class MultiUAVEnv(gym.Env):
                 uid_counts[uid_tmp] = uid_counts.get(uid_tmp, 0) + 1
 
         allowed_agent_for_uid = {}
+        _force_rule = int(float(getattr(self, "uav_force_rule_ue", 0.0)))
+        if _force_rule > 0:
+            # ------------------------------------------------------------------
+            # Diagnostic override of the 25-way UE head (default 0 = untouched,
+            # so every historical run stays bit-identical).
+            #
+            # Purpose: measure the *scheduling ceiling*.  Every reward side knob
+            # tested so far (W_V4_THR x3, q_ref recalibration, sim_w=0, log-scaled
+            # backlog observation) leaves throughput at 346-352 Mb, because the
+            # learned UE head always stays at entropy 3.19/3.22, i.e. uniform.
+            # The hypothesis is that a backlog-aware scheduler reaches the
+            # arrival rate instead.  This override tests it directly.
+            #
+            #   1 = largest backlog first (MaxWeight, throughput optimal)
+            #   2 = longest since last served (round-robin proxy)
+            # ------------------------------------------------------------------
+            if _force_rule == 2:
+                _wait = self.step_counter * self.delta_t - self._last_served_t
+                _order = np.argsort(-_wait)
+            else:
+                _order = np.argsort(-self.task_list)
+            decoded_uid, uid_counts = {}, {}
+            for _i, _a in enumerate(self.agents):
+                if _a not in actions:
+                    continue
+                _u = int(_order[_i % len(_order)])
+                decoded_uid[_a] = _u
+                uid_counts[_u] = uid_counts.get(_u, 0) + 1
+                # Assign the service right to the agent we picked, otherwise the
+                # nearest-agent rule would rewrite the assignment and every
+                # non-nearest pick would be charged as a duplicate.
+                allowed_agent_for_uid[_u] = _a
         for uid_tmp in uid_counts:
+            if uid_tmp in allowed_agent_for_uid:
+                continue
             cand = [a for a, u in decoded_uid.items() if u == uid_tmp]
             best_agent, best_dist = None, float("inf")
             for a in cand:
@@ -2179,6 +2226,7 @@ class MultiUAVEnv(gym.Env):
                 continue
 
             served_count += 1
+            self._last_served_t[uid] = self.step_counter * self.delta_t
             cm = self._calculate_comm_compute(self.uav_positions[i], self.loc_ue_list[uid],
                                               int(self.user_region[uid]), uid, ta, off, k, channel_id=i)
             proc, dly, sim, es = cm["total_processed"], cm["delay"], cm["similarity"], cm["e_server"]
