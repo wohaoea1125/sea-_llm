@@ -71,6 +71,19 @@ def check_policy_prior():
     mask = torch.ones(5)
     probs = m._mixed_probs(up, pr, mask)
     assert torch.isfinite(probs).all() and torch.allclose(probs.sum(-1), torch.ones(1))
+    biased_args = _ppo_args("kl_regularization", 0.0)
+    biased_args.obs_dim = 25
+    biased_args.actor_obs_dim = 30
+    biased_args.queue_bias_beta = 1.0
+    biased_args.max_episode_steps = 80
+    biased = PPO_agent(biased_args)
+    queue_obs = torch.zeros(1, 25)
+    queue_obs[0, 16:21] = torch.tensor([.01, .02, .05, .10, .20])
+    qprobs = biased._mixed_probs(up, None, mask, queue_obs)
+    assert torch.all(qprobs[0, 1:] > qprobs[0, :-1])
+    assert torch.allclose(qprobs.sum(-1), torch.ones(1))
+    masked = biased._mixed_probs(up, None, torch.tensor([1., 1., 0., 1., 1.]), queue_obs)
+    assert masked[0, 2] == 0 and torch.allclose(masked.sum(-1), torch.ones(1))
     return {"kl_mode": p.uav_prior_mode, "mixture_sum": float(probs.sum())}
 
 

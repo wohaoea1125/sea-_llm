@@ -113,7 +113,8 @@ class PPO_agent_LLM(base.PPO_agent):
 
                     # 2a-A2: sampling distribution = (1-alpha)*actor + alpha*prior, then masked.
                     # log_prob MUST be recomputed from this exact distribution.
-                    probs = self._mixed_probs(up, prior_n[idx, i], mask_i)
+                    probs = self._mixed_probs(up, prior_n[idx, i], mask_i,
+                                              obs_n[idx, i])
 
                     # Pure (masked) actor distribution, used only by the KL regularizer.
                     actor_probs = up * mask_i
@@ -458,6 +459,8 @@ def build_parser():
     parser.add_argument("--map_size", type=int, default=600)
     parser.add_argument("--max_train_episodes", type=int, default=2000)
     parser.add_argument("--max_episode_steps", type=int, default=80)
+    parser.add_argument("--queue_bias_beta", type=float, default=0.0,
+                        help="Soft per-user queue factor in MAPPO action probabilities.")
     parser.add_argument("--p_jammer_max_w", type=float, default=1.0)
     parser.add_argument("--jammer_mode", type=str, default="ddqn", choices=["none", "fixed", "random", "ddqn"])
     parser.add_argument("--bandwidth_per_uav_mhz", type=float, default=10.0)

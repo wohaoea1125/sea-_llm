@@ -87,6 +87,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "jammer_prior_mix_decay_episodes": algo["jammer_prior_mix_decay_episodes"],
         "use_llm": bool(llm["use_llm_uav"] or llm["use_llm_jammer"]),
         "reward_weights": reward_cfg,
+        "queue_bias_beta": float(train.get("queue_bias_beta", 0.0)),
     }
     resolved_path.write_text(yaml.safe_dump(flat, sort_keys=False), encoding="utf-8")
 
@@ -208,6 +209,8 @@ def main() -> int:
                         help="Log-scale UAV queue observations using this Mb scale; jammer state is unchanged.")
     parser.add_argument("--guard-secure-work", action="store_true",
                         help="Reward actual SSR times transmission time (secure semantic work).")
+    parser.add_argument("--queue-bias-beta", type=float, default=None,
+                        help="Soft backlog factor in the MAPPO user-selection distribution.")
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
@@ -388,6 +391,12 @@ def main() -> int:
             cfg["reward"]["uav_v4_secure_work_mode"] = 1.0
             # 1000 secure semantic units delivered in one slot is the reference.
             cfg["reward"]["uav_v4_ssr_ref_msuts"] = 0.001
+    if args.queue_bias_beta is not None:
+        if not args.uav_ssr_delay_rate_guard or args.queue_bias_beta < 0:
+            parser.error("--queue-bias-beta requires the SSR-delay arm and a nonnegative value")
+        if float(cfg["reward"].get("uav_task_obs_log_scale_bits", 0.0)) > 0:
+            parser.error("queue bias currently requires linear queue observations")
+        cfg["training"]["queue_bias_beta"] = args.queue_bias_beta
     if args.ssr_weight is not None:
         if args.ssr_weight <= 0.0:
             parser.error("--ssr-weight must be positive")

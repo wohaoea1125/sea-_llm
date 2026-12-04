@@ -184,6 +184,10 @@ class PPO_agent:
         self.uav_prior_mode = str(getattr(args, "uav_prior_mode", "behavior_mixture")).lower()
         self.num_users = args.num_users
         self.N = args.num_uavs
+        self.queue_bias_beta = float(getattr(args, "queue_bias_beta", 0.0))
+        if self.queue_bias_beta < 0:
+            raise ValueError("queue_bias_beta must be nonnegative")
+        self.queue_obs_ref_mbits = 0.3 * float(getattr(args, "max_episode_steps", 80))
         self.obs_dim = args.obs_dim
         self.critic_obs_dim = int(getattr(args, "critic_obs_dim", self.N * self.obs_dim))
         setattr(args, "critic_obs_dim", self.critic_obs_dim)
@@ -239,7 +243,7 @@ class PPO_agent:
     def _squashed_log_prob(dist, z, a, eps=1e-6):
         return dist.log_prob(z) - torch.log(1.0 - a.pow(2) + eps)
 
-    def _mixed_probs(self, up, prior, mask):
+    def _mixed_probs(self, up, prior, mask, obs=None):
         """2a-A2: single source of truth for the UE sampling distribution.
 
         The same function MUST be used in choose_action (where log_prob is stored)
@@ -255,6 +259,20 @@ class PPO_agent:
             mixed = mixed / mixed.sum(-1, keepdim=True)
         else:
             mixed = up
+        if self.queue_bias_beta > 0.0:
+            if obs is None:
+                raise ValueError("queue-biased policy requires the current observation")
+            task_offset = 3 * self.N + 2 * self.num_users
+            queue_feature = obs[..., task_offset:task_offset + self.num_users]
+            if queue_feature.shape[-1] != self.num_users:
+                raise ValueError("observation lacks per-user queue features")
+            # The linear task feature uses 0.3 Mb times the episode horizon.
+            # The relative bias is monotone in the current queue and remains
+            # soft: the learned actor can still select any unmasked user.
+            queue_mbits = torch.clamp(queue_feature, min=0.0) * self.queue_obs_ref_mbits
+            bias = torch.pow(0.1 + queue_mbits, self.queue_bias_beta)
+            mixed = mixed * bias
+            mixed = mixed / (mixed.sum(-1, keepdim=True) + 1e-8)
         probs = mixed * mask
         row_sum = probs.sum(-1, keepdim=True)
         fallback = (row_sum < 1e-8).float()
@@ -281,7 +299,7 @@ class PPO_agent:
                 if prior_n_dict and aid in prior_n_dict:
                     pr = torch.tensor(prior_n_dict[aid], dtype=torch.float32).unsqueeze(0)
 
-                masked_probs = self._mixed_probs(up, pr, mask)
+                masked_probs = self._mixed_probs(up, pr, mask, obs)
 
                 ue_dist = torch.distributions.Categorical(masked_probs)
                 ue_act = torch.argmax(masked_probs, dim=-1) if evaluate else ue_dist.sample()
@@ -375,7 +393,8 @@ class PPO_agent:
                         a_obs = torch.cat([a_obs, mask_i], dim=-1)
                     up, am, astd = self.actor(a_obs)
                     # 2a-A2: rebuild the EXACT sampling distribution (prior mix + mask)
-                    probs = self._mixed_probs(up, prior_n[idx, i], mask_i)
+                    probs = self._mixed_probs(up, prior_n[idx, i], mask_i,
+                                              obs_n[idx, i])
                     ud = torch.distributions.Categorical(probs)
 
                     ui = torch.round(((a_n[idx, i, 0] + 1.0) / 2.0) * (self.num_users - 1)).long()

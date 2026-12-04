@@ -70,6 +70,9 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
                         "--processing-rate-weight", str(rate_weight)])
     if args.stochastic_uav:
         command.append("--eval-stochastic-uav")
+    queue_beta = float(args.training_config.get("queue_bias_beta", 0.0))
+    if queue_beta > 0:
+        command.extend(["--queue-bias-beta", str(queue_beta)])
     with (output / "console.log").open("w", encoding="utf-8") as log:
         result = subprocess.run(command, cwd=ROOT.parent, stdout=log,
                                 stderr=subprocess.STDOUT, check=False)
@@ -118,6 +121,7 @@ def main() -> None:
     else:
         parser.error("Training protocol must be a supported reward arm")
     args.reward_config = reward
+    args.training_config = protocol["training"]
     rate_weight = float(reward["W_V4_TEAM_RATE"])
     eve_gain = float(protocol["scene"]["eve_jam_gain_db"])
     max_steps = int(protocol["scene"]["max_episode_steps"])
