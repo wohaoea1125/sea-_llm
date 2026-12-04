@@ -359,6 +359,7 @@ class MultiUAVEnv(gym.Env):
             "W_V4_TEAM_RATE", "uav_v4_team_rate_ref_bps",
             "W_V4_ARRIVAL_GUARD", "uav_v4_arrival_guard_ratio",
             "W_V4_BACKLOG", "uav_v4_backlog_ref_bits",
+            "uav_task_obs_log_scale_bits",
             # normalisation references
             "uav_v4_ssr_ref_msuts", "uav_v4_delay_ref_s",
             "uav_v4_batt_reserve_frac", "uav_v4_sim_floor", "uav_v4_k_soft_high",
@@ -499,11 +500,20 @@ class MultiUAVEnv(gym.Env):
         self._last_arrival_bits = float(np.sum(arrivals))
 
     def _get_obs(self):
+        task_log_scale = float(getattr(self, "uav_task_obs_log_scale_bits", 0.0))
+        if task_log_scale > 0.0:
+            # Keep the same [0, 1] range while resolving differences among
+            # ordinary queues (about 1-2 Mb/user in the current scene).
+            task_obs = np.log1p(self.task_list / task_log_scale) / np.log1p(
+                self.task_obs_ref / task_log_scale)
+            task_obs = np.clip(task_obs, 0.0, 1.0)
+        else:
+            task_obs = np.clip(self.task_list / max(self.task_obs_ref, 1e-9), 0.0, 1.0)
         base_obs = np.concatenate([
             self.uav_positions.flatten() / self.ground_width,
             self.uav_batteries / self.e_battery_uav_initial,
             self.loc_ue_list.flatten() / self.ground_width,
-            np.clip(self.task_list / max(self.task_obs_ref, 1e-9), 0.0, 1.0),
+            task_obs,
             self.block_flag_list.astype(np.float32),
             (self.loc_jammer / self.ground_width).astype(np.float32),
             (self.loc_eve / self.ground_width).astype(np.float32),

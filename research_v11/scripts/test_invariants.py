@@ -268,10 +268,22 @@ def check_ssr_delay_arrival_guard():
     dense_expected = -0.5 * dense_step["step_backlog_after_service_bits"] / 50e6
     assert abs(dense_step["backlog_penalty"] - dense_expected) < 1e-8
     assert dense_step["processed_deficit_penalty"] == 0.0
+    # The queue transform changes only the UAV input, not the DDQN jammer state.
+    log_weights = dict(dense_weights, uav_task_obs_log_scale_bits=1e6)
+    log_env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
+                          max_steps=80, seed=37, reward_weights=log_weights)
+    linear_env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
+                             max_steps=80, seed=37, reward_weights=dense_weights)
+    log_env.task_list[:] = linear_env.task_list[:] = 2e6
+    offset = 2 * log_env.N + log_env.N + 2 * log_env.M
+    log_feature = log_env._get_obs()[log_env.agents[0]][offset]
+    linear_feature = linear_env._get_obs()[linear_env.agents[0]][offset]
+    assert 0 < linear_feature < log_feature < 1
+    assert np.array_equal(log_env.get_jammer_state(), linear_env.get_jammer_state())
     return {"fast_delay_reward": fast_info["delay_reward"],
             "slow_delay_reward": slow_info["delay_reward"],
             "arrival_guard_penalty": expected,
-            "backlog_penalty": dense_expected}
+            "backlog_penalty": dense_expected, "log_task_feature": float(log_feature)}
 
 
 if __name__ == "__main__":
