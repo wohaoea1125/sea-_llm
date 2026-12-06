@@ -48,7 +48,7 @@ def check_env():
 def check_task_delay_accounting():
     env = MultiUAVEnv(num_uavs=4, num_users=25, map_size=600,
                       max_steps=2, seed=19)
-    env._task_batches[0] = deque([[0.0, 100.0], [1.0, 200.0]])
+    env._task_batches[0] = deque([[0.0, 100.0, 100.0], [1.0, 200.0, 200.0]])
     count, delay_sum = env._record_task_service(0, 150.0, 1.5)
     assert count == 1 and abs(delay_sum - 1.5) < 1e-9
     assert abs(env._task_batches[0][0][1] - 150.0) < 1e-9
@@ -62,7 +62,7 @@ def check_task_delay_accounting():
         _, _, _, _, infos = env.step(actions)
         info = next(iter(infos.values()))
         assert info["episode_completed_tasks"] + info["episode_unfinished_tasks"] == 25 * step
-        queued = sum(bits for queue in env._task_batches for _, bits in queue)
+        queued = sum(entry[1] for queue in env._task_batches for entry in queue)
         assert abs(queued - float(env.task_list.sum())) < 1e-3
         assert np.isfinite(info["episode_mean_completed_task_sojourn_s"])
     return {"completed": info["episode_completed_tasks"],
