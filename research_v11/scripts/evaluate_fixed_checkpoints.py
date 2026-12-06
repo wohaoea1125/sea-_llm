@@ -47,7 +47,7 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
         raise FileExistsError(f"Evaluation directory must start empty: {output}")
     output.mkdir(parents=True)
     command = [
-        sys.executable, str(TRAIN_ENTRY), "--config", str(CONFIG),
+        sys.executable, str(TRAIN_ENTRY), "--config", str(args.train_run / "protocol_resolved.json"),
         "--output-dir", str(output), "--seed", str(args.eval_seed),
         "--episodes", str(args.eval_episodes), "--max-steps", str(max_steps),
         "--no-llm",
@@ -80,7 +80,7 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
     if args.stochastic_uav:
         command.append("--eval-stochastic-uav")
     queue_beta = float(args.training_config.get("queue_bias_beta", 0.0))
-    if queue_beta > 0:
+    if queue_beta > 0 and args.reward_mode == "ssr_delay_rate":
         command.extend(["--queue-bias-beta", str(queue_beta)])
     with (output / "console.log").open("w", encoding="utf-8") as log:
         result = subprocess.run(command, cwd=ROOT.parent, stdout=log,
@@ -137,8 +137,8 @@ def main() -> None:
     eve_gain = float(protocol["scene"]["eve_jam_gain_db"])
     max_steps = int(protocol["scene"]["max_episode_steps"])
     checkpoints = sorted((args.train_run / "ckpt").glob("ckpt_ep*.pt"))
-    if not checkpoints or "ckpt_ep00000.pt" not in [p.name for p in checkpoints]:
-        parser.error("Training run needs episode-0 and later checkpoints")
+    if not checkpoints:
+        parser.error("Training run needs at least one checkpoint")
     if args.checkpoint_episodes is not None:
         selected = set(args.checkpoint_episodes)
         checkpoints = [p for p in checkpoints
