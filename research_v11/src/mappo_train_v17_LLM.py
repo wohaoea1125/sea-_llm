@@ -303,6 +303,8 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             self.agent.beta_kl = 0.0
             self.agent.beta_kl_start = 0.0
         self.buffer = base.ReplayBuffer_Multi_agent(args)
+        self.team_reward = bool(getattr(args, "team_reward", False))
+        print(f"[MAPPO-REWARD] {'team_mean' if self.team_reward else 'local_per_agent'}")
         self.uav_frozen = False
         self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
 
@@ -612,6 +614,8 @@ def build_parser():
                         help="Entropy coefficient for the discrete UE head (2a-A4).")
     parser.add_argument("--entropy_coef_cont", type=float, default=None,
                         help="Entropy coefficient for the continuous head (2a-A4).")
+    parser.add_argument("--team_reward", action="store_true",
+                        help="Broadcast the UAV team-mean reward to every actor to match the shared critic.")
 
     # Stage-2b L-1: explicit action-range mapping (leave unset for legacy sigmoid)
     parser.add_argument("--offload_range_min", type=float, default=None,

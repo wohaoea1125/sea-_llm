@@ -2052,3 +2052,13 @@ MaxWeight 级别的规则**，所以这条曲线一开始就在顶，它的"平"
 | 语义相似度 | +0.0106 [+0.0080, +0.0133] | +0.0195 [+0.0172, +0.0219] |
 
 **判断**：固定干扰机后仍无法把 SSR、时延和处理量一起改善，因此同步对手非平稳性不是充分解释。SSR 权重减小会让语义相似度的改善更多地影响总奖励，却不改善其他物理目标；不能用这条上升的总奖励曲线宣称成功。初始随机策略的平均相似度约 0.902、低于 0.91 目标，训练后为 0.913/0.922，故初始任务指标虽好但语义质量不合格，存在约束与其他目标的真实取舍。下一步不再盲调权重，先核对当前“各 UAV 局部奖励 + 单个团队平均值 critic”与合作 MAPPO 的目标是否一致；可用**全 UAV 平均团队奖励广播**作为受控对照，使共享 critic 与回报目标严格一致。图：`runs/v27_comparison/training_comparison.png`、`runs/v27_comparison/fixed_stochastic_init_to_final.png`。
+
+---
+
+## v28：团队奖励与共享 critic 一致性对照（2026-12-07，已启动）
+
+**动机**：现有 critic 是单个共享团队值函数，回归四架 UAV 的平均回报；actor 却分别使用各自局部奖励的优势，UE 调度对其他 UAV 和全体队列的影响未完整归因给执行该动作的策略。新增默认关闭的 `training.team_reward`：仅在写入 MAPPO rollout buffer 前，把当时四架 UAV 的环境奖励取平均并广播给每个 actor。团队平均与原四机总回报成比例，避免把回报尺度放大四倍；环境奖励、分量日志、干扰机奖励、动作空间和物理场景均未改。此模式下共享 critic 与各 actor 优势使用同一团队回报，属于合作 MAPPO 的受控实现。
+
+**代码核对**：`run_train.py`、实际使用的 `mappo_train_v17_LLM.py` runner、基类 runner 和独立入口都传递开关。第一次冒烟发现实际 runner 有独立 `__init__`，遗漏初始化会在首回合报错；已修复后重跑。团队奖励不变量检查 PASS；`v28_team_reward_smoke2` 5/5、健康检查 PASS、UAV 训练/干扰机冻结、日志明确 `MAPPO-REWARD team_mean`。新代码默认关闭时的 `v28_local_regression_smoke` 与旧 `v27_smoke_ssr15` 的 5 回合总奖励、干扰机奖励、处理量、完成时延、SSR 和相似度逐项完全一致。`configs/v28_team_reward_beta2.json` 对比 v26 β2/熵.01 只新增 `team_reward=true`。
+
+**正式对照**：`runs/v28_team_reward_fixedjam_1000_seed0`，1000 回合、seed 0、无 LLM、UAV MAPPO、冻结已训练的 v23 DDQN 干扰机；SSR 权重 1.5、队列完成时延权重 0.2、处理量权重 1.0、语义罚 1.5、β=2、离散熵系数 0.01，均与 v27 `fixedjam_ssr15` 相同。第 0 回合及每 100 回合保存 checkpoint，完成后用同一 DDQN checkpoint 和相同 100 场景对照随机策略首末变化。该试验只检验团队信用分配是否改善学习；若失败再查 PPO 优化或可行约束，不能追加任意惩罚掩盖问题。

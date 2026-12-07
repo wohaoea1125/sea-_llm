@@ -89,6 +89,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "use_llm": bool(llm["use_llm_uav"] or llm["use_llm_jammer"]),
         "reward_weights": reward_cfg,
         "queue_bias_beta": float(train.get("queue_bias_beta", 0.0)),
+        "team_reward": bool(train.get("team_reward", False)),
     }
     resolved_path.write_text(yaml.safe_dump(flat, sort_keys=False), encoding="utf-8")
 
@@ -129,6 +130,7 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "lr_critic": train["critic_lr"],
         "entropy_coef_disc": train["entropy_coef_discrete"],
         "entropy_coef_cont": train["entropy_coef_continuous"],
+        "team_reward": bool(train.get("team_reward", False)),
         "jammer_gamma": jammer["gamma"],
         "jammer_lr": jammer["learning_rate"],
         "jammer_warmup_steps": jammer["warmup_steps"],

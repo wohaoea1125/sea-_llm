@@ -471,6 +471,18 @@ class PPO_agent:
             # (P0-4, Huang et al. 2022 detail #7). Raw adv is returned here.
         return adv, vt
 
+
+def team_training_rewards(rewards, agents_order):
+    """Broadcast the cooperative team mean used by the shared MAPPO critic.
+
+    The environment's local rewards and physical diagnostics remain untouched.
+    Mean rather than sum keeps the return scale comparable to each agent's
+    previous local reward and is proportional to the same team objective.
+    """
+    team_mean = float(np.mean([float(rewards[aid]) for aid in agents_order]))
+    return {aid: team_mean for aid in agents_order}
+
+
 class Runner_MAPPO_UAV:
     def __init__(self, args):
         self.args = args
@@ -510,6 +522,8 @@ class Runner_MAPPO_UAV:
 
         self.agent = PPO_agent(args)
         self.buffer = ReplayBuffer_Multi_agent(args)
+        self.team_reward = bool(getattr(args, "team_reward", False))
+        print(f"[MAPPO-REWARD] {'team_mean' if self.team_reward else 'local_per_agent'}")
         self.uav_frozen = False
         self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
 
@@ -890,8 +904,10 @@ class Runner_MAPPO_UAV:
                 if train_uav:
                     # 2a-A3: pass per-agent termination instead of a single scalar
                     agent_done = {a: bool(term.get(a, False) or trunc.get(a, False)) for a in agents_order}
+                    training_rewards = (team_training_rewards(r_dict, agents_order)
+                                        if self.team_reward else r_dict)
                     self.buffer.store_transition(
-                        obs_dict, a_dict, lp_dict, r_dict, obs_next,
+                        obs_dict, a_dict, lp_dict, training_rewards, obs_next,
                         agents_order, priors, mask_dict, done=agent_done,
                     )
 
@@ -1502,6 +1518,8 @@ if __name__ == "__main__":
     parser.add_argument("--reset_seed_stride", type=int, default=0,
                         help=">0: env.reset(seed=seed+episode*stride) so every arm sees identical "
                              "UE layouts / task draws in episode k (paired A/B comparison).")
+    parser.add_argument("--team_reward", action="store_true",
+                        help="Broadcast the UAV team-mean reward to every actor to match the shared critic.")
     parser.add_argument("--save_ckpt_every", type=int, default=0,
                         help=">0: torch.save(actor, critic, jammer) every N episodes for warm-start A/B.")
     parser.add_argument("--save_initial_ckpt", action="store_true",

@@ -15,7 +15,7 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
 
 from sea_env_noLLM import MultiUAVEnv  # noqa: E402
-from train_mappo_sea_noLLM import PPO_agent  # noqa: E402
+from train_mappo_sea_noLLM import PPO_agent, team_training_rewards  # noqa: E402
 from jammer_ddqn import JammerDDQNAgent, JammerDDQNConfig, JammerActionConfig  # noqa: E402
 
 
@@ -132,6 +132,18 @@ def check_policy_prior():
         grad_norms.append(grad_norm)
     return {"kl_mode": p.uav_prior_mode, "mixture_sum": float(probs.sum()),
             "queue_beta4_user_head_grad_norms": grad_norms}
+
+
+def check_team_reward():
+    local = {f"uav_{i}": float(i + 1) for i in range(4)}
+    order = list(local)
+    broadcast = team_training_rewards(local, order)
+    assert all(abs(broadcast[aid] - 2.5) < 1e-12 for aid in order)
+    assert sum(local.values()) == 10.0
+    # The team mean is proportional to the physical team sum but keeps the
+    # single-agent return scale seen by the critic and PPO approximately fixed.
+    assert abs(4 * broadcast[order[0]] - sum(local.values())) < 1e-12
+    return {"local_rewards": local, "team_reward": broadcast[order[0]]}
 
 
 def check_jammer_prior():
@@ -383,7 +395,7 @@ def check_ssr_delay_arrival_guard():
 
 if __name__ == "__main__":
     results = {"env": check_env(), "task_delay": check_task_delay_accounting(),
-               "policy": check_policy_prior(),
+               "policy": check_policy_prior(), "team_reward": check_team_reward(),
                "jammer": check_jammer_prior(),
                "signed_ssr": check_signed_jammer_ssr_reward(),
                "eve_residual": check_eve_residual(),
