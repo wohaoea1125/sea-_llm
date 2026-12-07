@@ -285,6 +285,10 @@ def main() -> int:
         "--disable-k-penalty", action="store_true",
         help="Set both V4 and V11 high-k reward penalties to zero; k still spans 1..20.",
     )
+    parser.add_argument("--semantic-span", type=float, default=None,
+                        help="Override reward.uav_v11_sim_span for the semantic hinge.")
+    parser.add_argument("--semantic-weight", type=float, default=None,
+                        help="Override reward.uav_v11_sim_w for the semantic hinge.")
     parser.add_argument(
         "--reward-json", type=str, default=None,
         help="Merge an arbitrary JSON object into the `reward` section, mirroring every "
@@ -560,6 +564,14 @@ def main() -> int:
     if args.disable_k_penalty:
         cfg["reward"]["W_V4_K"] = 0.0
         cfg["reward"]["uav_v11_k_w"] = 0.0
+    if args.semantic_span is not None:
+        if args.semantic_span <= 0.0:
+            parser.error("--semantic-span must be positive")
+        cfg["reward"]["uav_v11_sim_span"] = float(args.semantic_span)
+    if args.semantic_weight is not None:
+        if args.semantic_weight < 0.0:
+            parser.error("--semantic-weight must be nonnegative")
+        cfg["reward"]["uav_v11_sim_w"] = float(args.semantic_weight)
     if args.jammer_lr is not None:
         if args.jammer_lr <= 0.0:
             parser.error("--jammer-lr must be positive")
