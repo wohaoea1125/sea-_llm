@@ -109,7 +109,29 @@ def check_policy_prior():
     assert torch.allclose(qprobs.sum(-1), torch.ones(1))
     masked = biased._mixed_probs(up, None, torch.tensor([1., 1., 0., 1., 1.]), queue_obs)
     assert masked[0, 2] == 0 and torch.allclose(masked.sum(-1), torch.ones(1))
-    return {"kl_mode": p.uav_prior_mode, "mixture_sum": float(probs.sum())}
+    # A strong queue bias must use the same distribution during sampling and
+    # PPO updates; otherwise the importance ratio starts away from one.
+    biased.queue_bias_beta = 4.0
+    obs_b = {aid: queue_obs.squeeze(0).numpy().copy() for aid in prior}
+    acts_b, old_lp_b, masks_b = biased.choose_action(
+        obs_b, ["uav_0", "uav_1"], evaluate=False)
+    grad_norms = []
+    for aid in ("uav_0", "uav_1"):
+        raw_obs = torch.as_tensor(obs_b[aid]).unsqueeze(0)
+        agent_mask = torch.as_tensor(masks_b[aid]).unsqueeze(0)
+        up_b, _, _ = biased.actor(torch.cat([raw_obs, agent_mask], dim=-1))
+        policy_b = biased._mixed_probs(up_b, None, agent_mask, raw_obs)
+        selected = int(round((float(acts_b[aid][0]) + 1.0) * 0.5 * 4))
+        logp_b = torch.distributions.Categorical(policy_b).log_prob(
+            torch.tensor([selected]))
+        assert abs(float(logp_b.item()) - float(old_lp_b[aid][0])) < 1e-5
+        biased.actor.zero_grad()
+        (-logp_b).backward()
+        grad_norm = float(biased.actor.user_head.weight.grad.norm().item())
+        assert np.isfinite(grad_norm) and grad_norm > 1e-9
+        grad_norms.append(grad_norm)
+    return {"kl_mode": p.uav_prior_mode, "mixture_sum": float(probs.sum()),
+            "queue_beta4_user_head_grad_norms": grad_norms}
 
 
 def check_jammer_prior():
