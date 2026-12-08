@@ -426,6 +426,13 @@ class MultiUAVEnv(gym.Env):
             #                                                          -> 0.45 -> 0.30
             # W_V11 == 0.0 (default) reproduces v10 bit-for-bit.
             "W_V11", "uav_v11_sim_w", "uav_v11_sim_span", "uav_v11_k_w",
+            # Lower bound on the semantic-k target. The v11 k penalty is
+            # one-sided (max(0, k - k_soft_high)), so it is exactly zero for any
+            # k below k_soft_high -- turning k_w on does nothing when the policy
+            # sits at k ~ 10-12.  These two knobs add the missing side:
+            #   -k_lo_w * max(0, k_lo - k)
+            # uav_v11_k_lo_w == 0.0 (default) keeps the reward bit-identical.
+            "uav_v11_k_lo_w", "uav_v11_k_lo",
             # if 1, the battery is charged even when the step is skipped
             # (duplicate UE / task too small), so "do nothing" is no longer free.
             "uav_v4_charge_on_skip",
@@ -1672,6 +1679,13 @@ class MultiUAVEnv(gym.Env):
             V11_SIM_W = float(getattr(self, "uav_v11_sim_w", 1.5))
             V11_SIM_SPAN = max(float(getattr(self, "uav_v11_sim_span", 0.09)), 1e-9)
             V11_K_W = float(getattr(self, "uav_v11_k_w", 0.30))
+            # Lower-side k constraint. The v11 term above is a one-sided upper
+            # hinge, so it contributes exactly 0 whenever k <= k_soft_high. With
+            # k measured at 10-12 while k_soft_high = 14.5, enabling k_w had no
+            # effect at all; this adds the missing side. Default weight 0.0
+            # therefore leaves every earlier run bit-identical.
+            V11_K_LO_W = float(getattr(self, "uav_v11_k_lo_w", 0.0))
+            V11_K_LO = float(getattr(self, "uav_v11_k_lo", 0.0))
 
             two_rate_mode = bool(getattr(self, "uav_two_rate_mode", False))
             delay_rate_mode = bool(getattr(self, "uav_ssr_delay_rate_mode", False))
@@ -1785,6 +1799,11 @@ class MultiUAVEnv(gym.Env):
                 v4_k_pen = 0.0
             elif W11 > 0.0:
                 v4_k_pen = -V11_K_W * max(0.0, float(semantic_k) - V4_K_SOFT)
+                if V11_K_LO_W > 0.0:
+                    # Two-sided band: pay for k below the target as well, so the
+                    # SSR ~ 1/k shortcut no longer drags k (and, through the
+                    # similarity floor, sim) down without resistance.
+                    v4_k_pen -= V11_K_LO_W * max(0.0, V11_K_LO - float(semantic_k))
             else:
                 v4_k_pen = -W4_K * max(0.0, float(semantic_k) - V4_K_SOFT)
 
