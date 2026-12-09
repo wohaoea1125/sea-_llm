@@ -833,6 +833,17 @@ class Runner_MAPPO_UAV:
     def _on_episode_start(self, episode):
         """Hook called at the beginning of each episode. Subclasses may override."""
         self.agent.beta_kl = self.agent.beta_kl_start * max(0.1, 1 - episode / self.args.max_train_episodes)
+        self._anneal_alpha_prior(episode)
+        self._anneal_entropy(episode)
+
+    def _anneal_alpha_prior(self, episode):
+        """Annealing of the LLM action-prior mixture weight (default: no-op).
+
+        Split out of ``_on_episode_start`` because the LLM runner overrides that
+        hook and used to forget ``super()``, which silently disabled every
+        annealing block (see experiment_log section 26).  Subclasses must call
+        this explicitly instead of relying on inheritance.
+        """
         # Optional annealing of the LLM action-prior mixture weight.  With a
         # constant alpha the prior keeps overriding the learned UE policy for the
         # whole run, which measurably hurts once the actor is better than the
@@ -847,6 +858,9 @@ class Runner_MAPPO_UAV:
                 _adec = int(self.args.max_train_episodes)
             _af = min(1.0, max(0.0, (episode - 1) / float(_adec)))
             self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
+
+    def _anneal_entropy(self, episode):
+        """Linear annealing of the entropy bonus (default: no-op)."""
         # Optional linear annealing of the entropy bonus.  A constant coefficient
         # is what keeps sigma at 0.598 for 2000 episodes: the sampled policy never
         # sharpens, so the deterministic (argmax) policy stays at its initial

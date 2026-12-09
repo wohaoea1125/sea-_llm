@@ -449,13 +449,28 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             print(f"[LLM-DIAG] write failed: {e}")
 
     def _on_episode_start(self, episode):
-        """During LLM warmup: action-time guidance only (beta_kl=0). After warmup: annealed beta_kl with uniform priors."""
+        """During LLM warmup: action-time guidance only (beta_kl=0). After warmup: annealed beta_kl with uniform priors.
+
+        NOTE (2026-12-10, experiment_log section 26): this override does NOT call
+        ``super()._on_episode_start()`` on purpose, and that used to silently kill
+        two annealing blocks in the base class:
+          * ``alpha_prior`` linear decay  -> now invoked explicitly below;
+          * ``entropy_coef`` linear decay -> stays DISABLED here on purpose, because
+            every arm from v41 to v48 (the W-scan and its baselines) ran without it.
+            Enabling it now would silently make new arms incomparable with them.
+            Turn it on only as a deliberate re-baselining decision, and then re-run
+            the whole W-scan.
+        """
         self.env.set_current_episode(episode)
         warmup = int(getattr(self.args, "llm_warmup_episodes", 0))
         if warmup > 0 and episode <= warmup:
             self.agent.beta_kl = 0.0
         else:
             self.agent.beta_kl = self.agent.beta_kl_start * max(0.1, 1 - episode / self.args.max_train_episodes)
+        # Pull in the alpha_prior anneal from the base class.  Without this call a
+        # configured alpha_prior_end is dead and the arm silently degenerates into
+        # a constant-alpha run (that is exactly what happened to v46).
+        self._anneal_alpha_prior(episode)
         if bool(getattr(self.args, "jammer_use_prior_behavior", False)):
             horizon = max(1, int(getattr(self.args, "jammer_prior_mix_decay_episodes", 1500)))
             progress = min(1.0, max(0.0, float(episode) / horizon))
