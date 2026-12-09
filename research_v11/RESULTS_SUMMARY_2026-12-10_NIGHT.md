@@ -79,7 +79,7 @@ W=2.0 记为"能效/安全优先变体"，48 配对种子下的交易条款：
 
 ---
 
-## 4. 需要你拍板的 4 件事
+## 4. 需要你拍板的 5 件事
 
 1. **主表用旧线（case2/v4.1）还是新线（research_v11）？**
    旧线 LLM 增益 −36.4 % delay；新线在同一套几何里**没有任何通道还有 36 % 的空间**
@@ -90,16 +90,24 @@ W=2.0 记为"能效/安全优先变体"，48 配对种子下的交易条款：
    1000 集跑完，九项指标全部落在噪声内（soj +1.63 % s.e.m. 1.90），
    σ 只从 0.5958 变到 0.5848。熵项相对优势项小一个量级，**改系数没有杠杆**。
    ⇒ 保持关闭，不重定基线。（要真解决"σ 不退火"，得换机制，不是调熵系数）
-4. **下一步跑什么**：强规则基线（MaxWeight + 闭式 k + 朝积压飞）／IPPO 移植／多 seed 主表／
-   还是接受当前结论去写论文。
+4. ~~强规则基线要不要做~~ → **已做完，而且结论改变了主表口径**（见第 34 节）：
+   48 个配对种子上，`MaxWeight + 朝积压质心慢飞` 的 sojourn 是 3.769，学习策略（W=1.0 ckpt800）
+   是 3.777（差 −0.20 %，s.e.m. 0.55）—— **打平**；规则的 p95 还低 10.8 %；
+   学习策略只在 SSR（+8.6…+11.5 %）、LoS（+2.5…+2.9 pp）、≤3 s（+4 %）上领先。
+   ⇒ **sojourn 不能再当主指标**（积压感知策略之间已饱和），主表应报 SSR / LoS / J/Mb / p95。
+   仍待你拍板的是：主表最终放哪四项指标、以及要不要接受"三目标 Pareto"这个叙事。
+5. **下一步跑什么**：v51（W=3.0，已在跑）／v52（W=5.0，配置备好未启动）／IPPO 移植／
+   多 seed 主表／还是接受当前结论去写论文。
 
 ---
 
 ## 5. 下一轮（已准备好，等你确认即可起）
 
 - ~~v50 熵退火~~ → 已跑完并判定无效（见上），不再列入下一轮。
-- **强规则基线**：`action_dim=5` 是混合动作，DDPG/TD3/SAC 不能做主表基线；
-  强规则（积压最大 + 闭式 k + 朝积压 UE 飞）是唯一能挡住审稿人"你的对手太弱"的选项。
+- ~~强规则基线~~ → **已跑完**（`scripts/eval_rule_baselines.py`，48 配对种子 × 9 臂，
+  数据 `reports/rule_baselines_2026-12-10/`）。结论见第 34 节：调度轴饱和、收益在 SSR/LoS。
+- **v51 / v52（W=3.0 / 5.0）**：补完"飞多少"旋钮的高端，看 J/Mb 能否从 70.6 压向悬停的 43.2。
+  v51 已于 04:13 启动（3 seed × 1000 集），v52 配置备好未启动。
 - **多 seed 主表**：现在每档 3 seed，主表建议 5 seed（每 seed 1000 集 ≈ 65 min，5 个可并行）。
 
 ---
@@ -111,6 +119,7 @@ W=2.0 记为"能效/安全优先变体"，48 配对种子下的交易条款：
 | 日志（第 24–32 节） | `experiment_log.md` |
 | 剂量图 / 数据 | `reports/semantic_audit_2026-12-09/v47_energy_dose.png`、`dose_fixed_eval.csv` |
 | 同长度配对图 | `.../v45_same_length.png` |
-| 新工具 | `scripts/analyze_segments.py`、`analyze_llm_priors.py`、`analyze_spatial_headroom.py`、`audit_reward_range.py`、`collect_dose_eval.py`、`plot_v47_dose.py`、`make_runner_bat.py` |
+| 新工具 | `scripts/analyze_segments.py`、`analyze_llm_priors.py`、`analyze_spatial_headroom.py`、`audit_reward_range.py`、`collect_dose_eval.py`、`plot_v47_dose.py`、`make_runner_bat.py`、`eval_rule_baselines.py` |
+| 规则基线数据 | `reports/rule_baselines_2026-12-10/rule_baselines.csv`、`..._per_episode.csv` |
 | 新臂产物 | `runs/v47_efly_w20_1000_seed{0,1,2}`、`runs/v48_efly_w05_...`、`runs/v49_llm_decay40_1000_seed0`（254 集按计划停）、`runs/_aborted_v46_anneal_287eps` |
 | 评测目录 | `runs/_feval48_w10_s{0,1,2}`、`runs/_feval48_w20_s{0,1,2}` 等 |
