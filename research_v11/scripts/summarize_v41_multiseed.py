@@ -57,12 +57,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="runs")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    ap.add_argument("--pattern", default="_feval_v41_s{seed}",
+                    help="run directory template relative to --root; {seed} is substituted")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
     rows = []
     for seed in args.seeds:
-        run_dir = os.path.join(args.root, f"_feval_v41_s{seed}")
+        run_dir = os.path.join(args.root, args.pattern.format(seed=seed))
         ckpts = sorted(int(os.path.basename(p).lstrip("ep"))
                        for p in glob.glob(os.path.join(run_dir, "ep0*"))
                        if os.path.isdir(p))
