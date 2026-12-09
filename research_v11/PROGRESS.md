@@ -353,3 +353,47 @@
   last200: k= 10.37  sim=0.9072  SSR=1.537  soj=5.680  thr=374.9  blg=25.02  comp=0.9345
   STATE  : FINISHED in 21.4 min
 ```
+
+```
+=== research_v11 progress  2026-12-10 01:02 ===
+== v45_w0_1000_seed2  (292/1000 episodes)
+  last50 : k= 10.98  sim=0.9102  SSR=1.416  soj=6.566  thr=368.4  blg=31.80  comp=0.9173
+  last200: k= 10.91  sim=0.9125  SSR=1.367  soj=7.150  thr=363.5  blg=36.47  comp=0.9056
+  STATE  : RUNNING  292/1000 (29.2%)  0.037 min/ep  ETA ~01:29
+
+== v45_w0_1000_seed1  (297/1000 episodes)
+  last50 : k= 10.10  sim=0.9073  SSR=1.619  soj=6.537  thr=369.2  blg=31.31  comp=0.9190
+  last200: k= 10.15  sim=0.9100  SSR=1.531  soj=7.092  thr=364.3  blg=36.06  comp=0.9069
+  STATE  : RUNNING  297/1000 (29.7%)  0.037 min/ep  ETA ~01:28
+
+== v46_llm_anneal_1000_seed0  (35/1000 episodes)
+  last50 : k= 10.41  sim=0.9231  SSR=1.393  soj=8.678  thr=345.0  blg=54.93  comp=0.8598
+  last200: k= 10.41  sim=0.9231  SSR=1.393  soj=8.678  thr=345.0  blg=54.93  comp=0.8598
+  llm    : plans=72  fallback=0  denied=0  (2.06 plans/ep)
+  STATE  : RUNNING  35/1000 (3.5%)  0.224 min/ep  ETA ~04:38
+
+== _aborted_v44_a10_290eps  (244/1000 episodes)
+  last50 : k= 11.04  sim=0.9279  SSR=1.749  soj=8.396  thr=347.7  blg=52.47  comp=0.8659
+  last200: k= 10.73  sim=0.9260  SSR=1.664  soj=8.255  thr=349.8  blg=50.24  comp=0.8714
+  STATE  : FINISHED in 0.0 min
+
+== _aborted_v44_a30_230eps  (230/1000 episodes)
+  last50 : k= 10.41  sim=0.9292  SSR=1.963  soj=9.535  thr=325.6  blg=75.06  comp=0.8096
+  last200: k= 10.31  sim=0.9250  SSR=1.741  soj=9.395  thr=331.2  blg=68.94  comp=0.8244
+  STATE  : FINISHED in 0.0 min
+
+== v45_w0_1000_seed0  (1000/1000 episodes)
+  last50 : k= 11.05  sim=0.9092  SSR=1.458  soj=4.957  thr=378.8  blg=21.04  comp=0.9441
+  last200: k= 11.01  sim=0.9081  SSR=1.418  soj=4.981  thr=378.8  blg=21.21  comp=0.9438
+  STATE  : DONE  1000/1000 (100%)  CSV 完整，日志缺 [END] 行
+
+== _smoke_alpha_anneal  (3/3 episodes)
+  last50 : k= 10.39  sim=0.9171  SSR=1.289  soj=7.588  thr=357.6  blg=44.51  comp=0.8877
+  last200: k= 10.39  sim=0.9171  SSR=1.289  soj=7.588  thr=357.6  blg=44.51  comp=0.8877
+  STATE  : FINISHED in 0.1 min
+
+== _smoke_alpha_const  (3/3 episodes)
+  last50 : k= 10.39  sim=0.9171  SSR=1.289  soj=7.588  thr=357.6  blg=44.51  comp=0.8877
+  last200: k= 10.39  sim=0.9171  SSR=1.289  soj=7.588  thr=357.6  blg=44.51  comp=0.8877
+  STATE  : FINISHED in 0.1 min
+```
