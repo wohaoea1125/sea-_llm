@@ -371,6 +371,14 @@ class MultiUAVEnv(gym.Env):
             # constraint weights: semantic floor, battery reserve, k cap
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
             "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
+            # v19 diagnostic knob: the "unique UE" diversity bonus used to be a
+            # hard-coded 0.3 per agent-step.  It is a constant in practice -- the
+            # 25-way head picks a distinct UE on almost every step -- so it
+            # contributes 37 % of the reward magnitude while carrying no
+            # gradient information (measured on v40: +0.3000 from episode 1 to
+            # 2000, zero variance).  Default 0.3 reproduces every earlier run
+            # bit-for-bit; set 0.0 to remove the dead weight.
+            "uav_diversity_w",
             "W_V4_SYSTEM_DEFICIT", "uav_v4_system_target_bits",
             "uav_two_rate_mode", "uav_ssr_delay_rate_mode",
             "W_V4_TEAM_RATE", "uav_v4_team_rate_ref_bps",
@@ -2306,7 +2314,14 @@ class MultiUAVEnv(gym.Env):
                 battery_frac=_batt_after,
                 transmission_time_s=cm.get("t_tr", 0.0),
             )
-            diversity_bonus = (0.3 if uid_counts.get(uid, 1) == 1 else 0.0)
+            # v19: weight of the "unique UE" diversity bonus.  Default 0.3 is
+            # the historical hard-coded value, so every earlier run is
+            # bit-identical; 0.0 removes a term that is constant in practice
+            # (measured: +0.3000 from episode 1 to 2000, i.e. zero information)
+            # but still accounted for 37 % of the reward magnitude.
+            _dw = float(getattr(self, "uav_diversity_w", 0.3))
+            diversity_bonus = (_dw if (_dw != 0.0 and uid_counts.get(uid, 1) == 1)
+                               else 0.0)
             if bool(getattr(self, "uav_two_rate_mode", False)
                     or getattr(self, "uav_ssr_delay_rate_mode", False)):
                 diversity_bonus = 0.0
