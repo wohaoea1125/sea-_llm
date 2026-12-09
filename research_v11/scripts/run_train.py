@@ -78,6 +78,8 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "jammer_use_huber": int(jammer["huber_loss"]), "jammer_td_clamp": jammer["td_error_clamp"],
         "uav_prior_mode": algo["uav_prior_mode"], "beta_kl": algo["uav_prior_beta_start"],
         "alpha_prior": float(algo.get("uav_prior_alpha", 0.0)),
+        "uav_prior_alpha_end": algo.get("uav_prior_alpha_end"),
+        "uav_prior_alpha_decay_episodes": int(algo.get("uav_prior_alpha_decay_episodes", 0) or 0),
         "llm_update_interval": llm["refresh_interval_slots"], "llm_model": llm["model"],
         "llm_temperature": llm["temperature"], "llm_max_retries": llm["max_retries"],
         "llm_max_tokens": llm["max_tokens"], "llm_timeout": llm["timeout_s"],
@@ -172,6 +174,13 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
                       ("entropy_coef_end_cont", "entropy_coef_end_continuous")):
         if train.get(key) is not None:
             _flag(cmd, name, float(train[key]))
+
+    # Same rule for the LLM prior weight: only forward the annealing target when
+    # the config explicitly asks for it, so every earlier arm stays bit-identical.
+    if algo.get("uav_prior_alpha_end") is not None:
+        _flag(cmd, "alpha_prior_end", float(algo["uav_prior_alpha_end"]))
+        _flag(cmd, "alpha_prior_decay_episodes",
+              int(algo.get("uav_prior_alpha_decay_episodes", 0) or 0))
 
     # LLM endpoint must reach the child process explicitly.  Leaving it empty
     # makes the planner talk to api.openai.com with a DashScope-style key and

@@ -521,6 +521,12 @@ def build_parser():
     parser.add_argument("--beta_kl", type=float, default=0.3)
     parser.add_argument("--alpha_prior", type=float, default=0.0,
                         help="Action-time mixing weight for LLM UAV priors (0 = no LLM guidance during action selection).")
+    parser.add_argument("--alpha_prior_end", type=float, default=None,
+                        help="Optional FINAL value of --alpha_prior for linear annealing. "
+                             "None = keep alpha_prior constant for the whole run (legacy).")
+    parser.add_argument("--alpha_prior_decay_episodes", type=int, default=0,
+                        help="Episodes over which alpha_prior anneals to alpha_prior_end "
+                             "(0 falls back to max_train_episodes).")
     parser.add_argument("--uav_prior_mode", type=str, default="kl_regularization",
                         choices=["kl_regularization", "behavior_mixture"],
                         help="Default V11 uses KL regularization. behavior_mixture is an explicit ablation.")

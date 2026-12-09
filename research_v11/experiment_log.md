@@ -3410,3 +3410,57 @@ use_llm_uav / uav_prior_alpha 三处）。00:01 起，无 fallback，约 12 s/ep
 
 这项改动同时暴露一个此前被均值遮住的事实：**我们一直报的 sojourn 3.70–3.88 s
 是个右偏分布的均值，中位数是 3.64 s，而 58 % 的任务超过 3 s。**
+
+### 19. 补一条同长度对照臂 v45（W=0，1000 集，seed0）（2026-12-10 00:28）
+
+第 17 节的 W=1.0 是 1000 集，W=0 的参照是 v41 的 600 集。虽然 v41 在 ep400 之后已经平台
+（3.772 → 3.701，只降 0.07 s），但"训练长度不同"仍是审稿会问的第一句。所以直接跑一条
+完全同长度、同配方、只把 `W_V4_EFLIGHT` 置 0 的臂：
+
+`configs/v45_w0_1000_seed0.json`，与 `v43_efly_w10_1000_seed0.json` 逐项比对**只有两处差异**：
+`reward.W_V4_EFLIGHT: 1.0 → 0.0` 与 `experiment_name`。seed 0，DDQN 干扰机在线共进化。
+
+计划任务 `mappo_v45_w0`（S4U）→ `run_v45_w0.bat`，00:28 起。跑完自动接固定评测
+（ckpt 600/800/1000，含第 18 节新增的尾部列）。判据：若 ckpt1000 的 sojourn 仍在 3.70 附近、
+飞行能耗仍在 70–80 kJ，则第 17 节的配对结论站得住；若它的 sojourn 也掉到 3.8，
+那说明"W=1.0 的 +4.8 % 时延"其实是训练长度差异，不是能耗项代价 —— 那第 17 节要改写。
+
+### 20. 补一个默认关闭的开关：alpha_prior 线性衰减（2026-12-10 00:35）
+
+#### 20.1 为什么现在加
+
+v44 的冒烟已经表明：常数 `alpha_prior` 在基线学好 UE 选择之后是**全程干扰**
+（第 16 节：a=0.3 时前 20 集 sojourn 已劣 12 %）。但"LLM 只影响早期探索"这个假设
+还没测过 —— 而它正好是"加速收敛"这个口径唯一说得通的形态。所以先把开关做出来，
+等 v44 结果出来就能立刻决定要不要跑。
+
+#### 20.2 实现（三处，全部默认关闭）
+
+- `mappo_train_v17_LLM.py`：新增 `--alpha_prior_end`（默认 `None`）与
+  `--alpha_prior_decay_episodes`（默认 0 → 取 `max_train_episodes`）。
+- `scripts/run_train.py`：从 `algorithm.uav_prior_alpha_end` /
+  `uav_prior_alpha_decay_episodes` 读取；**只在显式给出时才转发**
+  （照 `entropy_coef_end_*` 的写法，避免 argparse 收到字符串 "None"）。
+- `src/train_mappo_sea_noLLM.py::_on_episode_start`：线性插值
+  `alpha(t) = alpha_start + min(1, (t-1)/decay) * (alpha_end - alpha_start)`，
+  到点后 clamp。`alpha_prior_end` 缺省或为负 → 整段不执行。
+
+#### 20.3 回归测试 `scripts/test_alpha_anneal.py`（5 项，全过）
+
+| 用例 | 期望 | 实测 |
+|---|---|---|
+| 不给 `alpha_prior_end` | 恒定 0.3 | 0.3 ×10 ✓ |
+| `alpha=0, end=0` | 恒 0 | 0 ✓ |
+| `alpha=0.3, end=0, decay=4` | 0.3/0.225/0.15/0.075/0 → 之后 0 | 逐位相符 ✓ |
+| `decay=1000，只跑 4 集` | 单调缓降不到底 | 0.5/0.4996/0.4992/0.4988 ✓ |
+| `end=-1`（哨兵） | 不衰减 | 恒 0.3 ✓ |
+
+用 `Runner_MAPPO_UAV._on_episode_start` 的非绑定调用做单测，不起完整 runner，
+所以 12 秒内跑完，且不消耗 LLM 请求。
+
+#### 20.4 待定
+
+v44（a=0.1/0.3，1000 集）预计 03:30 出结果。若确认常数 alpha 有害，则跑一条
+`alpha 0.3 → 0`（decay 200）的臂，测"先验只在前 200 集"是否能把
+"到 soj<4.0 的集数"缩短；若那也无效，则 UE 先验通道在本基线下判死，
+下一步必须换注入维度（空间/航向），那就不是配置能解决的了。

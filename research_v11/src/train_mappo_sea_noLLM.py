@@ -833,6 +833,20 @@ class Runner_MAPPO_UAV:
     def _on_episode_start(self, episode):
         """Hook called at the beginning of each episode. Subclasses may override."""
         self.agent.beta_kl = self.agent.beta_kl_start * max(0.1, 1 - episode / self.args.max_train_episodes)
+        # Optional annealing of the LLM action-prior mixture weight.  With a
+        # constant alpha the prior keeps overriding the learned UE policy for the
+        # whole run, which measurably hurts once the actor is better than the
+        # prior (v44 smoke: alpha=0.3 costs 12 % sojourn by episode 20).  Annealing
+        # makes the prior shape early exploration only.  Default OFF (alpha_prior_end
+        # absent or negative) keeps every earlier run bit-identical.
+        _a_end = getattr(self.args, "alpha_prior_end", None)
+        if _a_end is not None and float(_a_end) >= 0.0 and self.agent.alpha_prior > 0.0:
+            _a_start = float(getattr(self.args, "alpha_prior", 0.0))
+            _adec = int(getattr(self.args, "alpha_prior_decay_episodes", 0) or 0)
+            if _adec <= 0:
+                _adec = int(self.args.max_train_episodes)
+            _af = min(1.0, max(0.0, (episode - 1) / float(_adec)))
+            self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
         # Optional linear annealing of the entropy bonus.  A constant coefficient
         # is what keeps sigma at 0.598 for 2000 episodes: the sampled policy never
         # sharpens, so the deterministic (argmax) policy stays at its initial
