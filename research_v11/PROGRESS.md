@@ -100,3 +100,41 @@
   last200: k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
   STATE  : STALLED  7/2000 (0.3%)  CSV 已 58 min 无写入  (进程已退出)
 ```
+
+```
+=== research_v11 progress  2026-12-09 16:04 ===
+== v40_routeA_attn_2000_seed0  (484/2000 episodes)
+  last50 : k= 11.29  sim=0.9112  SSR=1.413  soj=6.075  thr=373.2  blg=27.17  comp=0.9292
+  last200: k= 11.24  sim=0.9106  SSR=1.414  soj=6.303  thr=371.2  blg=28.78  comp=0.9249
+  STATE  : RUNNING  484/2000 (24.2%)  0.029 min/ep  ETA ~16:48
+
+== v39_ue_head_beta4_600_seed0  (600/2000 episodes)
+  last50 : k= 11.20  sim=0.9021  SSR=1.296  soj=4.363  thr=382.5  blg=17.82  comp=0.9524
+  last200: k= 11.12  sim=0.9028  SSR=1.338  soj=4.335  thr=382.4  blg=17.72  comp=0.9529
+  STATE  : STALLED  600/2000 (30.0%)  CSV 已 36 min 无写入  (进程已退出)
+
+== v39_ue_head_beta0_600_seed0  (600/2000 episodes)
+  last50 : k= 11.19  sim=0.9066  SSR=1.403  soj=5.819  thr=373.8  blg=25.70  comp=0.9320
+  last200: k= 11.05  sim=0.9053  SSR=1.390  soj=5.966  thr=373.6  blg=26.55  comp=0.9303
+  STATE  : STALLED  600/2000 (30.0%)  CSV 已 36 min 无写入  (进程已退出)
+
+== v38_ue_head_150_frozen_seed0  (150/2000 episodes)
+  last50 : k= 10.63  sim=0.9014  SSR=1.418  soj=7.741  thr=358.2  blg=42.40  comp=0.8914
+  last200: k= 10.56  sim=0.9024  SSR=1.458  soj=7.813  thr=356.8  blg=43.36  comp=0.8887
+  STATE  : STALLED  150/2000 (7.5%)  CSV 已 59 min 无写入  (进程已退出)
+
+== v37_r4_nok_2000_seed0  (7/2000 episodes)
+  last50 : k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
+  last200: k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
+  STATE  : STALLED  7/2000 (0.3%)  CSV 已 70 min 无写入  (进程已退出)
+```
+
+## 2026-12-09 16:05 巡检补充：v39 固定评测的 seed 块口径裂缝（已修）
+
+- 现象：`runs/v39_ue_head_beta0_600_seed0_fixed_eval/` 里 ep00000 与 ep00600 用 `Global seed = 98000`
+  （98000–98029），而 ep00100–ep00500 用 `Global seed = 10000`（10000–10029）。跨块不可比。
+- 同 ckpt600、同冻结干扰机（v23 ep2000）、30 集：seed 98000 块 soj **5.684** / thr **374.1**；
+  seed 10000 块 soj **3.728**（sem 0.026，range 3.463–3.988）/ thr **385.5**。→ 块效应 ≈ +1.96 s（+52%）。
+- 因此 PROGRESS 早前"ep600 退化到 5.68"是**假象**；3.72/385.6 的基准结论成立。
+- 重评产物：`runs/_feval_v39b0_ep600_s10000/`（--eval-seed 10000 --eval-episodes 30 --checkpoint-episodes 600）。
+- 铁律补充：阶段曲线必须固定 seed 块，否则不许解读某 ckpt 的"退化"。
