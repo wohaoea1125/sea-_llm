@@ -168,15 +168,12 @@ class Actor(nn.Module):
                 nn.Linear(64, 64), nn.Tanh(),
                 nn.Linear(64, 1),
             )
-            self.ue_ctx = nn.Linear(h2, 1)
             nn.init.orthogonal_(self.ue_enc[0].weight, np.sqrt(2.0))
             nn.init.constant_(self.ue_enc[0].bias, 0.0)
             nn.init.orthogonal_(self.ue_enc[2].weight, np.sqrt(2.0))
             nn.init.constant_(self.ue_enc[2].bias, 0.0)
             nn.init.orthogonal_(self.ue_enc[4].weight, gain=0.01)
             nn.init.constant_(self.ue_enc[4].bias, 0.0)
-            nn.init.orthogonal_(self.ue_ctx.weight, gain=0.01)
-            nn.init.constant_(self.ue_ctx.bias, 0.0)
 
     def _ue_features(self, obs):
         """Slice per-UE relative features out of the flat observation.
@@ -211,7 +208,9 @@ class Actor(nn.Module):
         # 2a-A4: clamp log-std to a sane range (37 details: clamp, avoid exp blow-up)
         logstd = torch.clamp(self.actor_logstd, -20.0, 2.0).expand_as(am)
         if self.ue_attn:
-            scores = self.ue_enc(self._ue_features(obs)).squeeze(-1) + self.ue_ctx(feat)
+            # A common scalar context offset would cancel inside softmax and
+            # receive zero gradient; the shared UE scorer is the actual policy.
+            scores = self.ue_enc(self._ue_features(obs)).squeeze(-1)
             # Normalise the relative geometry so the encoder sees O(1) inputs.
             up = F.softmax(scores, dim=-1)
         else:
