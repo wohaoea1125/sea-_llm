@@ -709,6 +709,10 @@ class Runner_MAPPO_UAV:
             "episode_arrived_mbits", "end_backlog_mbits", "episode_served_over_arrived",
             "episode_arrived_tasks", "episode_completed_tasks", "episode_unfinished_tasks",
             "episode_task_completion_fraction", "avg_completed_task_sojourn_s",
+            "episode_sojourn_p50_s", "episode_sojourn_p90_s", "episode_sojourn_p95_s",
+            "episode_sojourn_p99_s", "episode_sojourn_max_s",
+            "episode_sojourn_frac_le_1s", "episode_sojourn_frac_le_2s",
+            "episode_sojourn_frac_le_3s", "episode_sojourn_sample_n",
             "avg_task_time_cost_s",
             "avg_selected_available_mbits",
             "avg_jammer_delta_ssr_msuts", "avg_jammer_delta_phi_b_msuts",
@@ -1322,6 +1326,17 @@ class Runner_MAPPO_UAV:
             episode_unfinished_tasks = int(info.get("episode_unfinished_tasks", 0))
             episode_task_completion_fraction = float(info.get("episode_task_completion_fraction", 0.0))
             avg_completed_task_sojourn_s = float(info.get("episode_mean_completed_task_sojourn_s", 0.0))
+            # Tail distribution of the completed-task sojourn (env writes it only on
+            # the terminal step, so a non-terminal info would report 0.0 here).
+            soj_p50 = float(info.get("episode_sojourn_p50_s", 0.0))
+            soj_p90 = float(info.get("episode_sojourn_p90_s", 0.0))
+            soj_p95 = float(info.get("episode_sojourn_p95_s", 0.0))
+            soj_p99 = float(info.get("episode_sojourn_p99_s", 0.0))
+            soj_max = float(info.get("episode_sojourn_max_s", 0.0))
+            soj_le1 = float(info.get("episode_sojourn_frac_le_1s", 0.0))
+            soj_le2 = float(info.get("episode_sojourn_frac_le_2s", 0.0))
+            soj_le3 = float(info.get("episode_sojourn_frac_le_3s", 0.0))
+            soj_n = int(info.get("episode_sojourn_sample_n", 0))
             avg_task_time_cost_s = self._mean(ep_task_time_cost_s)
             avg_selected_available_mbits = self._mean(ep_selected_available_bits) / 1e6
             asim = self._mean(ep_sims)
@@ -1515,6 +1530,8 @@ class Runner_MAPPO_UAV:
                     episode_arrived_mbits, end_backlog_mbits, episode_served_over_arrived,
                     episode_arrived_tasks, episode_completed_tasks, episode_unfinished_tasks,
                     episode_task_completion_fraction, avg_completed_task_sojourn_s,
+                    soj_p50, soj_p90, soj_p95, soj_p99, soj_max,
+                    soj_le1, soj_le2, soj_le3, soj_n,
                     avg_task_time_cost_s,
                     avg_selected_available_mbits,
                     avg_jam_delta_ssr, avg_jam_delta_phi_b,

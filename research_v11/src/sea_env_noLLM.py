@@ -2736,6 +2736,27 @@ class MultiUAVEnv(gym.Env):
             terminations = {a: True for a in self.possible_agents}
             if self.step_counter >= self.T:
                 truncations = {a: True for a in self.possible_agents}
+            # Tail diagnostics (2026-12-10): report the sojourn distribution of the
+            # tasks that actually completed this episode.  A mean cannot answer
+            # "gp@theta" (fraction of tasks served within theta seconds), and the
+            # v10 study showed two schedules with the same mean can differ by 18 pp
+            # at 0.3 s -- so the mean is the wrong summary for a deadline objective.
+            _sjs = np.asarray(getattr(self, "_completed_sojourns", None) or [], dtype=float)
+            if _sjs.size:
+                _q = np.percentile(_sjs, [50.0, 90.0, 95.0, 99.0])
+                _tail = {
+                    "episode_sojourn_p50_s": float(_q[0]),
+                    "episode_sojourn_p90_s": float(_q[1]),
+                    "episode_sojourn_p95_s": float(_q[2]),
+                    "episode_sojourn_p99_s": float(_q[3]),
+                    "episode_sojourn_max_s": float(_sjs.max()),
+                    "episode_sojourn_frac_le_1s": float((_sjs <= 1.0).mean()),
+                    "episode_sojourn_frac_le_2s": float((_sjs <= 2.0).mean()),
+                    "episode_sojourn_frac_le_3s": float((_sjs <= 3.0).mean()),
+                    "episode_sojourn_sample_n": int(_sjs.size),
+                }
+                for _a in self.possible_agents:
+                    infos.setdefault(_a, {}).update(_tail)
             for a in self.possible_agents:
                 rewards.setdefault(a, 0.0)
                 infos.setdefault(a, {})
