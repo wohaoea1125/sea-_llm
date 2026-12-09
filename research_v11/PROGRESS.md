@@ -450,3 +450,42 @@
   last200: k= 10.73  sim=0.9260  SSR=1.664  soj=8.255  thr=349.8  blg=50.24  comp=0.8714
   STATE  : FINISHED in 0.0 min
 ```
+
+```
+=== research_v11 progress  2026-12-10 03:12 ===
+== v50_entanneal_1000_seed1  (104/1000 episodes)
+  last50 : k= 10.37  sim=0.9121  SSR=1.394  soj=7.602  thr=358.2  blg=42.08  comp=0.8914
+  last200: k= 10.41  sim=0.9153  SSR=1.367  soj=7.563  thr=358.5  blg=41.56  comp=0.8929
+  STATE  : RUNNING  104/1000 (10.4%)  0.083 min/ep  ETA ~04:26
+
+== v50_entanneal_1000_seed2  (101/1000 episodes)
+  last50 : k= 10.29  sim=0.9158  SSR=1.397  soj=7.562  thr=358.2  blg=41.92  comp=0.8920
+  last200: k= 10.42  sim=0.9159  SSR=1.309  soj=7.597  thr=358.3  blg=41.87  comp=0.8923
+  STATE  : RUNNING  101/1000 (10.1%)  0.085 min/ep  ETA ~04:28
+
+== v50_entanneal_1000_seed0  (103/1000 episodes)
+  last50 : k= 10.44  sim=0.9119  SSR=1.336  soj=7.654  thr=358.3  blg=41.70  comp=0.8927
+  last200: k= 10.38  sim=0.9142  SSR=1.330  soj=7.662  thr=358.3  blg=41.80  comp=0.8924
+  STATE  : RUNNING  103/1000 (10.3%)  0.083 min/ep  ETA ~04:27
+
+== v49_llm_decay40_1000_seed0  (240/1000 episodes)
+  last50 : k= 10.17  sim=0.9244  SSR=1.843  soj=7.542  thr=360.8  blg=39.17  comp=0.8984
+  last200: k= 10.29  sim=0.9244  SSR=1.721  soj=7.816  thr=354.6  blg=45.62  comp=0.8831
+  llm    : plans=483  fallback=0  denied=0  (2.01 plans/ep)
+  STATE  : RUNNING  240/1000 (24.0%)  0.259 min/ep  ETA ~06:29
+
+== v48_efly_w05_1000_seed2  (1000/1000 episodes)
+  last50 : k= 10.47  sim=0.9044  SSR=1.481  soj=4.995  thr=378.1  blg=21.88  comp=0.9427
+  last200: k= 10.63  sim=0.9073  SSR=1.468  soj=4.950  thr=378.9  blg=21.07  comp=0.9443
+  STATE  : FINISHED in 65.0 min
+
+== v48_efly_w05_1000_seed1  (1000/1000 episodes)
+  last50 : k= 10.92  sim=0.9090  SSR=1.432  soj=4.913  thr=379.1  blg=21.06  comp=0.9445
+  last200: k= 10.75  sim=0.9084  SSR=1.454  soj=4.968  thr=378.9  blg=21.23  comp=0.9440
+  STATE  : FINISHED in 65.0 min
+
+== v48_efly_w05_1000_seed0  (1000/1000 episodes)
+  last50 : k= 10.88  sim=0.9137  SSR=1.483  soj=5.222  thr=377.1  blg=22.33  comp=0.9409
+  last200: k= 10.82  sim=0.9125  SSR=1.512  soj=5.198  thr=377.7  blg=22.28  comp=0.9412
+  STATE  : FINISHED in 65.0 min
+```
