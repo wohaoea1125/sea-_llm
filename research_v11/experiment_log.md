@@ -2873,3 +2873,23 @@ v39 两条 600 集臂（冻结 jammer，β=0 / β=4，`ue_attn_head=True`，rewa
 配对种子下 β=0 的 ep600−ep0：处理量 **+16.34 Mb**（95% CI +14.89～+17.78）、逗留时间 **−2.10 s**（−2.27～−1.94）、完成率 **+4.1 个百分点**、期末积压 **−16.46 Mb**。SSR **−0.066 Msut/s**（−0.144～+0.012），不能认为提高。β=4 的处理量 **−0.36 Mb**（−1.04～+0.32）、逗留时间 **+0.010 s**（−0.024～+0.045），任务指标没有可辨别学习；SSR **−0.100**（−0.168～−0.032）。区间是配对样本均值的近似 95% 区间，不代替多训练种子检验。
 
 结论：共享头加 β=0 确实产生任务调度学习信号，但没有证明保密速率同步提高；β=4 初始任务表现更好，却在这 600 回合基本不再学习。贪心评估中 β=0 后期达到 385.6 Mb/3.72 s，同时 SSR 从 ep100 的 1.759 降到 ep600 的 1.330；前期高 SSR 伴随低处理量，不能把它当作更好策略。后续先检查 SSR 奖励的动作可控性、语义表截断及安全和任务目标的 Pareto 取舍，再决定是否启动长训。原始数据：`runs/v39_beta0_codex_eval_98000`、`runs/v39_ue_head_beta4_600_seed0_fixed_eval`；训练输出分别在 `runs/v39_ue_head_beta0_600_seed0` 和 `runs/v39_ue_head_beta4_600_seed0`。不同探索者使用独立输出目录，避免文件竞争。
+
+### 8. v40 启动：路线 A 满 2000 集（2026-12-09 15:51）
+
+v39 的 600 集只证明到 ep600 的贪心评估落在 3.72 s / 385.6 Mb，还没到训练终点。v40
+直接把同一配方跑满 2000 集：`configs/v40_routeA_attn_2000.json`，即 v38/v39 配置
+（`ue_actor_head=true`、`queue_bias_beta=0`、`uav_prior_alpha=0`、`uav_v11_k_w=0`、
+`uav_v11_k_lo_w=0`、`W_V4_K=0`、`W_V4_DLY=0.8`、`uav_queue_delay_reward_mode=1`、
+`reward_scaling=true`、`entropy_anneal_episodes=1200`、`rollout_episodes=10`），
+唯一差别是 checkpoint 间隔 50→100。seed 0，DDQN 干扰机**在线共进化**（不加 `--jammer-ckpt`），
+与 v39 同口径可比。
+
+启动方式：`Register-ScheduledTask mappo_v40_routeA_attn` 调 `run_v40.bat`
+（`OMP/MKL_NUM_THREADS=2`，输出 `runs/_v40.log`，产物 `runs/v40_routeA_attn_2000_seed0`）。
+
+15:51 健康检查：ep29/2000，0.031 min/ep（1.86 s/ep），ETA 16:52；last50
+soj=7.636、thr=358.5、k=10.48、sim=0.9173、SSR=1.287、积压 41.7、完成率 0.893。
+起点与 v39 β=0 的 ep1 一致（soj 7.88），符合预期。
+
+要看的判据：末 200 集 sojourn 是否守在 3.7–4.0、吞吐是否 ≥385；若 1000 集后 sojourn
+回弹到 5 以上，说明 600 集平台是短训幻觉。

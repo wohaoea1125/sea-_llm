@@ -72,3 +72,31 @@
   last200: k= 10.45  sim=0.9061  SSR=1.650  soj=7.777  thr=355.4  blg=45.59  comp=0.8831
   STATE  : STALLED  6/2000 (0.3%)  CSV 已 51 min 无写入  (进程已退出)
 ```
+
+```
+=== research_v11 progress  2026-12-09 15:51 ===
+== v40_routeA_attn_2000_seed0  (40/2000 episodes)
+  last50 : k= 10.53  sim=0.9167  SSR=1.272  soj=7.710  thr=357.7  blg=42.32  comp=0.8913
+  last200: k= 10.53  sim=0.9167  SSR=1.272  soj=7.710  thr=357.7  blg=42.32  comp=0.8913
+  STATE  : RUNNING  40/2000 (2.0%)  0.032 min/ep  ETA ~16:54
+
+== v39_ue_head_beta4_600_seed0  (600/2000 episodes)
+  last50 : k= 11.20  sim=0.9021  SSR=1.296  soj=4.363  thr=382.5  blg=17.82  comp=0.9524
+  last200: k= 11.12  sim=0.9028  SSR=1.338  soj=4.335  thr=382.4  blg=17.72  comp=0.9529
+  STATE  : STALLED  600/2000 (30.0%)  CSV 已 23 min 无写入  (进程已退出)
+
+== v39_ue_head_beta0_600_seed0  (600/2000 episodes)
+  last50 : k= 11.19  sim=0.9066  SSR=1.403  soj=5.819  thr=373.8  blg=25.70  comp=0.9320
+  last200: k= 11.05  sim=0.9053  SSR=1.390  soj=5.966  thr=373.6  blg=26.55  comp=0.9303
+  STATE  : STALLED  600/2000 (30.0%)  CSV 已 23 min 无写入  (进程已退出)
+
+== v38_ue_head_150_frozen_seed0  (150/2000 episodes)
+  last50 : k= 10.63  sim=0.9014  SSR=1.418  soj=7.741  thr=358.2  blg=42.40  comp=0.8914
+  last200: k= 10.56  sim=0.9024  SSR=1.458  soj=7.813  thr=356.8  blg=43.36  comp=0.8887
+  STATE  : STALLED  150/2000 (7.5%)  CSV 已 46 min 无写入  (进程已退出)
+
+== v37_r4_nok_2000_seed0  (7/2000 episodes)
+  last50 : k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
+  last200: k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
+  STATE  : STALLED  7/2000 (0.3%)  CSV 已 58 min 无写入  (进程已退出)
+```
