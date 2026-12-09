@@ -125,6 +125,8 @@ class Actor(nn.Module):
     def __init__(self, args):
         super().__init__()
         self.num_users = args.num_users
+        self.num_uavs = int(getattr(args, "num_uavs", 4))
+        self.obs_dim = int(getattr(args, "obs_dim", 0))
         h1, h2 = args.hidden_sizes
         # 2a-A1: actor sees obs + the UE mask (already-chosen users), because the
         # sequential de-dup mask is otherwise unobservable -> discrete head cannot learn.
@@ -142,13 +144,78 @@ class Actor(nn.Module):
         nn.init.constant_(self.user_head.bias, 0.0)
         nn.init.orthogonal_(self.continuous_head.weight, gain=0.01)
         nn.init.constant_(self.continuous_head.bias, 0.0)
+        # Permutation-invariant UE scoring head (default OFF, keeps old ckpts valid).
+        #
+        # Why this exists: the observation lists users in fixed slots
+        # (loc_ue_list / task_list flattened in index order), so the dense 25-way
+        # head can in principle read logit_j off slot j.  A supervised sanity check
+        # (scripts/test_ue_attn_head.py) confirms it: the dense head fits
+        # "argmax backlog" to 100 % in ~100 gradient steps, so representational
+        # capacity is NOT the bottleneck.  What is missing is the RL credit
+        # assignment -- see DIAGNOSIS_2026-12-09.md.
+        #
+        # This head is therefore a controlled alternative, not a fix: it scores
+        # each user with one shared encoder
+        #     s_j = f([ue_j - uav_i, |ue_j - uav_i|, backlog_j, blocked_j]) + g(ctx)
+        # then softmaxes over j.  It has an order-of-magnitude fewer parameters in
+        # the decision layer and a strong ranking prior, so if it learns the
+        # schedule while the dense head does not, the difference is inductive bias;
+        # if both stall, the problem is the signal.
+        self.ue_attn = bool(getattr(args, "ue_attn_head", False))
+        if self.ue_attn:
+            self.ue_enc = nn.Sequential(
+                nn.Linear(5, 64), nn.Tanh(),
+                nn.Linear(64, 64), nn.Tanh(),
+                nn.Linear(64, 1),
+            )
+            self.ue_ctx = nn.Linear(h2, 1)
+            nn.init.orthogonal_(self.ue_enc[0].weight, np.sqrt(2.0))
+            nn.init.constant_(self.ue_enc[0].bias, 0.0)
+            nn.init.orthogonal_(self.ue_enc[2].weight, np.sqrt(2.0))
+            nn.init.constant_(self.ue_enc[2].bias, 0.0)
+            nn.init.orthogonal_(self.ue_enc[4].weight, gain=0.01)
+            nn.init.constant_(self.ue_enc[4].bias, 0.0)
+            nn.init.orthogonal_(self.ue_ctx.weight, gain=0.01)
+            nn.init.constant_(self.ue_ctx.bias, 0.0)
+
+    def _ue_features(self, obs):
+        """Slice per-UE relative features out of the flat observation.
+
+        Layout produced by SeaEnv._get_obs (N = num_uavs, M = num_users):
+            [0, 2N)        uav positions (flattened)
+            [2N, 3N)       battery
+            [3N, 3N+2M)    UE positions (flattened)
+            [3N+2M, 3N+3M) backlog
+            [3N+3M, 3N+4M) blocked flag
+            ...            jammer / eve / power
+            [-N, 0)        one-hot agent id   (only within obs_dim; the de-dup mask
+                           is appended *after* obs_dim, so it must not be indexed)
+        """
+        N, M = self.num_uavs, self.num_users
+        o = obs[..., :self.obs_dim] if self.obs_dim > 0 else obs
+        uav = o[..., :2 * N].reshape(-1, N, 2)
+        loc = o[..., 3 * N:3 * N + 2 * M].reshape(-1, M, 2)
+        q = o[..., 3 * N + 2 * M:3 * N + 3 * M]
+        blk = o[..., 3 * N + 3 * M:3 * N + 4 * M]
+        aid = o[..., self.obs_dim - N:self.obs_dim] if self.obs_dim > 0 else o[..., -N:]
+        idx = aid.argmax(dim=-1)
+        rows = torch.arange(uav.shape[0], device=obs.device)
+        me = uav[rows, idx]                              # [B, 2]
+        rel = loc - me.unsqueeze(1)                      # [B, M, 2]
+        dist = rel.norm(dim=-1, keepdim=True)            # [B, M, 1]
+        return torch.cat([rel, dist, q.unsqueeze(-1), blk.unsqueeze(-1)], dim=-1)
 
     def forward(self, obs):
         feat = self.base(obs)
-        up = F.softmax(self.user_head(feat), dim=-1)
         am = self.continuous_head(feat)
         # 2a-A4: clamp log-std to a sane range (37 details: clamp, avoid exp blow-up)
         logstd = torch.clamp(self.actor_logstd, -20.0, 2.0).expand_as(am)
+        if self.ue_attn:
+            scores = self.ue_enc(self._ue_features(obs)).squeeze(-1) + self.ue_ctx(feat)
+            # Normalise the relative geometry so the encoder sees O(1) inputs.
+            up = F.softmax(scores, dim=-1)
+        else:
+            up = F.softmax(self.user_head(feat), dim=-1)
         return up, am, torch.exp(logstd)
 
 

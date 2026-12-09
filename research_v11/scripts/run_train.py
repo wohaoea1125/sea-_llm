@@ -161,6 +161,8 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "reward_scale_ema": float(train.get("reward_scale_ema", 0.05)),
         "max_grad_norm": float(train.get("max_grad_norm", 0.5)),
         "entropy_anneal_episodes": int(train.get("entropy_anneal_episodes", 0)),
+        # Permutation-invariant UE scoring head (default off = legacy dense head).
+        "ue_attn_head": bool(algo.get("ue_actor_head", False)),
     }
     for name, value in mapping.items():
         _flag(cmd, name, value)

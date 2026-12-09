@@ -624,6 +624,9 @@ def build_parser():
                         help="Continuous entropy floor. Unset = no annealing.")
     parser.add_argument("--max_grad_norm", type=float, default=0.5,
                         help="Gradient clip norm for actor and critic (0.5 = legacy).")
+    parser.add_argument("--ue_attn_head", action="store_true",
+                        help="Permutation-invariant per-UE scoring head for the 25-way choice "
+                             "(default off = the dense user_head, bit-identical to before).")
     parser.add_argument("--team_reward", action="store_true",
                         help="Broadcast the UAV team-mean reward to every actor to match the shared critic.")
 
