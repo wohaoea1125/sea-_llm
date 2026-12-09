@@ -2893,3 +2893,18 @@ soj=7.636、thr=358.5、k=10.48、sim=0.9173、SSR=1.287、积压 41.7、完成�
 
 要看的判据：末 200 集 sojourn 是否守在 3.7–4.0、吞吐是否 ≥385；若 1000 集后 sojourn
 回弹到 5 以上，说明 600 集平台是短训幻觉。
+
+### 9. v40 第一跑被 Ctrl-C 掐断，改用 S4U 会话重跑（2026-12-09 16:24）
+
+16:04 第一跑停在 ep484。`Get-ScheduledTaskInfo` 的 `LastTaskResult=3221225786`
+（`STATUS_CONTROL_C_EXIT`），日志尾部只有一个 `^C`、无 Traceback、无 MemoryError
+⇒ 不是崩溃，是外面按了 Ctrl-C（与 v35/v37 同一现象）。ep400→484 的 84 集没留 ckpt。
+
+484 集的趋势本身是正常的：last50 sojourn 7.70（ep53）→ 6.08（ep484），吞吐 358→373，
+与 v39 β=0 同段斜率一致。产物备份到 `runs/_aborted_v40_484eps`（485 行 CSV + ep100–400 ckpt）。
+
+`run_train.py` 只有 `--uav-ckpt`（初始化权重），**没有真正的 resume**：不恢复 optimizer、
+集数计数、熵退火进度和 jammer 状态，硬续会让口径与 v39 对不上。所以从零重跑。
+
+改动只有启动方式：计划任务身份从 `Interactive` 换成 **`S4U`**（非交互会话），桌面上的
+Ctrl-C / 关控制台窗口传不进去。16:24 已起，35 集，0.030 min/ep，ETA 17:24。
