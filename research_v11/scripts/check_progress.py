@@ -113,10 +113,15 @@ def report_run(run_dir, show_finished):
         try:
             t0 = os.path.getctime(csvs[0])
             t1 = time.time()
+            stale = t1 - os.path.getmtime(csvs[0])
             per = (t1 - t0) / max(n, 1)
             eta = datetime.fromtimestamp(t1 + per * (want - n)).strftime("%H:%M")
-            print("  STATE  : RUNNING  %d/%d (%.1f%%)  %.3f min/ep  ETA ~%s"
-                  % (n, want, 100.0 * n / want, per / 60.0, eta))
+            if stale > 300:
+                print("  STATE  : STALLED  %d/%d (%.1f%%)  CSV 已 %.0f min 无写入"
+                      "  (进程可能已退出)" % (n, want, 100.0 * n / want, stale / 60.0))
+            else:
+                print("  STATE  : RUNNING  %d/%d (%.1f%%)  %.3f min/ep  ETA ~%s"
+                      % (n, want, 100.0 * n / want, per / 60.0, eta))
         except Exception:
             print("  STATE  : RUNNING  %d/%d" % (n, want))
     else:
@@ -134,13 +139,25 @@ def main():
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     a = ap.parse_args()
 
+    def freshness(p):
+        """Dir mtime only changes on file create/delete, so an arm that keeps
+        appending to its CSV looks 'old'. Prefer the newest child file, which
+        does track writes."""
+        t = os.path.getmtime(p)
+        for f in glob.glob(os.path.join(p, "*.csv")):
+            try:
+                t = max(t, os.path.getmtime(f))
+            except OSError:
+                pass
+        return t
+
     runs = os.path.join(a.root, "runs")
     dirs = [p for p in glob.glob(os.path.join(runs, "*")) if os.path.isdir(p)]
-    dirs.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+    dirs.sort(key=freshness, reverse=True)
 
     active = 0
     print("=== research_v11 progress  %s ===" % datetime.now().strftime("%Y-%m-%d %H:%M"))
-    for p in dirs[:6]:
+    for p in dirs[:12]:
         try:
             if report_run(p, a.all):
                 active += 1
