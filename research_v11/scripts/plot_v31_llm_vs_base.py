@@ -41,7 +41,9 @@ def ma(s, w=101):
 
 
 data = {k: load(v[0]) for k, v in RUNS.items()}
-n_paired = min(len(d) for d in data.values() if d is not None)
+lens = [len(d) for d in data.values() if d is not None]
+n_paired = min(lens)
+n_max = max(lens)
 print("episodes:", {k: (0 if v is None else len(v)) for k, v in data.items()}, "paired:", n_paired)
 
 fig, ax = plt.subplots(2, 3, figsize=(16.4, 8.6))
@@ -61,7 +63,7 @@ def panel(a, col, title, ylab, scale=1.0, ylim=None):
     a.grid(alpha=0.22, lw=0.7)
     if ylim:
         a.set_ylim(*ylim)
-    a.set_xlim(1, n_paired)
+    a.set_xlim(1, n_max)
     a.legend(loc="best", fontsize=8.2, framealpha=0.92)
     a.tick_params(labelsize=8.4)
 
@@ -94,7 +96,7 @@ if data["LLM"] is not None and data["base"] is not None:
                   bbox=dict(boxstyle="round,pad=0.28", fc="white", ec="#1F6FB2", alpha=0.92))
 
 fig.suptitle("v31  UAV-side LLM prior (behavior_mixture, α=0.3)  vs  v29B baseline\n"
-             "same reward weights, same frozen DDQN jammer (v23 ep2000), seed 0, paired episodes",
+             "same reward weights, same frozen DDQN jammer (v23 ep2000), seed 0  |  LLM 1000 ep, baseline 600 ep",
              fontsize=12.4, y=0.975)
 
 p = os.path.join(OUT, "llm_vs_base.png")
