@@ -370,6 +370,10 @@ class MultiUAVEnv(gym.Env):
             "uav_rule_prior_mode", "uav_rule_prior_sharp",
             # constraint weights: semantic floor, battery reserve, k cap
             "W_V4_SIM", "W_V4_BATT", "W_V4_K",
+            # v20 objective: flight energy per slot, normalised by the physical
+            # maximum 0.5*m*v_max^2.  Default 0.0 = off, every earlier run
+            # bit-identical.  Set uav_v4_eflight_ref_j to override the reference.
+            "W_V4_EFLIGHT", "uav_v4_eflight_ref_j",
             "W_V4_LOW_PROC", "uav_v4_min_processed_bits",
             # v19 diagnostic knob: the "unique UE" diversity bonus used to be a
             # hard-coded 0.3 per agent-step.  It is a constant in practice -- the
@@ -1252,7 +1256,8 @@ class MultiUAVEnv(gym.Env):
                           processed_task, ssr_suts_per_s, semantic_rate_bps,
                           task_available=None, semantic_k=None, similarity_gap=None,
                           processed_edge_task=0.0, processed_local_task=0.0,
-                          battery_frac=None, transmission_time_s=0.0):
+                          battery_frac=None, transmission_time_s=0.0,
+                          flight_energy_j=None):
         """
         UAV reward v17-final.
 
@@ -1649,6 +1654,15 @@ class MultiUAVEnv(gym.Env):
             # the corresponding "constraint dropped" ablation.
             W4_SSR = float(getattr(self, "W_V4_SSR", 1.0))
             W4_THR = float(getattr(self, "W_V4_THR", 1.0))
+            # v20: flight-energy objective. Measured on v41 (three seeds, frozen
+            # jammer, 24 paired eval seeds): throughput 385.1/385.3/384.8 Mb and
+            # sojourn 3.684/3.708/3.711 s -- indistinguishable -- while flight
+            # energy was 76 836 / 56 884 / 36 483 J, a 2.1x spread. The reward
+            # contained no energy term at all (flight_energy only reached the
+            # infos dict), so the objective was exactly flat in that direction:
+            # the 2.1x is unexploited slack, not a trade-off. This term closes it.
+            # Default 0.0 keeps every earlier run bit-identical.
+            W4_EFLIGHT = float(getattr(self, "W_V4_EFLIGHT", 0.0))
             W4_DLY = float(getattr(self, "W_V4_DLY", 1.0))
             W4_SIM = float(getattr(self, "W_V4_SIM", 2.0))
             W4_BATT = float(getattr(self, "W_V4_BATT", 1.0))
@@ -1815,9 +1829,24 @@ class MultiUAVEnv(gym.Env):
             else:
                 v4_k_pen = -W4_K * max(0.0, float(semantic_k) - V4_K_SOFT)
 
+            # --- optional flight-energy objective (v20) ---
+            # Normalised by the physical maximum kinetic energy of one slot,
+            # E_max = 0.5 * m * v_max^2, so the term is s_ef = (df/df_max)^2 in
+            # [0, 1] and the penalty lives in [-W, 0] -- a bounded, dimension-free
+            # shape instead of a raw Joule count whose scale changes with the
+            # policy (the k-penalty mistake: it ate 92 % of the nominal range).
+            if W4_EFLIGHT > 0.0 and flight_energy_j is not None:
+                _e_ref = float(getattr(self, "uav_v4_eflight_ref_j", 0.0))
+                if _e_ref <= 0.0:
+                    _e_ref = 0.5 * float(self.m_uav) * float(self.flight_speed) ** 2
+                v4_efly_pen = -W4_EFLIGHT * float(np.clip(
+                    float(flight_energy_j) / max(_e_ref, 1e-9), 0.0, 1.0))
+            else:
+                v4_efly_pen = 0.0
+
             v4_reward = (v4_ssr_term + v4_thr_term + v4_dly_term
                          + v4_sim_pen + v4_batt_pen + v4_k_pen + on_time_penalty
-                         + low_proc_penalty)
+                         + low_proc_penalty + v4_efly_pen)
             return float(v4_reward), {
                 # --- the three objectives, one column each ---
                 "security_reward": float(v4_ssr_term),
@@ -1826,6 +1855,7 @@ class MultiUAVEnv(gym.Env):
                 # --- the three constraints ---
                 "semantic_penalty": float(v4_sim_pen),
                 "battery_penalty": float(v4_batt_pen),
+                "flight_energy_penalty": float(v4_efly_pen),
                 "on_time_constraint_penalty": float(on_time_penalty),
                 "on_time_completion_fraction": float(on_time_fraction),
                 "k_high_penalty": float(v4_k_pen),
@@ -2313,6 +2343,7 @@ class MultiUAVEnv(gym.Env):
                 processed_local_task=cm.get("actual_processed_locally", 0.0),
                 battery_frac=_batt_after,
                 transmission_time_s=cm.get("t_tr", 0.0),
+                flight_energy_j=ef,
             )
             # v19: weight of the "unique UE" diversity bonus.  Default 0.3 is
             # the historical hard-coded value, so every earlier run is
