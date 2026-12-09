@@ -138,3 +138,26 @@
 - 因此 PROGRESS 早前"ep600 退化到 5.68"是**假象**；3.72/385.6 的基准结论成立。
 - 重评产物：`runs/_feval_v39b0_ep600_s10000/`（--eval-seed 10000 --eval-episodes 30 --checkpoint-episodes 600）。
 - 铁律补充：阶段曲线必须固定 seed 块，否则不许解读某 ckpt 的"退化"。
+
+```
+=== research_v11 progress  2026-12-09 16:34 ===
+== v40_routeA_attn_2000_seed0  (372/2000 episodes)
+  last50 : k= 11.14  sim=0.9101  SSR=1.436  soj=6.399  thr=370.8  blg=29.43  comp=0.9235
+  last200: k= 11.19  sim=0.9107  SSR=1.409  soj=6.810  thr=367.2  blg=32.82  comp=0.9147
+  STATE  : RUNNING  372/2000 (18.6%)  0.029 min/ep  ETA ~17:21
+
+== _aborted_v40_484eps  (484/2000 episodes)
+  last50 : k= 11.29  sim=0.9112  SSR=1.413  soj=6.075  thr=373.2  blg=27.17  comp=0.9292
+  last200: k= 11.24  sim=0.9106  SSR=1.414  soj=6.303  thr=371.2  blg=28.78  comp=0.9249
+  STATE  : FINISHED in 0.0 min
+
+== v39_ue_head_beta4_600_seed0  (600/2000 episodes)
+  last50 : k= 11.20  sim=0.9021  SSR=1.296  soj=4.363  thr=382.5  blg=17.82  comp=0.9524
+  last200: k= 11.12  sim=0.9028  SSR=1.338  soj=4.335  thr=382.4  blg=17.72  comp=0.9529
+  STATE  : STALLED  600/2000 (30.0%)  CSV 已 65 min 无写入  (进程已退出)
+
+== v39_ue_head_beta0_600_seed0  (600/2000 episodes)
+  last50 : k= 11.19  sim=0.9066  SSR=1.403  soj=5.819  thr=373.8  blg=25.70  comp=0.9320
+  last200: k= 11.05  sim=0.9053  SSR=1.390  soj=5.966  thr=373.6  blg=26.55  comp=0.9303
+  STATE  : STALLED  600/2000 (30.0%)  CSV 已 65 min 无写入  (进程已退出)
+```
