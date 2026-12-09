@@ -192,7 +192,7 @@ def learned_actions(env, obs, actor, beta):
 
 
 def run_episode(cfg, seed, policy, max_steps, jam_power=0.6, jam_rotate=True,
-                actor=None, beta=0.0):
+                actor=None, beta=0.0, jammer_q=None):
     env = build_env(cfg, seed, max_steps)
     obs = env.reset(seed=seed)
     if isinstance(obs, tuple):
@@ -207,7 +207,12 @@ def run_episode(cfg, seed, policy, max_steps, jam_power=0.6, jam_rotate=True,
     last_info = {}
     done = False
     while not done:
-        if env.enable_adversary:
+        if env.enable_adversary and jammer_q is not None:
+            idx, _ = jammer_q.select_action(env.get_jammer_state(),
+                                            env.get_jammer_macro_plan(), evaluate=True)
+            env.set_jammer_exec_action(jammer_q.action_to_env(
+                idx, env.v_adv * env.delta_t, env.p_jammer_max))
+        elif env.enable_adversary:
             env.set_jammer_exec_action({
                 "angle": 0.0, "move_distance": 0.0, "power": jam_power * env.p_jammer_max,
                 "distance_ratio": 0.0, "power_ratio": jam_power,
@@ -220,7 +225,7 @@ def run_episode(cfg, seed, policy, max_steps, jam_power=0.6, jam_rotate=True,
             rew_sum += float(np.mean(vals)); n_ag += 1
         last_info = next(iter(infos.values()))
         for k in terms:
-            terms[k].append(float(last_info.get(k, 0.0)))
+            terms[k].append(float(np.mean([v.get(k, 0.0) for v in infos.values()])))
         tp.append(float(last_info.get("step_total_throughput", 0.0)))
         dly.append(float(last_info.get("step_avg_delay", 0.0)))
         ssr.append(float(last_info.get("step_total_ssr_suts_per_s", 0.0)))
@@ -238,8 +243,8 @@ def run_episode(cfg, seed, policy, max_steps, jam_power=0.6, jam_rotate=True,
     n_arrived = int(getattr(env, "_episode_tasks_arrived", 0)) or (env.M * env.step_counter)
     row = {
         "seed": int(seed), "policy": policy,
-        "episode_reward": rew_sum / max(n_ag, 1),
-        "reward_per_agent_step": rew_sum / max(n_ag * env.N, 1),
+        "episode_reward": rew_sum * env.N,
+        "reward_per_agent_step": rew_sum / max(n_ag, 1),
         "throughput_mb": float(np.sum(tp)) / 1e6,
         "arrived_mb": float(np.sum(getattr(env, "_episode_arrived_bits", [0.0]))) / 1e6
         if hasattr(env, "_episode_arrived_bits") else float("nan"),
@@ -271,6 +276,8 @@ def main() -> int:
         "roundrobin_hover", "nearest_hover", "alledge_hover", "alllocal_hover",
         "k1_hover", "k20_hover"]))
     ap.add_argument("--jam-power", type=float, default=0.6)
+    ap.add_argument("--jammer-ckpt", type=Path, default=None,
+                    help="Frozen DDQN checkpoint; overrides the fixed-power jammer")
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--learned-ckpt", type=Path, default=None,
                     help="checkpoint whose eval-time policy is added as the 'learned' arm")
@@ -289,6 +296,19 @@ def main() -> int:
         if "learned" not in policies:
             policies.append("learned")
 
+    jammer_q = None
+    if args.jammer_ckpt is not None:
+        import torch
+        from jammer_ddqn import JammerDDQNAgent, JammerDDQNConfig, JammerActionConfig
+        probe_env = build_env(cfg, seeds[0], max_steps)
+        jammer_q = JammerDDQNAgent(
+            JammerDDQNConfig(state_dim=probe_env.get_jammer_state_dim(),
+                             use_llm_in_state=False, llm_prior_beta=0.0, seed=seeds[0]),
+            JammerActionConfig(num_channels=probe_env.N))
+        payload = torch.load(args.jammer_ckpt, map_location="cpu", weights_only=False)
+        jammer_q.q_net.load_state_dict(payload["jammer_q"], strict=True)
+        jammer_q.q_net.eval()
+
     rows = []
     total = len(policies) * len(seeds)
     n = 0
@@ -297,7 +317,7 @@ def main() -> int:
             n += 1
             rows.append(run_episode(cfg, seed, policy, max_steps,
                                     jam_power=args.jam_power,
-                                    actor=actor, beta=beta or 0.0))
+                                    actor=actor, beta=beta or 0.0, jammer_q=jammer_q))
             if n % 10 == 0 or n == total:
                 r = rows[-1]
                 print(f"[{n}/{total}] {policy:18s} seed={seed} "
@@ -325,15 +345,17 @@ def main() -> int:
     key = "episode_reward"
     mean_r = df.groupby("policy")[key].mean()
     spread = float(mean_r.max() - mean_r.min())
-    noise = float(df.groupby("policy")[key].std().mean())
+    noise = float(df.groupby("policy")[key].std().fillna(0.0).mean())
     best, worst = mean_r.idxmax(), mean_r.idxmin()
     print(f"  best  policy {best:18s} R = {mean_r[best]:.2f}")
     print(f"  worst policy {worst:18s} R = {mean_r[worst]:.2f}")
     print(f"  policy spread  = {spread:.2f}   ({100*spread/abs(mean_r[worst]):.2f}% of worst)")
     print(f"  seed noise std = {noise:.2f}")
-    print(f"  signal / noise = {spread/noise:.3f}")
-    print(f"  episodes per arm needed to resolve the whole spread at SNR 2: "
-          f"{int(2*(2*noise/spread)**2)+1}")
+    print(f"  signal / noise = {spread/noise:.3f}" if noise > 0 else
+          "  signal / noise = unavailable (one seed per policy)")
+    if spread > 0 and noise > 0:
+        print(f"  episodes per arm needed to resolve the whole spread at SNR 2: "
+              f"{int(2*(2*noise/spread)**2)+1}")
     return 0
 
 
