@@ -163,6 +163,10 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "reward_scale_ema": float(train.get("reward_scale_ema", 0.05)),
         "max_grad_norm": float(train.get("max_grad_norm", 0.5)),
         "entropy_anneal_episodes": int(train.get("entropy_anneal_episodes", 0)),
+        # Default False: the entropy anneal was dead in every arm up to v48, so
+        # switching it on silently would break comparability with the whole
+        # W_V4_EFLIGHT dose scan.
+        "entropy_anneal_apply": bool(train.get("entropy_anneal_apply", False)),
         # Permutation-invariant UE scoring head (default off = legacy dense head).
         "ue_attn_head": bool(algo.get("ue_actor_head", False)),
     }

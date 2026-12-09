@@ -12,7 +12,8 @@
       --ckpt 600 800 1000 --workers 3 \
       --runs v43_efly_w10_1000_seed0:1.0:0 v45_w0_1000_seed0:0.0:0 ...
 
-  --runs 每项格式 "<run_dir_名字>:<W>:<seed>"
+  --runs 每项格式 "<run_dir_名字>:<W>:<seed>[:<已存在的评测目录名>]"
+         第 4 段可选：复用已经跑过的评测目录（如 _feval_v43t_s0），避免重跑。
 """
 import argparse
 import glob
@@ -47,8 +48,8 @@ COLS = {
 }
 
 
-def run_eval(run: Path, ckpts, eval_seed, episodes, workers):
-    out = ROOT / "runs" / f"_feval_{run.name}"
+def run_eval(run: Path, ckpts, eval_seed, episodes, workers, eval_dir_name=None):
+    out = ROOT / "runs" / (eval_dir_name or f"_feval_{run.name}")
     if not (out / "fixed_evaluation_summary.csv").exists():
         cmd = [sys.executable, str(EVAL),
                "--train-run", str(run),
@@ -78,8 +79,10 @@ def read_ckpt(out: Path, ep: int) -> dict:
     for k, c in COLS.items():
         if c in d.columns:
             row[k] = float(d[c].mean())
-    if "thr" in row and "efly" in row:
-        row["j_per_mb"] = row["efly"] / row["thr"]
+    if "thr" in row:
+        if "efly" in row:
+            row["j_per_mb_flight"] = row["efly"] / row["thr"]
+            row["j_per_mb_total"] = (row["efly"] + row.get("ecomp", 0.0)) / row["thr"]
     return row
 
 
@@ -95,12 +98,14 @@ def main():
 
     rows = []
     for spec in args.runs:
-        name, w, seed = spec.split(":")
+        parts = spec.split(":")
+        name, w, seed = parts[0], parts[1], parts[2]
+        edir = parts[3] if len(parts) > 3 else None
         run = ROOT / "runs" / name
         if not run.is_dir():
             print(f"[skip] 不存在: {run}")
             continue
-        out = run_eval(run, args.ckpt, args.eval_seed, args.eval_episodes, args.workers)
+        out = run_eval(run, args.ckpt, args.eval_seed, args.eval_episodes, args.workers, edir)
         for ep in args.ckpt:
             try:
                 r = read_ckpt(out, ep)
@@ -115,13 +120,14 @@ def main():
     df = pd.DataFrame(rows)
     order = ["run", "W", "seed", "ckpt", "n", "soj", "p50", "p95", "p99", "mx", "le3",
              "thr", "compl", "sim", "los", "dly", "backlog", "ssr",
-             "efly", "j_per_mb", "ecomp"]
+             "efly", "j_per_mb_flight", "j_per_mb_total", "ecomp"]
     df = df[[c for c in order if c in df.columns]]
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
     print(f"\n[written] {out}  rows={len(df)}")
-    show = [c for c in ("run", "W", "seed", "ckpt", "soj", "p95", "le3", "thr", "los", "j_per_mb") if c in df.columns]
+    show = [c for c in ("run", "W", "seed", "ckpt", "soj", "p95", "le3", "thr", "los",
+                        "j_per_mb_flight", "j_per_mb_total") if c in df.columns]
     print(df[show].to_string(index=False))
 
     # 按 W 汇总（3 seed 配对均值 + s.e.m.）
@@ -131,7 +137,8 @@ def main():
             soj=("soj", "mean"), soj_se=("soj", "sem"),
             p95=("p95", "mean"), le3=("le3", "mean"),
             thr=("thr", "mean"), los=("los", "mean"),
-            jmb=("j_per_mb", "mean"), jmb_se=("j_per_mb", "sem"),
+            jmb=("j_per_mb_total", "mean"), jmb_se=("j_per_mb_total", "sem"),
+            jmb_f=("j_per_mb_flight", "mean"),
             nseed=("soj", "size")).reset_index()
         print(agg.to_string(index=False))
 

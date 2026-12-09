@@ -471,6 +471,9 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
         # configured alpha_prior_end is dead and the arm silently degenerates into
         # a constant-alpha run (that is exactly what happened to v46).
         self._anneal_alpha_prior(episode)
+        # Entropy anneal: OFF by default (see the parser help and log section 26).
+        if bool(getattr(self.args, "entropy_anneal_apply", False)):
+            self._anneal_entropy(episode)
         if bool(getattr(self.args, "jammer_use_prior_behavior", False)):
             horizon = max(1, int(getattr(self.args, "jammer_prior_mix_decay_episodes", 1500)))
             progress = min(1.0, max(0.0, float(episode) / horizon))
@@ -639,6 +642,14 @@ def build_parser():
     # drops below ~0.6 and the argmax policy stays at its initial constants.
     parser.add_argument("--entropy_anneal_episodes", type=int, default=0,
                         help=">0: linearly anneal both entropy coefficients over N episodes.")
+    # Until 2026-12-10 the entropy anneal lived only in the base class hook, which
+    # this runner overrides -- so it never ran in ANY arm (see experiment_log
+    # section 26).  Enabling it changes the training distribution, so arms v41-v48
+    # (the whole W_V4_EFLIGHT dose scan) all ran WITHOUT it; turning it on is a
+    # deliberate re-baselining decision and must not happen implicitly.
+    parser.add_argument("--entropy_anneal_apply", action="store_true",
+                        help="Apply the entropy anneal inside the LLM runner hook "
+                             "(default off keeps every arm bit-comparable with v41-v48).")
     parser.add_argument("--entropy_coef_end_disc", type=float, default=None,
                         help="Discrete entropy floor. Unset = no annealing.")
     parser.add_argument("--entropy_coef_end_cont", type=float, default=None,

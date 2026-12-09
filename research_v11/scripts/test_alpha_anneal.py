@@ -127,6 +127,14 @@ def main():
     assert abs(r.agent.ent_disc_coef - 0.006) < 1e-9, r.agent.ent_disc_coef
     print("[ok] base hook ent anneal ->", round(r.agent.ent_disc_coef, 6))
 
+    # ---- 8. opt-in: --entropy_anneal_apply turns it on inside the LLM runner ----
+    r = make_runner(alpha=0.0, ent_anneal=100)
+    r.args.entropy_anneal_apply = True
+    r._log_llm_health = lambda ep: None
+    Runner_MAPPO_UAV_LLM._on_episode_start(r, 51)
+    assert abs(r.agent.ent_disc_coef - 0.006) < 1e-9, r.agent.ent_disc_coef
+    print("[ok] LLM hook opt-in ent  ->", round(r.agent.ent_disc_coef, 6))
+
     print("\nALL_OK")
 
 
