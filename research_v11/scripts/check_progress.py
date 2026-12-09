@@ -10,10 +10,27 @@ Usage:
 """
 import argparse
 import glob
+import io
 import os
 import sys
 import time
 from datetime import datetime
+
+
+class _Tee:
+    """Mirror stdout into a buffer so one call both prints and records."""
+
+    def __init__(self, real, buf):
+        self.real = real
+        self.buf = buf
+
+    def write(self, s):
+        self.real.write(s)
+        self.buf.write(s)
+        return len(s)
+
+    def flush(self):
+        self.real.flush()
 
 import pandas as pd
 
@@ -57,6 +74,80 @@ def requested_episodes(run_dir):
     return None
 
 
+def find_log(run_dir):
+    """Locate the training log for a run directory.
+
+    Historically the log lives next to the run dir as '<rundir>.log', but the
+    scheduled-task bat files write 'runs/_<short>.log' (e.g. runs/_r2.log).
+    Missing this made every arm look un-ended, which silently hid the real
+    [END] marker and made finished runs report as 'RUNNING or stalled'.
+    """
+    base = run_dir.rstrip("/\\")
+    parent = os.path.dirname(base)
+    name = os.path.basename(base)
+    cands = [base + ".log", os.path.join(parent, "_%s.log" % name.split("_")[0])]
+    cands += sorted(glob.glob(os.path.join(parent, "_%s*.log" % name.split("_")[0])))
+    for c in cands:
+        if c and os.path.exists(c):
+            try:
+                return c, open(c, "r", encoding="utf-8", errors="ignore").read()
+            except Exception:
+                continue
+    return None, ""
+
+
+_CMDLINES = None
+
+
+def running_cmdlines(force=False):
+    """One snapshot of every live process command line (psutil, best effort)."""
+    global _CMDLINES
+    if _CMDLINES is not None and not force:
+        return _CMDLINES
+    out = []
+    try:
+        import psutil
+        for p in psutil.process_iter(["cmdline"]):
+            try:
+                cl = p.info.get("cmdline") or []
+                if cl:
+                    out.append(" ".join(cl))
+            except Exception:
+                pass
+    except Exception:
+        pass
+    _CMDLINES = out
+    return out
+
+
+def is_alive(run_dir):
+    """True if some python process mentions this run directory on its command line."""
+    token = os.path.basename(run_dir.rstrip("/\\"))
+    return any(token in cl for cl in running_cmdlines())
+
+
+def effective_target(run_dir, want):
+    """Honour --stop-after / --stop_after_episodes.
+
+    resolved_runner.yaml keeps max_train_episodes=2000 even when the launcher
+    passes --stop-after 150, so the ETA would be 13x too far out and every
+    short probe arm looked like a 2000-episode run.
+    """
+    token = os.path.basename(run_dir.rstrip("/\\"))
+    for cl in running_cmdlines():
+        if token not in cl:
+            continue
+        parts = cl.split()
+        for i, p in enumerate(parts):
+            if p in ("--stop-after", "--stop_after_episodes") and i + 1 < len(parts):
+                try:
+                    v = int(float(parts[i + 1]))
+                    return v if want is None else min(want, v)
+                except (ValueError, TypeError):
+                    pass
+    return want
+
+
 def report_run(run_dir, show_finished):
     csvs = sorted(glob.glob(os.path.join(run_dir, "MAPPO_DDQN*.csv")))
     if not csvs:
@@ -67,14 +158,8 @@ def report_run(run_dir, show_finished):
         return True
 
     n = len(d)
-    want = requested_episodes(run_dir)
-    log = run_dir.rstrip("/\\") + ".log"
-    log_txt = ""
-    if os.path.exists(log):
-        try:
-            log_txt = open(log, "r", encoding="utf-8", errors="ignore").read()
-        except Exception:
-            pass
+    want = effective_target(run_dir, requested_episodes(run_dir))
+    log, log_txt = find_log(run_dir)
     ended = "[END] training completed" in log_txt
     if ended and not show_finished:
         return False
@@ -108,7 +193,10 @@ def report_run(run_dir, show_finished):
         print("  STATE  : FINISHED in %s min" % m)
         return True
 
-    if want and n < want:
+    if want and n >= want:
+        print("  STATE  : DONE  %d/%d (100%%)  CSV 完整%s"
+              % (n, want, "" if ended else "，日志缺 [END] 行"))
+    elif want and n < want:
         # rate from file mtime vs process start is unreliable; use CSV mtime spread
         try:
             t0 = os.path.getctime(csvs[0])
@@ -118,14 +206,24 @@ def report_run(run_dir, show_finished):
             eta = datetime.fromtimestamp(t1 + per * (want - n)).strftime("%H:%M")
             if stale > 300:
                 print("  STATE  : STALLED  %d/%d (%.1f%%)  CSV 已 %.0f min 无写入"
-                      "  (进程可能已退出)" % (n, want, 100.0 * n / want, stale / 60.0))
+                      "  (进程%s)" % (n, want, 100.0 * n / want, stale / 60.0,
+                                    "仍在，疑似卡住" if is_alive(run_dir) else "已退出"))
             else:
                 print("  STATE  : RUNNING  %d/%d (%.1f%%)  %.3f min/ep  ETA ~%s"
                       % (n, want, 100.0 * n / want, per / 60.0, eta))
         except Exception:
             print("  STATE  : RUNNING  %d/%d" % (n, want))
     else:
-        print("  STATE  : RUNNING or stalled (no episode target found)")
+        # no episode target parsed: fall back on CSV freshness only
+        try:
+            stale = time.time() - os.path.getmtime(csvs[0])
+        except Exception:
+            stale = 1e9
+        if stale > 900:
+            print("  STATE  : IDLE  %d eps  CSV 已 %.0f min 无写入（无 target，疑似已停）"
+                  % (n, stale / 60.0))
+        else:
+            print("  STATE  : RUNNING  %d eps (no target parsed)" % n)
     err = run_dir.rstrip("/\\") + ".err"
     if os.path.exists(err) and os.path.getsize(err) > 0:
         tail_err = open(err, "r", encoding="utf-8", errors="ignore").read()[-400:]
@@ -136,8 +234,15 @@ def report_run(run_dir, show_finished):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="also show finished runs")
+    ap.add_argument("--append-md", action="store_true",
+                    help="append this snapshot to runs/PROGRESS.md (durable audit trail)")
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     a = ap.parse_args()
+
+    buf = None
+    if a.append_md:
+        buf = io.StringIO()
+        sys.stdout = _Tee(sys.__stdout__, buf)
 
     def freshness(p):
         """Dir mtime only changes on file create/delete, so an arm that keeps
@@ -166,6 +271,27 @@ def main():
             print("  [%s] probe failed: %s" % (os.path.basename(p), e))
     if active == 0:
         print("(no active run; pass --all to inspect finished ones)")
+
+    if buf is not None:
+        sys.stdout = sys.__stdout__
+        path = os.path.join(a.root, "PROGRESS.md")
+        new = buf.getvalue()
+        try:
+            old = open(path, "r", encoding="utf-8").read() if os.path.exists(path) else ""
+            # keep the header once, append the rest
+            head = "# research_v11 训练进度巡检记录\n\n每次巡检一行一个快照，最新在最下方。\n"
+            if not old:
+                old = head
+            if "=== research_v11 progress" in old:
+                # avoid an exact duplicate snapshot (same minute, same content)
+                if new.strip() in old:
+                    new = ""
+            if new:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(old.rstrip() + "\n\n```\n" + new.strip() + "\n```\n")
+                print("snapshot appended to %s" % path, file=sys.stderr)
+        except Exception as e:
+            print("failed to append PROGRESS.md: %s" % e, file=sys.stderr)
     return 0
 
 
