@@ -34,3 +34,41 @@
   last200: k= 10.78  sim=0.9196  SSR=1.311  soj=7.749  thr=355.7  blg=44.13  comp=0.8869
   STATE  : STALLED  75/2000 (3.8%)  CSV 已 186 min 无写入  (进程已退出)
 ```
+
+```
+=== research_v11 progress  2026-12-09 15:30 ===
+== v39_ue_head_beta4_600_seed0  (600/2000 episodes)
+  last50 : k= 11.20  sim=0.9021  SSR=1.296  soj=4.363  thr=382.5  blg=17.82  comp=0.9524
+  last200: k= 11.12  sim=0.9028  SSR=1.338  soj=4.335  thr=382.4  blg=17.72  comp=0.9529
+  STATE  : RUNNING  600/2000 (30.0%)  0.035 min/ep  ETA ~16:19
+
+== v39_ue_head_beta0_600_seed0  (600/2000 episodes)
+  last50 : k= 11.19  sim=0.9066  SSR=1.403  soj=5.819  thr=373.8  blg=25.70  comp=0.9320
+  last200: k= 11.05  sim=0.9053  SSR=1.390  soj=5.966  thr=373.6  blg=26.55  comp=0.9303
+  STATE  : RUNNING  600/2000 (30.0%)  0.035 min/ep  ETA ~16:19
+
+== v38_ue_head_150_frozen_seed0  (150/2000 episodes)
+  last50 : k= 10.63  sim=0.9014  SSR=1.418  soj=7.741  thr=358.2  blg=42.40  comp=0.8914
+  last200: k= 10.56  sim=0.9024  SSR=1.458  soj=7.813  thr=356.8  blg=43.36  comp=0.8887
+  STATE  : STALLED  150/2000 (7.5%)  CSV 已 25 min 无写入  (进程已退出)
+
+== v37_r4_nok_2000_seed0  (7/2000 episodes)
+  last50 : k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
+  last200: k= 10.48  sim=0.9029  SSR=1.562  soj=7.891  thr=355.2  blg=45.39  comp=0.8834
+  STATE  : STALLED  7/2000 (0.3%)  CSV 已 36 min 无写入  (进程已退出)
+
+== v36_beta4_r2_nobeta_dly_opt_200_frozen_seed0  (200/2000 episodes)
+  last50 : k= 13.48  sim=0.9173  SSR=1.135  soj=4.447  thr=382.0  blg=18.29  comp=0.9509
+  last200: k= 12.28  sim=0.9132  SSR=1.259  soj=4.380  thr=382.5  blg=17.78  comp=0.9523
+  STATE  : STALLED  200/2000 (10.0%)  CSV 已 40 min 无写入  (进程已退出)
+
+== v36_beta4_r4_scaled_nok_200_frozen_seed0  (200/2000 episodes)
+  last50 : k= 11.24  sim=0.9044  SSR=1.375  soj=4.360  thr=382.5  blg=17.55  comp=0.9535
+  last200: k= 10.87  sim=0.9029  SSR=1.396  soj=4.343  thr=382.5  blg=17.52  comp=0.9532
+  STATE  : STALLED  200/2000 (10.0%)  CSV 已 40 min 无写入  (进程已退出)
+
+== v35_r4_nok_2000_seed0  (6/2000 episodes)
+  last50 : k= 10.45  sim=0.9061  SSR=1.650  soj=7.777  thr=355.4  blg=45.59  comp=0.8831
+  last200: k= 10.45  sim=0.9061  SSR=1.650  soj=7.777  thr=355.4  blg=45.59  comp=0.8831
+  STATE  : STALLED  6/2000 (0.3%)  CSV 已 51 min 无写入  (进程已退出)
+```
