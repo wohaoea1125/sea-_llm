@@ -614,6 +614,16 @@ def build_parser():
                         help="Entropy coefficient for the discrete UE head (2a-A4).")
     parser.add_argument("--entropy_coef_cont", type=float, default=None,
                         help="Entropy coefficient for the continuous head (2a-A4).")
+    # Entropy annealing (default OFF).  A constant coefficient is why sigma never
+    # drops below ~0.6 and the argmax policy stays at its initial constants.
+    parser.add_argument("--entropy_anneal_episodes", type=int, default=0,
+                        help=">0: linearly anneal both entropy coefficients over N episodes.")
+    parser.add_argument("--entropy_coef_end_disc", type=float, default=None,
+                        help="Discrete entropy floor. Unset = no annealing.")
+    parser.add_argument("--entropy_coef_end_cont", type=float, default=None,
+                        help="Continuous entropy floor. Unset = no annealing.")
+    parser.add_argument("--max_grad_norm", type=float, default=0.5,
+                        help="Gradient clip norm for actor and critic (0.5 = legacy).")
     parser.add_argument("--team_reward", action="store_true",
                         help="Broadcast the UAV team-mean reward to every actor to match the shared critic.")
 

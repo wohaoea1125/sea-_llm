@@ -214,6 +214,7 @@ class PPO_agent:
         # (Engstrom et al. 2020; Huang et al. 2022 reward scaling).
         self.reward_scaling = bool(getattr(args, "reward_scaling", False))
         self.reward_scale_ema = float(getattr(args, "reward_scale_ema", 0.05))
+        self.max_grad_norm = float(getattr(args, "max_grad_norm", 0.5))
         self.ret_std = None          # running std of discounted returns
         self.reward_sigma = 1.0      # last applied divisor
         self.last_diag = {}
@@ -381,7 +382,7 @@ class PPO_agent:
                 critic_loss = F.mse_loss(v, critic_target)
                 self.optimizer_critic.zero_grad()
                 critic_loss.backward()
-                gn_c = nn.utils.clip_grad_norm_(self.critic.parameters(), 0.5)
+                gn_c = nn.utils.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
                 self.optimizer_critic.step()
 
                 actor_losses = []
@@ -438,7 +439,7 @@ class PPO_agent:
                 actor_loss = torch.stack(actor_losses).mean()
                 self.optimizer_actor.zero_grad()
                 actor_loss.backward()
-                gn_a = nn.utils.clip_grad_norm_(self.actor.parameters(), 0.5)
+                gn_a = nn.utils.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
                 self.optimizer_actor.step()
                 with torch.no_grad():
                     diag["gn_a"].append(float(gn_a))
@@ -762,6 +763,25 @@ class Runner_MAPPO_UAV:
     def _on_episode_start(self, episode):
         """Hook called at the beginning of each episode. Subclasses may override."""
         self.agent.beta_kl = self.agent.beta_kl_start * max(0.1, 1 - episode / self.args.max_train_episodes)
+        # Optional linear annealing of the entropy bonus.  A constant coefficient
+        # is what keeps sigma at 0.598 for 2000 episodes: the sampled policy never
+        # sharpens, so the deterministic (argmax) policy stays at its initial
+        # uniform solution.  Default OFF (entropy_anneal_episodes=0) keeps every
+        # earlier run bit-identical.
+        _anneal = int(getattr(self.args, "entropy_anneal_episodes", 0) or 0)
+        if _anneal > 0:
+            _frac = min(1.0, max(0.0, (episode - 1) / float(_anneal)))
+            for _attr, _s_name, _e_name in (
+                    ("ent_disc_coef", "entropy_coef_disc", "entropy_coef_end_disc"),
+                    ("ent_cont_coef", "entropy_coef_cont", "entropy_coef_end_cont")):
+                _start = getattr(self.args, _s_name, None)
+                if _start is None:
+                    _start = float(self.args.entropy_coef)
+                _end = getattr(self.args, _e_name, None)
+                if _end is None:
+                    _end = _start
+                setattr(self.agent, _attr,
+                        float(_start) + _frac * (float(_end) - float(_start)))
 
     def run(self):
         print("=" * 65)
@@ -1509,6 +1529,16 @@ if __name__ == "__main__":
     parser.add_argument("--rollout_episodes", type=int, default=5)
     parser.add_argument("--K_epochs", type=int, default=3)
     parser.add_argument("--entropy_coef", type=float, default=0.006)
+    # Entropy annealing (default OFF).  Set --entropy_anneal_episodes>0 together
+    # with --entropy_coef_end_* to let the sampling distribution sharpen.
+    parser.add_argument("--entropy_anneal_episodes", type=int, default=0)
+    parser.add_argument("--entropy_coef_end_disc", type=float, default=None)
+    parser.add_argument("--entropy_coef_end_cont", type=float, default=None)
+    # Reward scaling + configurable grad clip (default OFF / 0.5 = legacy).
+    parser.add_argument("--reward_scaling", action="store_true",
+                        help="divide the step reward by an EMA of the discounted-return std")
+    parser.add_argument("--reward_scale_ema", type=float, default=0.05)
+    parser.add_argument("--max_grad_norm", type=float, default=0.5)
     parser.add_argument("--mini_batch_size", type=int, default=64)
     parser.add_argument("--beta_kl", type=float, default=1.0)
 

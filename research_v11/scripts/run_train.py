@@ -128,6 +128,10 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "mini_batch_size": train["mini_batch_size"],
         "lr_actor": train["actor_lr"],
         "lr_critic": train["critic_lr"],
+        # Cosine-annealing floors. Defaults reproduce the previously hard-coded
+        # 1e-5 / 1e-6 so every older config stays bit-identical.
+        "lr_actor_min": float(train.get("actor_lr_min", 1e-5)),
+        "lr_critic_min": float(train.get("critic_lr_min", 1e-6)),
         "entropy_coef_disc": train["entropy_coef_discrete"],
         "entropy_coef_cont": train["entropy_coef_continuous"],
         "team_reward": bool(train.get("team_reward", False)),
@@ -152,9 +156,20 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "jammer_use_prior_behavior": bool(llm["use_llm_jammer"]),
         "jammer_prior_behavior_mix_end": algo["jammer_prior_mix_end"],
         "jammer_prior_mix_decay_episodes": algo["jammer_prior_mix_decay_episodes"],
+        # --- P0/P1 trainer knobs (all default to the legacy behaviour) ---
+        "reward_scaling": bool(train.get("reward_scaling", False)),
+        "reward_scale_ema": float(train.get("reward_scale_ema", 0.05)),
+        "max_grad_norm": float(train.get("max_grad_norm", 0.5)),
+        "entropy_anneal_episodes": int(train.get("entropy_anneal_episodes", 0)),
     }
     for name, value in mapping.items():
         _flag(cmd, name, value)
+    # Optional entropy floor. None means "no annealing" and must not be passed,
+    # otherwise argparse would receive the literal string "None".
+    for name, key in (("entropy_coef_end_disc", "entropy_coef_end_discrete"),
+                      ("entropy_coef_end_cont", "entropy_coef_end_continuous")):
+        if train.get(key) is not None:
+            _flag(cmd, name, float(train[key]))
 
     # LLM endpoint must reach the child process explicitly.  Leaving it empty
     # makes the planner talk to api.openai.com with a DashScope-style key and
@@ -183,6 +198,8 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--episodes", type=int, default=None)
+    parser.add_argument("--stop-after", type=int, default=None,
+                        help="stop after N episodes but keep the full-length lr schedule")
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--checkpoint-every", type=int, default=None,
                         help="Save UAV and jammer checkpoints every N episodes.")
@@ -651,6 +668,10 @@ def main() -> int:
         if not ckpt.is_absolute():
             ckpt = (Path.cwd() / ckpt).resolve()
         command.extend(["--uav_ckpt", str(ckpt)])
+    if args.stop_after is not None:
+        # Keeps the cosine lr schedule of the full-length run, so a short probe
+        # arm is comparable with the real one instead of jumping to eta_min.
+        command.extend(["--stop_after_episodes", str(int(args.stop_after))])
     return subprocess.call(command, cwd=str(SRC), env=env)
 
 
