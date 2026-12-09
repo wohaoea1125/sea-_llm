@@ -307,3 +307,49 @@
   last200: k=  9.92  sim=0.8991  SSR=1.545  soj=5.252  thr=377.4  blg=22.42  comp=0.9407
   STATE  : FINISHED in 60.5 min
 ```
+
+```
+=== research_v11 progress  2026-12-09 23:56 ===
+== v43_efly_w10_1000_seed2  (1000/1000 episodes)
+  last50 : k= 10.66  sim=0.9091  SSR=1.509  soj=5.280  thr=377.4  blg=22.49  comp=0.9403
+  last200: k= 10.72  sim=0.9111  SSR=1.504  soj=5.317  thr=377.1  blg=22.83  comp=0.9396
+  STATE  : FINISHED in 38.5 min
+
+== v43_efly_w10_1000_seed1  (1000/1000 episodes)
+  last50 : k= 10.31  sim=0.9065  SSR=1.535  soj=4.985  thr=378.6  blg=21.69  comp=0.9433
+  last200: k= 10.48  sim=0.9076  SSR=1.521  soj=5.047  thr=378.3  blg=21.89  comp=0.9425
+  STATE  : FINISHED in 38.5 min
+
+== v43_efly_w10_1000_seed0  (1000/1000 episodes)
+  last50 : k= 10.76  sim=0.9097  SSR=1.458  soj=5.006  thr=378.7  blg=21.36  comp=0.9431
+  last200: k= 10.97  sim=0.9097  SSR=1.427  soj=5.072  thr=378.6  blg=21.52  comp=0.9430
+  STATE  : FINISHED in 38.5 min
+
+== _smoke_llm_a50  (20/20 episodes)
+  last50 : k= 10.41  sim=0.9284  SSR=1.369  soj=10.117  thr=328.0  blg=72.05  comp=0.8161
+  last200: k= 10.41  sim=0.9284  SSR=1.369  soj=10.117  thr=328.0  blg=72.05  comp=0.8161
+  llm    : plans=41  fallback=0  denied=0  (2.05 plans/ep)
+  STATE  : FINISHED in 3.9 min
+
+== _smoke_llm_a10  (20/20 episodes)
+  last50 : k= 10.43  sim=0.9192  SSR=1.388  soj=7.667  thr=354.1  blg=45.12  comp=0.8841
+  last200: k= 10.43  sim=0.9192  SSR=1.388  soj=7.667  thr=354.1  blg=45.12  comp=0.8841
+  llm    : plans=41  fallback=0  denied=0  (2.05 plans/ep)
+  STATE  : FINISHED in 3.9 min
+
+== _smoke_llm_a30  (20/20 episodes)
+  last50 : k= 10.48  sim=0.9258  SSR=1.344  soj=8.535  thr=343.8  blg=56.19  comp=0.8564
+  last200: k= 10.48  sim=0.9258  SSR=1.344  soj=8.535  thr=343.8  blg=56.19  comp=0.8564
+  llm    : plans=41  fallback=0  denied=0  (2.05 plans/ep)
+  STATE  : FINISHED in 3.8 min
+
+== v42_efly_w05_600_seed0  (600/600 episodes)
+  last50 : k= 10.75  sim=0.9108  SSR=1.568  soj=5.416  thr=377.1  blg=23.43  comp=0.9384
+  last200: k= 10.74  sim=0.9110  SSR=1.551  soj=5.547  thr=375.9  blg=24.24  comp=0.9363
+  STATE  : FINISHED in 21.4 min
+
+== v42_efly_w10_600_seed0  (600/600 episodes)
+  last50 : k= 10.69  sim=0.9066  SSR=1.436  soj=5.456  thr=375.7  blg=23.90  comp=0.9372
+  last200: k= 10.37  sim=0.9072  SSR=1.537  soj=5.680  thr=374.9  blg=25.02  comp=0.9345
+  STATE  : FINISHED in 21.4 min
+```
