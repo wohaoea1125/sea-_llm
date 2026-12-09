@@ -762,6 +762,10 @@ class Runner_MAPPO_UAV:
             "grad_norm_actor", "grad_norm_critic",
             "adv_std_raw", "reward_sigma", "ret_std",
             "lr_actor", "lr_critic", "buffer_steps",
+            # Effective entropy coefficients.  Added 2026-12-10 (experiment_log
+            # section 32) because the annulus was dead for every arm until then and
+            # there was no way to verify from the logs that it actually ran.
+            "ent_coef_disc", "ent_coef_cont",
         ]
         with open(self.diag_path, "w", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(diag_headers)
@@ -1334,6 +1338,8 @@ class Runner_MAPPO_UAV:
                             f"{self.agent.optimizer_actor.param_groups[0]['lr']:.8f}",
                             f"{self.agent.optimizer_critic.param_groups[0]['lr']:.8f}",
                             self.buffer.counter,
+                            f"{float(getattr(self.agent, 'ent_disc_coef', 0.0)):.8f}",
+                            f"{float(getattr(self.agent, 'ent_cont_coef', 0.0)):.8f}",
                         ])
                 self.buffer.clear_buffer()
                 # Advance the learning-rate schedules only when an optimizer
