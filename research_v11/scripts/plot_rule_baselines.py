@@ -32,7 +32,7 @@ C_FLY = "#1f4e79"
 
 # 编号顺序 = 调度质量从好到坏的直觉顺序
 ORDER = [
-    ("learned", "MAPPO (v43, W=1.0)"),
+    ("learned", "MAPPO (v43, W=1.0, 3 seeds)"),
     ("mw_hover", "MaxWeight + hover"),
     ("mw_fly_backlog_slow", "MaxWeight + slow plan, 4.5 m"),
     ("mw_fly_backlog_mid", "MaxWeight + mid plan, 6.8 m"),
@@ -47,19 +47,38 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=DEFAULT)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--learned-extra", nargs="*", default=None,
+                    help="额外的 learned 臂 per-episode CSV，用于聚合成多 seed 均值")
     args = ap.parse_args()
 
     per = pd.read_csv(os.path.join(args.dir, "rule_baselines_per_episode.csv"))
     piv = per.pivot(index="episode", columns="policy")
+    n = len(piv)
+
+    # learned 臂可以用多个 ckpt 的评测聚合成 3-seed 均值（规则臂是确定性的，只有一组）。
+    COLS = ["soj", "p95", "le3", "thr", "sim", "los", "ssr", "j_per_mb_total"]
+    extra = list(args.learned_extra or [])
+    if extra:
+        series = [pd.DataFrame({c: piv[c]["learned"] for c in COLS})]
+        for f in extra:
+            e = pd.read_csv(f)
+            e = e[e["policy"] == "learned"].set_index("episode").sort_index()
+            series.append(pd.DataFrame({c: e[c] for c in COLS}))
+        stack = pd.concat(series)
+        L = stack.groupby(level=0).mean()
+        print(f"[learned] aggregated {len(series)} checkpoints x {len(L)} episodes")
 
     def m(pol, col):
+        if pol == "learned" and extra:
+            return float(L[col].mean())
         return float(piv[col][pol].mean())
 
     def se(pol, col):
-        v = piv[col][pol].values
+        if pol == "learned" and extra:
+            v = L[col].values
+        else:
+            v = piv[col][pol].values
         return float(v.std(ddof=1) / np.sqrt(len(v)))
-
-    n = len(piv)
     num = {k: i + 1 for i, (k, _) in enumerate(ORDER)}
 
     fig, axes = plt.subplots(2, 2, figsize=(13.6, 10.4), constrained_layout=True)
@@ -91,7 +110,7 @@ def main():
     ax.text(-20, 3.688, "7 off scale at 4.13 s,  8 at 7.21 s", fontsize=8,
             color="#444", va="bottom")
     ax.set(xlabel="total energy per Mb  (J/Mb)", ylabel="end-to-end sojourn (s)",
-           title="(a) a 3-line rule ties the policy on sojourn")
+           title="(a) sojourn is saturated: rule and policy overlap")
     ax.set_xlim(-40, 730)
     ax.set_ylim(3.68, 3.86)
     ax.grid(alpha=0.25)
@@ -119,7 +138,7 @@ def main():
 
     # ---------------- (c) paired p95 delta ----------------
     ax = axes[1, 0]
-    base = piv["p95"]["learned"].values
+    base = (L["p95"].values if extra else piv["p95"]["learned"].values)
     rows = []
     for pol, _ in ORDER:
         if pol == "learned":
