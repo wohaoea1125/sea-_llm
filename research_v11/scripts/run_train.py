@@ -557,8 +557,8 @@ def main() -> int:
         if args.guard_queue_delay:
             cfg["reward"]["uav_queue_delay_reward_mode"] = 1.0
     if args.queue_bias_beta is not None:
-        if not args.uav_ssr_delay_rate_guard or args.queue_bias_beta < 0:
-            parser.error("--queue-bias-beta requires the SSR-delay arm and a nonnegative value")
+        if args.queue_bias_beta < 0:
+            parser.error("--queue-bias-beta must be nonnegative")
         if float(cfg["reward"].get("uav_task_obs_log_scale_bits", 0.0)) > 0:
             parser.error("queue bias currently requires linear queue observations")
         cfg["training"]["queue_bias_beta"] = args.queue_bias_beta
