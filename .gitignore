@@ -62,3 +62,4 @@ case2_LLM/*.json
 # Keep experiment records if needed later
 !case2_LLM/experiment_records/
 !case2_LLM/experiment_records/**
+_refs/
