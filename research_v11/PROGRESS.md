@@ -397,3 +397,56 @@
   last200: k= 10.39  sim=0.9171  SSR=1.289  soj=7.588  thr=357.6  blg=44.51  comp=0.8877
   STATE  : FINISHED in 0.1 min
 ```
+
+```
+=== research_v11 progress  2026-12-10 02:07 ===
+== v48_efly_w05_1000_seed2  (66/1000 episodes)
+  last50 : k= 10.60  sim=0.9181  SSR=1.373  soj=7.558  thr=358.7  blg=41.44  comp=0.8934
+  last200: k= 10.59  sim=0.9177  SSR=1.344  soj=7.578  thr=358.3  blg=41.83  comp=0.8925
+  STATE  : RUNNING  66/1000 (6.6%)  0.060 min/ep  ETA ~03:03
+
+== v48_efly_w05_1000_seed1  (67/1000 episodes)
+  last50 : k= 10.67  sim=0.9166  SSR=1.229  soj=7.476  thr=358.4  blg=41.75  comp=0.8929
+  last200: k= 10.60  sim=0.9178  SSR=1.232  soj=7.538  thr=358.5  blg=41.79  comp=0.8927
+  STATE  : RUNNING  67/1000 (6.7%)  0.059 min/ep  ETA ~03:03
+
+== v47_efly_w20_1000_seed1  (140/1000 episodes)
+  last50 : k= 10.20  sim=0.9151  SSR=1.530  soj=7.546  thr=358.7  blg=41.29  comp=0.8937
+  last200: k= 10.29  sim=0.9148  SSR=1.405  soj=7.559  thr=358.5  blg=41.39  comp=0.8934
+  STATE  : RUNNING  140/1000 (14.0%)  0.048 min/ep  ETA ~02:49
+
+== v47_efly_w20_1000_seed0  (141/1000 episodes)
+  last50 : k= 10.23  sim=0.9114  SSR=1.484  soj=7.610  thr=358.7  blg=41.96  comp=0.8924
+  last200: k= 10.28  sim=0.9143  SSR=1.420  soj=7.643  thr=358.2  blg=42.17  comp=0.8920
+  STATE  : RUNNING  141/1000 (14.1%)  0.048 min/ep  ETA ~02:48
+
+== v48_efly_w05_1000_seed0  (66/1000 episodes)
+  last50 : k= 10.30  sim=0.9151  SSR=1.376  soj=7.655  thr=357.8  blg=42.43  comp=0.8907
+  last200: k= 10.34  sim=0.9166  SSR=1.366  soj=7.638  thr=357.7  blg=42.52  comp=0.8906
+  STATE  : RUNNING  66/1000 (6.6%)  0.060 min/ep  ETA ~03:03
+
+== v47_efly_w20_1000_seed2  (139/1000 episodes)
+  last50 : k= 10.08  sim=0.9098  SSR=1.413  soj=7.572  thr=359.0  blg=40.97  comp=0.8942
+  last200: k= 10.29  sim=0.9127  SSR=1.321  soj=7.622  thr=358.5  blg=41.75  comp=0.8926
+  STATE  : RUNNING  139/1000 (13.9%)  0.049 min/ep  ETA ~02:49
+
+== _aborted_v46_anneal_287eps  (288/1000 episodes)
+  last50 : k= 10.30  sim=0.9294  SSR=2.071  soj=9.572  thr=320.7  blg=79.51  comp=0.7979
+  last200: k=  9.95  sim=0.9247  SSR=1.984  soj=9.409  thr=328.4  blg=71.62  comp=0.8178
+  STATE  : FINISHED in 0.0 min
+
+== v45_w0_1000_seed2  (1000/1000 episodes)
+  last50 : k= 11.21  sim=0.9146  SSR=1.426  soj=5.237  thr=377.5  blg=22.34  comp=0.9409
+  last200: k= 11.26  sim=0.9124  SSR=1.393  soj=5.300  thr=377.1  blg=22.71  comp=0.9400
+  STATE  : FINISHED in 36.9 min
+
+== v45_w0_1000_seed1  (1000/1000 episodes)
+  last50 : k=  9.79  sim=0.9046  SSR=1.587  soj=4.993  thr=378.1  blg=22.25  comp=0.9419
+  last200: k= 10.02  sim=0.9061  SSR=1.557  soj=5.065  thr=378.4  blg=21.88  comp=0.9425
+  STATE  : FINISHED in 36.9 min
+
+== _aborted_v44_a10_290eps  (244/1000 episodes)
+  last50 : k= 11.04  sim=0.9279  SSR=1.749  soj=8.396  thr=347.7  blg=52.47  comp=0.8659
+  last200: k= 10.73  sim=0.9260  SSR=1.664  soj=8.255  thr=349.8  blg=50.24  comp=0.8714
+  STATE  : FINISHED in 0.0 min
+```
