@@ -51,21 +51,31 @@ def main():
 
     fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.0), constrained_layout=True)
 
-    def line(ax, col, se, label, fmt, ylab, ref=None, pad=0.10):
+    def line(ax, col, se, label, fmt, ylab, ref=None, pad=0.12, mode="lr"):
         for i, (ck, colour, marker) in enumerate(((args.ckpt, C_800, "o"), (1000, C_1000, "s"))):
             s = agg[agg["ckpt"] == ck].sort_values("W")
             if s.empty:
                 continue
             ax.errorbar(s["W"], s[col], yerr=s[se], marker=marker, color=colour,
                         lw=1.9, ms=6, capsize=3, label=f"ckpt {ck}")
-            dy = 10 if i == 0 else -14
-            for x, y in zip(s["W"], s[col]):
+            for j, (x, y) in enumerate(zip(s["W"], s[col])):
+                # ckpt 800 labels sit to the LEFT of the marker, ckpt 1000 to the
+                # right, so the two series never collide at any W.
+                if mode == "lr":
+                    dx, dy = (-15, -3) if i == 0 else (15, -3)
+                    ha = "right" if i == 0 else "left"
+                else:                      # "ud": ckpt 800 above, ckpt 1000 below
+                    dx, dy = 0, (12 if i == 0 else -17)
+                    ha = "center"
                 ax.annotate(fmt.format(y), (x, y), textcoords="offset points",
-                            xytext=(0, dy), ha="center", fontsize=8, color=colour)
+                            xytext=(dx, dy), ha=ha, fontsize=8, color=colour,
+                            bbox=dict(boxstyle="round,pad=0.12", fc="white",
+                                      ec="none", alpha=0.8))
         if ref is not None:
             ax.axhline(ref, ls="--", lw=1.0, color="#888888")
         lo, hi = ax.get_ylim()
         ax.set_ylim(lo - pad * (hi - lo), hi + pad * (hi - lo))
+        ax.set_xlim(min(ws) - 0.18, max(ws) + 0.18)
         ax.set_xlabel(r"$W_{\mathrm{eflight}}$ (flight-energy weight)")
         ax.set_ylabel(ylab)
         ax.set_xticks(ws)
@@ -81,7 +91,7 @@ def main():
     axes[0, 1].set_title("(b) energy efficiency", fontsize=10, loc="left")
 
     line(axes[1, 0], "los", "los_se", "lower right",
-         "{:.3f}", r"LoS fraction ($\rho_{\mathrm{LoS}}$)")
+         "{:.3f}", r"LoS fraction ($\rho_{\mathrm{LoS}}$)", pad=0.16, mode="ud")
     axes[1, 0].set_title("(c) line-of-sight is not traded away", fontsize=10, loc="left")
 
     ax = axes[1, 1]
@@ -91,18 +101,22 @@ def main():
             continue
         ax.plot(s["jmb"], s["soj"], marker=marker, color=colour, lw=1.6, ms=7,
                 label=f"ckpt {ck}")
-        for w, x, y in zip(s["W"], s["jmb"], s["soj"]):
+        for j, (w, x, y) in enumerate(zip(s["W"], s["jmb"], s["soj"])):
+            dx, dy = (10, 6) if j % 2 == 0 else (12, -11)
             ax.annotate(f"W={w:g}", (x, y), textcoords="offset points",
-                        xytext=(7, 5), fontsize=8, color=colour)
-    best = agg[agg["ckpt"] == args.ckpt].sort_values("soj").iloc[0]
-    ax.annotate("best latency\nat this ckpt", (best["jmb"], best["soj"]),
-                textcoords="offset points", xytext=(12, -22), fontsize=8,
-                color=C_800, arrowprops=dict(arrowstyle="->", color=C_800, lw=0.9))
-    ax.set_xlabel("Energy per Mb (J/Mb)")
+                        xytext=(dx, dy), fontsize=8, color=colour,
+                        bbox=dict(boxstyle="round,pad=0.12", fc="white",
+                                  ec="none", alpha=0.8))
+    ax.set_xlabel("Energy per Mb (J/Mb, flight+compute)")
     ax.set_ylabel("End-to-end sojourn (s)")
     ax.grid(alpha=0.25)
-    ax.legend(frameon=False, fontsize=8.5)
-    ax.set_title(f"(d) Pareto view at ckpt {args.ckpt}", fontsize=10, loc="left")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper right")
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo - 0.06 * (hi - lo), hi + 0.06 * (hi - lo))
+    lo, hi = ax.get_xlim()
+    ax.set_xlim(lo - 0.06 * (hi - lo), hi + 0.16 * (hi - lo))
+    ax.set_title(f"(d) Pareto view at ckpt {args.ckpt} (latency axis is flat within noise)",
+                 fontsize=10, loc="left")
 
     fig.suptitle("Flight-energy weight dose response (3 seeds x 24 paired eval seeds, "
                  "greedy, frozen v23 jammer)", fontsize=11)
