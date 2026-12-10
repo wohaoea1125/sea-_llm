@@ -119,21 +119,21 @@ def main():
     ax = axes[0, 1]
     OFF_B = {"learned": (13, 0), "mw_hover": (12, 0),
              "mw_fly_backlog_slow": (-14, -2), "mw_fly_backlog_mid": (13, 2),
-             "mw_fly_backlog": (13, -1), "mw_fly_ue": (13, 2),
-             "rr_fly_backlog": (13, 0)}
+             "mw_fly_backlog": (-15, -3), "mw_fly_ue": (-15, 3)}
     for pol, _ in ORDER:
         if pol in OFF_B:
             mark(ax, pol, m(pol, "j_per_mb_total"), m(pol, "ssr"),
                  se(pol, "j_per_mb_total"), se(pol, "ssr"), off=OFF_B[pol])
     gain = 100 * (m("learned", "ssr") / m("mw_fly_backlog_slow", "ssr") - 1)
-    ax.annotate(f"+{gain:.1f} % SSR over the\nbest rule, same fuel",
+    ax.annotate(f"+{gain:.1f} % semantic SSR over the\nbest rule, on 26 % less fuel",
                 xy=(m("learned", "j_per_mb_total"), m("learned", "ssr")),
-                xytext=(330, 162.5), fontsize=9, color=C_LEARN,
+                xytext=(250, 1.30), fontsize=9, color=C_LEARN,
                 arrowprops=dict(arrowstyle="->", color=C_LEARN, lw=1.1))
-    ax.text(-20, 147.5, "8 off scale (691 J/Mb)", fontsize=8, color="#444")
-    ax.set(xlabel="total energy per Mb  (J/Mb)", ylabel="SSR  (Msut/s)",
-           title="(b) the edge is link quality, and it is bought with fuel")
+    ax.text(-20, 0.862, "8 off scale (692 J/Mb);  7 coincides with 6", fontsize=8, color="#444")
+    ax.set(xlabel="total energy per Mb  (J/Mb)", ylabel="semantic SSR  (Msut/s)",
+           title="(b) flying more does not buy SSR: aiming does")
     ax.set_xlim(-40, 730)
+    ax.set_ylim(0.85, 1.45)
     ax.grid(alpha=0.25)
 
     # ---------------- (c) paired p95 delta ----------------
@@ -179,13 +179,13 @@ def main():
         r = 70 + 420 * m(pol, "j_per_mb_total") / 700.0
         mark(ax, pol, m(pol, "p95"), m(pol, "ssr"),
              size=r, fs=9, off=OFF_D[pol])
-    ax.text(6.05, 146.5, "4 and 6 omitted: within 0.08 s of 3 / 5",
-            fontsize=8, color="#444")
+    ax.text(6.05, 1.235, "4 and 6 omitted: with 3 / 5 to within 0.08 s",
+            fontsize=8, color="#444", va="top")
     ax.set(xlabel="p95 sojourn (s)  — lower is better",
-           ylabel="SSR (Msut/s)  — higher is better",
+           ylabel="semantic SSR (Msut/s)  — higher is better",
            title="(d) no policy dominates: security vs tail  (area ∝ J/Mb)")
     ax.set_xlim(5.8, 21.5)
-    ax.set_ylim(146, 172)
+    ax.set_ylim(0.84, 1.44)
     ax.grid(alpha=0.25)
 
     # ---------------- shared legend ----------------

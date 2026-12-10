@@ -166,7 +166,8 @@ def run_episode(cfg, base_seed, episode, policy, max_steps, spec,
         obs = obs[0]
     rng = np.random.default_rng(reset_seed * 1000 + 7)
 
-    tp, sim, los, fly, comp, rsec, bk = [], [], [], [], [], [], []
+    tp, sim, los, fly, comp, rsec, ssr, bk = [], [], [], [], [], [], [], []
+    d_ue, d_jam, sinr_b, jloss = [], [], [], []
     info = {}
     done = False
     while not done:
@@ -187,7 +188,12 @@ def run_episode(cfg, base_seed, episode, policy, max_steps, spec,
         fly.append(float(info.get("step_total_flight_energy", 0.0)))
         comp.append(float(info.get("step_total_compute_energy", 0.0)))
         rsec.append(float(info.get("step_total_rsec_bps_diag", 0.0)))
+        ssr.append(float(info.get("step_total_ssr_suts_per_s", 0.0)))
         bk.append(float(info.get("step_backlog_after_service_bits", 0.0)))
+        d_ue.append(float(info.get("step_avg_d_ue_uav_m", 0.0)))
+        d_jam.append(float(info.get("step_avg_d_jam_uav_m", 0.0)))
+        sinr_b.append(float(info.get("step_avg_sinr_b_db", 0.0)))
+        jloss.append(float(info.get("step_avg_jloss_db", 0.0)))
         done = bool(term.get(env.possible_agents[0], False)
                     or trunc.get(env.possible_agents[0], False))
 
@@ -208,12 +214,18 @@ def run_episode(cfg, base_seed, episode, policy, max_steps, spec,
         "compl": float(info.get("episode_task_completion_fraction", 0.0)),
         "sim": float(np.mean(sim)),
         "los": float(np.mean(los)),
-        "ssr": float(np.mean(rsec)) / 1e6,
+        "rsec": float(np.mean(rsec)) / 1e6,
+        "ssr": float(np.mean(ssr)) / 1e6,
         "backlog": bk[-1] / 1e6 if bk else 0.0,
         "efly": efly,
         "ecomp": ecomp,
         "j_per_mb_flight": efly / max(thr, 1e-9),
         "j_per_mb_total": (efly + ecomp) / max(thr, 1e-9),
+        # 几何 / 链路诊断：用来解释"为什么 p95 变差而 SSR 变好"
+        "d_ue": float(np.mean(d_ue)) if d_ue else 0.0,
+        "d_jam": float(np.mean(d_jam)) if d_jam else 0.0,
+        "sinr_b": float(np.mean(sinr_b)) if sinr_b else 0.0,
+        "jam_loss": float(np.mean(jloss)) if jloss else 0.0,
     }
 
 
@@ -286,7 +298,8 @@ def main() -> int:
     df.to_csv(rows_path, index=False)
 
     agg_cols = ["soj", "p50", "p95", "p99", "le3", "thr", "compl", "sim", "los",
-                "ssr", "backlog", "efly", "j_per_mb_total"]
+                "rsec", "ssr", "backlog", "efly", "j_per_mb_total",
+                "d_ue", "d_jam", "sinr_b", "jam_loss"]
     agg = df.groupby("policy")[agg_cols].agg(["mean", "sem"])
     agg.columns = [f"{a}_{b}" for a, b in agg.columns]
     agg = agg.reset_index()
