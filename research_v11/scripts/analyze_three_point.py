@@ -51,13 +51,27 @@ def run_dir(tag: str, seed: int) -> str:
 
 
 def load_arm(tag: str, ckpt: int) -> pd.DataFrame:
-    """把一个臂在该 ckpt 上的所有 seed 合成一条按 episode 对齐的均值序列。"""
+    """把一个臂在该 ckpt 上的所有 seed 合成一条按 episode 对齐的均值序列。
+
+    注意两种落盘格式（踩过）：
+      * 老格式（v40 那批）：逐集明细直接写在 `<run>_epXXXXX.csv`；
+      * 新格式：`<run>_epXXXXX.csv` 是聚合表（每行一个 policy、列名带 `_mean`），
+        逐集明细在 `<run>_epXXXXX_per_episode.csv`。
+    所以优先读 `_per_episode.csv`，读不到再退回主文件，并显式要求 `episode` 列。
+    """
     frames = []
     for s in ARMS[tag]["seeds"]:
-        f = OUT / f"{run_dir(tag, s)}_ep{ckpt:05d}.csv"
+        stem = OUT / f"{run_dir(tag, s)}_ep{ckpt:05d}"
+        f = Path(str(stem) + "_per_episode.csv")
+        if not f.is_file():
+            f = Path(str(stem) + ".csv")
         if not f.is_file():
             return None
         d = pd.read_csv(f)
+        if "episode" not in d.columns or "policy" not in d.columns:
+            raise SystemExit(
+                f"[format] {f.name} 没有 episode/policy 列（这是聚合表，不是逐集明细）；"
+                "请检查 eval_rule_baselines.py 的落盘格式")
         d = d[d["policy"] == "learned"].set_index("episode").sort_index()
         frames.append(d[METRICS])
     return pd.concat(frames).groupby(level=0).mean()
