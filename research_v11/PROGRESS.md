@@ -527,3 +527,41 @@
   last200: k= 10.35  sim=0.9078  SSR=1.577  soj=5.093  thr=377.8  blg=22.08  comp=0.9419
   STATE  : FINISHED in 48.7 min
 ```
+
+```
+=== research_v11 progress  2026-12-10 10:33 ===
+== v53_efly_w10_2000_seed0  (7/2000 episodes)
+  last50 : k= 10.49  sim=0.9221  SSR=1.388  soj=7.586  thr=358.2  blg=42.44  comp=0.8920
+  last200: k= 10.49  sim=0.9221  SSR=1.388  soj=7.586  thr=358.2  blg=42.44  comp=0.8920
+  STATE  : RUNNING  7/2000 (0.3%)  0.035 min/ep  ETA ~11:43
+
+== v53_efly_w10_2000_seed2  (7/2000 episodes)
+  last50 : k= 10.43  sim=0.9125  SSR=1.161  soj=7.645  thr=356.2  blg=44.48  comp=0.8864
+  last200: k= 10.43  sim=0.9125  SSR=1.161  soj=7.645  thr=356.2  blg=44.48  comp=0.8864
+  STATE  : RUNNING  7/2000 (0.3%)  0.035 min/ep  ETA ~11:43
+
+== v53_efly_w10_2000_seed1  (7/2000 episodes)
+  last50 : k= 10.48  sim=0.9213  SSR=1.218  soj=7.651  thr=359.7  blg=40.56  comp=0.8961
+  last200: k= 10.48  sim=0.9213  SSR=1.218  soj=7.651  thr=359.7  blg=40.56  comp=0.8961
+  STATE  : RUNNING  7/2000 (0.3%)  0.035 min/ep  ETA ~11:43
+
+== v51_efly_w30_1000_seed2  (1000/1000 episodes)
+  last50 : k= 11.68  sim=0.9115  SSR=1.326  soj=5.275  thr=377.3  blg=22.89  comp=0.9396
+  last200: k= 11.63  sim=0.9138  SSR=1.386  soj=5.288  thr=377.3  blg=22.92  comp=0.9396
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed0  (1000/1000 episodes)
+  last50 : k= 10.77  sim=0.9108  SSR=1.522  soj=4.986  thr=378.5  blg=21.47  comp=0.9434
+  last200: k= 11.01  sim=0.9105  SSR=1.428  soj=5.076  thr=378.1  blg=21.85  comp=0.9423
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed1  (1000/1000 episodes)
+  last50 : k=  9.61  sim=0.9049  SSR=1.664  soj=4.969  thr=378.5  blg=21.65  comp=0.9435
+  last200: k=  9.67  sim=0.9034  SSR=1.617  soj=4.997  thr=378.5  blg=21.58  comp=0.9432
+  STATE  : FINISHED in 39.3 min
+
+== _smoke_v51  (5/5 episodes)
+  last50 : k= 10.39  sim=0.8990  SSR=1.561  soj=8.013  thr=354.6  blg=45.76  comp=0.8834
+  last200: k= 10.39  sim=0.8990  SSR=1.561  soj=8.013  thr=354.6  blg=45.76  comp=0.8834
+  STATE  : FINISHED in 0.1 min
+```
