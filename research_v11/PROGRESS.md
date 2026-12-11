@@ -1771,3 +1771,79 @@
 - 同训练龄对照（同 seed0）：v53 ep302–400 soj 6.265 / thr 371.1 / eJ 69.1 kJ ⇒ 新臂**收敛更慢**（+1.5 s、−11.5 Mb），
   但 600 集预算 + 全新奖励形式，前段落后不能作结论。
 - health_status.json = PASS，critical/warnings 空；`--no-llm` 故无 LLM 调用风险。未启/停任何臂。
+
+```
+=== research_v11 progress  2026-12-11 13:57 ===
+== v54_efly_w00_2000_seed2  (2000/2000 episodes)
+  last50 : k=  9.97  sim=0.9019  SSR=1.516  soj=5.062  thr=379.2  blg=21.20  comp=0.9438
+  last200: k=  9.81  sim=0.9018  SSR=1.566  soj=4.945  thr=379.4  blg=20.68  comp=0.9451
+  STATE  : FINISHED in 76.9 min
+
+== v54_efly_w00_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.12  sim=0.9021  SSR=1.471  soj=4.755  thr=379.9  blg=19.95  comp=0.9474
+  last200: k=  9.90  sim=0.9006  SSR=1.527  soj=4.717  thr=380.5  blg=19.39  comp=0.9486
+  STATE  : FINISHED in 76.9 min
+
+== v54_efly_w00_2000_seed1  (2000/2000 episodes)
+  last50 : k= 11.05  sim=0.9126  SSR=1.430  soj=4.670  thr=380.4  blg=19.74  comp=0.9476
+  last200: k= 11.39  sim=0.9118  SSR=1.374  soj=4.730  thr=380.0  blg=20.07  comp=0.9466
+  STATE  : FINISHED in 76.9 min
+
+== v53_efly_w10_2000_seed2  (2000/2000 episodes)
+  last50 : k= 10.50  sim=0.9018  SSR=1.363  soj=4.640  thr=380.0  blg=19.83  comp=0.9479
+  last200: k= 10.68  sim=0.9023  SSR=1.342  soj=4.651  thr=380.2  blg=19.77  comp=0.9478
+  STATE  : FINISHED in 88.9 min
+
+== v53_efly_w10_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.31  sim=0.9021  SSR=1.400  soj=4.934  thr=378.2  blg=21.43  comp=0.9437
+  last200: k= 10.56  sim=0.9038  SSR=1.374  soj=4.975  thr=378.5  blg=21.47  comp=0.9436
+  STATE  : FINISHED in 88.9 min
+
+== v53_efly_w10_2000_seed1  (2000/2000 episodes)
+  last50 : k= 11.10  sim=0.9071  SSR=1.327  soj=4.999  thr=379.3  blg=20.85  comp=0.9443
+  last200: k= 10.92  sim=0.9056  SSR=1.373  soj=4.996  thr=379.3  blg=20.95  comp=0.9444
+  STATE  : FINISHED in 88.9 min
+
+== v51_efly_w30_1000_seed2  (1000/1000 episodes)
+  last50 : k= 11.68  sim=0.9115  SSR=1.326  soj=5.275  thr=377.3  blg=22.89  comp=0.9396
+  last200: k= 11.63  sim=0.9138  SSR=1.386  soj=5.288  thr=377.3  blg=22.92  comp=0.9396
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed0  (1000/1000 episodes)
+  last50 : k= 10.77  sim=0.9108  SSR=1.522  soj=4.986  thr=378.5  blg=21.47  comp=0.9434
+  last200: k= 11.01  sim=0.9105  SSR=1.428  soj=5.076  thr=378.1  blg=21.85  comp=0.9423
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed1  (1000/1000 episodes)
+  last50 : k=  9.61  sim=0.9049  SSR=1.664  soj=4.969  thr=378.5  blg=21.65  comp=0.9435
+  last200: k=  9.67  sim=0.9034  SSR=1.617  soj=4.997  thr=378.5  blg=21.58  comp=0.9432
+  STATE  : FINISHED in 39.3 min
+```
+
+### worktree 臂收尾 · 13:57（手工，非 check_progress.py 输出）
+
+`codex_dual_shape_600_seed0` 已于 **13:00 跑满 600/600**（`[EARLY-STOP] stop_after_episodes=600`，日志尾 `[END] training completed in 14.1 min`，
+无 ^C / Traceback），紧随其后两个固定评测（greedy / stochastic，`--eval-seed 99500`，ckpt 0/300/600）**13:01 全部收尾**。
+`health_status.json` = **PASS**（critical / warnings 均空，episode_rows 600、diag_rows 60）。
+
+现在**无训练进程**：`Get-CimInstance Win32_Process` 只剩旧线 `orchestrator.py`（PID 58792, --max_runs 3）；
+12 个 `mappo_v5x` 计划任务全 `State=Ready` / `LastTaskResult=0`；`research_v11/runs/` 与 worktree `runs/` 自 13:01 起零新写入。
+
+| 口径 | ckpt | soj (s) | p95 (s) | thr (Mb) | SSR | 备注 |
+|---|---|---|---|---|---|---|
+| 训练采样 ep401–600 | 600 | 7.405 | 19.20 | 362.44 | 1.392 | 末 200 集，LoS 0.913、J/Mb 273、comp 0.907 |
+| 训练采样 ep1–200 | 200 | 7.851 | 21.43 | 357.51 | 1.511 | 前段 |
+| 训练采样 ep201–400 | 400 | 7.780 | 20.86 | 358.31 | 1.381 | 中段 |
+| 贪心评测（20 集） | 0 | 6.913 | 25.67 | 99.62 | 0.848 | ep0 基座 |
+| 贪心评测（20 集） | 300 | 17.325 | 47.23 | 285.26 | 1.455 | **非单调，不可作锚点** |
+| 贪心评测（20 集） | 600 | 6.555 | 17.20 | 372.57 | 1.523 | 训练信号有效的方向 |
+| 采样评测（20 集） | 600 | 7.141 | 18.32 | 363.88 | 1.521 | 与贪心同向 |
+
+口径提醒（三条，别踩）：
+1. 该臂是**双目标 + 势函数整形**奖励（`uav_dual_objective_mode=1`、`dual_secure_w=1.0(ref 150000 suts)`、
+   `dual_delay_w=1.0(ref 200 task-s)`、`dual_shape_w=1.0(ref 1e7 bits, γ=0.99)`，`W_V4_EFLIGHT=0`、`uav_diversity_w=0`、`--no-llm`）。
+   **不能与 §39 的 v53/v54 表混算**：奖励形式不同、预算 600 vs 2000 集。
+2. 固定评测是 **20 集 / seed 99500**，与 §39 的 **48 配对种子 / seed 98000** 不同块 ⇒ 贪心 ep600 的 6.555 / 372.57
+   只能当同臂内趋势，**不得直接对 3.7 / 385 下结论**（历史上 seed 块差曾造出 1.96 s 的假退化）。
+3. 评测目录的 `fixed_evaluation_summary.csv` 只有 `avg_episode_delay`，**没有 soj 列**；soj 必须从 `ep00xxx/MAPPO*.csv`
+   的 `avg_completed_task_sojourn_s` 现算。

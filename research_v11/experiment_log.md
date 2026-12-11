@@ -4901,3 +4901,50 @@ soj/p95 单调改善且**越到后面越快**（p95 在 1800→2000 一档就降
 干扰机在训练中是**在线学习**（每步一次 `update()`，`warmup_steps=800`，ε 20000 步后钉在 0.05，
 见 2026-12-11 记忆 13:35 条）；上面所有数值都是**训练时**的对手，评测时换成冻结的 v23 ckpt。
 两条曲线不可跨口径比较。
+
+## 2026-12-11 13:57（§45）巡检：worktree 双奖励臂 600 集收尾 + 两套固定评测落地，机器空闲
+
+臂：`codex_dual_shape_600_seed0`（worktree `.worktrees/dual_reward/research_v11`，`--no-llm`，`--stop-after 600`）。
+奖励：双目标 + 势函数整形（`uav_dual_objective_mode=1`、`dual_secure_w=1.0`/ref 150000 suts、`dual_delay_w=1.0`/ref 200 task-s、
+`dual_shape_w=1.0`/ref 1e7 bits、γ=0.99），同时 `W_V4_EFLIGHT=0`、`uav_diversity_w=0`、`queue_delay_reward_mode=0`。
+12:46:00 起，**13:00 跑满 600/600**（`[EARLY-STOP]`，`[END] 14.1 min`，无 ^C/Traceback），`health_status.json` = **PASS**。
+13:01 两个固定评测（greedy / stochastic，`--eval-seed 99500`，ckpt 0/300/600，各 20 集）全部收尾。
+
+### 45.1 训练采样（同臂内趋势）
+
+| 段 | soj | p95 | thr | SSR | LoS | J/Mb | comp |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ep1–200 | 7.851 | 21.43 | 357.51 | 1.511 | 0.899 | 257.0 | 0.893 |
+| ep201–400 | 7.780 | 20.86 | 358.31 | 1.381 | 0.907 | 271.0 | 0.896 |
+| ep401–600 | **7.405** | 19.20 | 362.44 | 1.392 | 0.913 | 273.3 | 0.907 |
+
+末 50 集 soj 7.347 / thr 362.68 / J/Mb 276.6。单调改善但**仍在陡坡中段**：同训练龄 v53 seed0（ep401–600）为
+soj 5.610 / p95 12.71 / thr 375.51 / J/Mb 149.9 ⇒ 该奖励在 600 集预算内**明显更慢**（+1.8 s、−13 Mb、J/Mb 高 82 %）。
+
+### 45.2 固定评测（20 集 / seed 99500）
+
+| 口径 | ckpt0 | ckpt300 | ckpt600 |
+|---|---|---|---|
+| 贪心 soj (s) | 6.913 | **17.325** | 6.555 |
+| 贪心 thr (Mb) | 99.62 | 285.26 | 372.57 |
+| 贪心 SSR | 0.848 | 1.455 | 1.523 |
+| 采样 soj (s) | 7.751 | 7.794 | 7.141 |
+| 采样 thr (Mb) | 356.48 | 357.77 | 363.88 |
+
+贪心 ckpt300 的 17.325 / thr 285 属**非单调跳点**（该臂贪心口径在 ep300 处不可当锚点，与 v41 ep100 方差爆炸同源）；
+ckpt600 是唯一可用点：贪心 6.555 / 372.57 / SSR 1.523，采样 7.141 / 363.88 / 1.521，两口径同向。
+
+### 45.3 口径边界（写清楚，防止被误引）
+
+1. **不可与 §39 的 v53/v54 表并列**：奖励形式不同、预算 600 vs 2000 集、`--no-llm`。
+2. **评测 seed 块不同**：本节 20 集 / seed 99500，§39 是 48 配对种子 / seed 98000。6.555 对 3.7、372.57 对 385
+   的差值**混合了 seed 块与集数效应**，不能写成"双奖励更差 2.8 s"。
+3. `fixed_evaluation_summary.csv` 只有 `avg_episode_delay`（0.6008），**没有 soj 列**；soj 必须从 `ep00xxx/MAPPO*.csv`
+   的 `avg_completed_task_sojourn_s` 现算。别再拿 `avg_episode_delay` 当 soj。
+4. 该臂由调试方直接拉进程运行（非计划任务），且落在 worktree ⇒ **`check_progress.py --append-md` 的快照完全不报它**，
+   每轮巡检必须并查 `Get-CimInstance Win32_Process` + `.worktrees/*/research_v11/runs`。
+
+### 45.4 机器状态
+
+无训练进程（只剩旧线 `orchestrator.py` PID 58792）；12 个 `mappo_v5x` 任务 `Ready` / `LastTaskResult=0`；
+主 `runs/` 与 worktree `runs/` 自 13:01 零新写入。**未启/停任何臂。**
