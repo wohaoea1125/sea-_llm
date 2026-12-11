@@ -1707,3 +1707,67 @@
   last200: k=  9.67  sim=0.9034  SSR=1.617  soj=4.997  thr=378.5  blg=21.58  comp=0.9432
   STATE  : FINISHED in 39.3 min
 ```
+
+```
+=== research_v11 progress  2026-12-11 12:54 ===
+== v54_efly_w00_2000_seed2  (2000/2000 episodes)
+  last50 : k=  9.97  sim=0.9019  SSR=1.516  soj=5.062  thr=379.2  blg=21.20  comp=0.9438
+  last200: k=  9.81  sim=0.9018  SSR=1.566  soj=4.945  thr=379.4  blg=20.68  comp=0.9451
+  STATE  : FINISHED in 76.9 min
+
+== v54_efly_w00_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.12  sim=0.9021  SSR=1.471  soj=4.755  thr=379.9  blg=19.95  comp=0.9474
+  last200: k=  9.90  sim=0.9006  SSR=1.527  soj=4.717  thr=380.5  blg=19.39  comp=0.9486
+  STATE  : FINISHED in 76.9 min
+
+== v54_efly_w00_2000_seed1  (2000/2000 episodes)
+  last50 : k= 11.05  sim=0.9126  SSR=1.430  soj=4.670  thr=380.4  blg=19.74  comp=0.9476
+  last200: k= 11.39  sim=0.9118  SSR=1.374  soj=4.730  thr=380.0  blg=20.07  comp=0.9466
+  STATE  : FINISHED in 76.9 min
+
+== v53_efly_w10_2000_seed2  (2000/2000 episodes)
+  last50 : k= 10.50  sim=0.9018  SSR=1.363  soj=4.640  thr=380.0  blg=19.83  comp=0.9479
+  last200: k= 10.68  sim=0.9023  SSR=1.342  soj=4.651  thr=380.2  blg=19.77  comp=0.9478
+  STATE  : FINISHED in 88.9 min
+
+== v53_efly_w10_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.31  sim=0.9021  SSR=1.400  soj=4.934  thr=378.2  blg=21.43  comp=0.9437
+  last200: k= 10.56  sim=0.9038  SSR=1.374  soj=4.975  thr=378.5  blg=21.47  comp=0.9436
+  STATE  : FINISHED in 88.9 min
+
+== v53_efly_w10_2000_seed1  (2000/2000 episodes)
+  last50 : k= 11.10  sim=0.9071  SSR=1.327  soj=4.999  thr=379.3  blg=20.85  comp=0.9443
+  last200: k= 10.92  sim=0.9056  SSR=1.373  soj=4.996  thr=379.3  blg=20.95  comp=0.9444
+  STATE  : FINISHED in 88.9 min
+
+== v51_efly_w30_1000_seed2  (1000/1000 episodes)
+  last50 : k= 11.68  sim=0.9115  SSR=1.326  soj=5.275  thr=377.3  blg=22.89  comp=0.9396
+  last200: k= 11.63  sim=0.9138  SSR=1.386  soj=5.288  thr=377.3  blg=22.92  comp=0.9396
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed0  (1000/1000 episodes)
+  last50 : k= 10.77  sim=0.9108  SSR=1.522  soj=4.986  thr=378.5  blg=21.47  comp=0.9434
+  last200: k= 11.01  sim=0.9105  SSR=1.428  soj=5.076  thr=378.1  blg=21.85  comp=0.9423
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed1  (1000/1000 episodes)
+  last50 : k=  9.61  sim=0.9049  SSR=1.664  soj=4.969  thr=378.5  blg=21.65  comp=0.9435
+  last200: k=  9.67  sim=0.9034  SSR=1.617  soj=4.997  thr=378.5  blg=21.58  comp=0.9432
+  STATE  : FINISHED in 39.3 min
+```
+
+### 脚本盲区补记 · 12:54（手工，非 check_progress.py 输出）
+
+新臂 `codex_dual_shape_600_seed0` 正在跑，但**落在 worktree 里**，`scripts/check_progress.py` 只看
+`research_v11/runs/`，所以上面快照完全没报它。路径：`.worktrees/dual_reward/research_v11/runs/codex_dual_shape_600_seed0`。
+
+- 进程：PID 52472（`run_train.py --config configs/codex_dual_queue_shape.json --stop-after 600 --no-llm`）
+  + 子进程 PID 98472（worktree 内 `mappo_train_v17_LLM.py`）；**不是计划任务**（12 个 `mappo_v5x` 全 Ready）。
+- 启动 12:46:00，600 集预算，1.42 s/集；12:55:19 已 395 集（66%），ETA ≈ 13:00。
+- 配置性质：奖励从"分项加权求和"换成**双目标 + 势函数整形**
+  `uav_dual_objective_mode=1 / dual_secure_weight=1.0(ref 150000 suts) / dual_delay_weight=1.0(ref 200 task-s) /
+  dual_shape_weight=1.0(ref 1e7 bits, γ=0.99)`，同时 `W_V4_SSR/THR/DLY=0`、`queue_delay_reward_mode=0`、`W_V4_EFLIGHT=0`。
+- 当前值（ep202–400 段）：soj 7.78、p95 19.7、thr 359.6、SSR 1.33、LoS 0.903、k 11.3、sim 0.905、eJ 97.9 kJ、J/Mb 274。
+- 同训练龄对照（同 seed0）：v53 ep302–400 soj 6.265 / thr 371.1 / eJ 69.1 kJ ⇒ 新臂**收敛更慢**（+1.5 s、−11.5 Mb），
+  但 600 集预算 + 全新奖励形式，前段落后不能作结论。
+- health_status.json = PASS，critical/warnings 空；`--no-llm` 故无 LLM 调用风险。未启/停任何臂。
