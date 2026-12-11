@@ -4948,3 +4948,66 @@ ckpt600 是唯一可用点：贪心 6.555 / 372.57 / SSR 1.523，采样 7.141 / 
 
 无训练进程（只剩旧线 `orchestrator.py` PID 58792）；12 个 `mappo_v5x` 任务 `Ready` / `LastTaskResult=0`；
 主 `runs/` 与 worktree `runs/` 自 13:01 零新写入。**未启/停任何臂。**
+
+
+## 2026-12-11 15:45（§45）v55 启动：v53 配方 + LLM 先验，第一次真正检验"LLM 有没有用"
+
+### 45.1 为什么必须补这一臂
+
+v53 的 `use_llm_uav=false / use_llm_jammer=false / uav_prior_alpha=0.0` ⇒ **主配方是纯 MARL**。
+论文的卖点是 LLM 宏观规划，而 v11 线从未在 v53 这个物理/奖励配置下测过 LLM 增益。
+§34.9 又给出了机理线索：learned 距干扰机 290 m、会飞的规则只有 166–181 m ⇒ 真正的杠杆是"站哪"，
+这恰好是 LLM 擅长而离散选择头学不出来的那一维（§8：25 选 1 无可学梯度）。
+
+### 45.2 改动清单（全部为单变量服务的配套，不是堆功能）
+
+**提示词（`llm_joint_planner.py`）**
+1. **补上飞行能耗罚**。原 `_reward_block` 只讲"SSR/处理量/时延三项等权"，v53 实际还有
+   `W_V4_EFLIGHT=1.0`（E_ref=956.25 J/agent-step）。缺这一条会诱导 LLM"飞远点提 SSR"，正好踩罚。
+2. **时延参考值改对**。原写 `uav_v4_delay_ref_s=0.5`，但 v53 走 `uav_queue_delay_reward_mode=1`，
+   真正的参考是 `uav_queue_delay_ref_s=5.0`。按 0.5 s 写会让所有真实时延看起来都在封底。
+3. **输入补三个字段**（`sea_env_LLM.py::_build_llm_env_state`）：
+   每用户 `backlog_mbits`（原 `task_mbits` 名不副实，且时延项罚的就是积压，之前 LLM 完全看不见）、
+   每 UAV `battery_pct`（原来只有绝对焦耳，无从判断"够不够飞回来"）、顶层 `steps_left`。
+4. **删掉 `candidate_hint` 里的 score 数值**，只给去重后的候选 id。原 score 公式
+   `1.2·task − 0.0025·d + 0.0008·eve_d − blocked` 不含积压与电量，给数字等于让 LLM 照抄一个错排序。
+5. **重写为 6 条 if-then 规则 + 阶段指导 + 兜底**，正文从 2200 字降到 1409 字（≈838 tokens）：
+   积压优先 / 距离次之 / 躲干扰(<150 m) / 电量保护(<30%) / 首选错开 / 不要撞车；
+   `steps_left>40` 清大积压、`≤40` 保时延；判断不出差异时"最近的给 0.8、次近各 0.1"。
+6. **修 JSON schema 缺逗号**：`output_fields` 用 `"\n".join` 拼，`"uav_priors"` 与 `"jammer_plan"`
+   之间没有逗号 ⇒ 模型照抄会生成非法 JSON。改 `",\n".join`。
+
+**训练侧（`train_mappo_sea_noLLM.py::_mixed_probs`）**
+7. **加先验熵门控**：`H(prior) > 0.92·log(25)` 时该 agent 的 α 置 0。
+   理由：均匀先验在 α>0 下不是"没意见"，而是**主动把策略拉平**，比不开 LLM 更差。
+   preflight 首次返回 `H=3.219 == log(25)` 就是活证据。门控在 choose/update 同一函数内，PPO 比率仍为 1。
+
+**配置（`configs/v55_llm_v53_2000_seed0.json`，仅 10 键）**
+`use_llm_uav/jammer=true`；`uav_prior_alpha 0→0.6`、`alpha_end 0.15`、`decay 800`；
+`uav_prior_beta_start/end 0.3/0.03→0/0`（**α 与 β 不能同时注入先验**，否则双重压制、归因不清）；
+`jammer_prior_mix 0.3→0.12`、`mix_end 0.05→0.02`、`decay 1500→800`（干扰机侧故意做弱）。
+其余与 v53 seed0 **逐键相同**。
+
+### 45.3 预注册判据（不许事后改）
+
+单 seed，只判幅度，不做显著性。对比对象 = v53 seed0，同 seed 同段。
+- **收敛更快**：48 配对种子贪心评测，ep400 或 ep800 的 soj 相对 v53 同 ckpt **≤ −3 %**。
+- **最终更好**：ep2000 贪心 soj ≤ −2 %，或 SSR ≥ +5 %（吞吐掉超过 2 % 则不算赢）。
+- **两者都没达到** ⇒ 判"LLM 先验在此配方下无增益"，如实写进论文的负结果，不找补。
+
+### 45.4 启动与健康（15:19 起）
+
+`mappo_v55_s0`（S4U，`ExecutionTimeLimit=20h` —— v53 的 6 h 会把这个臂腰斩）。
+检查点（ep6，`llm_diag`）：
+
+| 项 | 实测 | 期望 |
+|---|---|---|
+| `llm_calls / llm_fail` | 13 / **0** | fail=0 |
+| `uav_prior_entropy` | 0.50–1.50（200 集均值 1.22）| 远低于 3.219 ⇒ 先验真在说话 |
+| `alpha_prior` | 0.5966（每集 −0.00056）| 0.60→0.15 |
+| `gate_off` | False | False |
+
+日志中 LLM 的理由已按新规则给：如"uav_0 优先用户 8（积压 7.96）、uav_1/2/3 用户 5（积压 5.46）、
+避开距离 <150 的用户"——说明输入字段与规则都生效，不是复述旧 hint。
+
+预计 8–10 h（每集 2 次调用 × ≈7 s）。巡检：`scripts/check_v55.py`，自动化「research_v11 训练进度巡检」每小时。

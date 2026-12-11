@@ -296,7 +296,9 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             users.append({
                 "id": int(u),
                 "region": "land" if int(self.user_region[u]) == 0 else "sea",
-                "task_mbits": round(float(self.task_list[u] / 1e6), 3),
+                # Backlog, not "this step's task": the queue is what the delay term
+                # punishes, and it was invisible to the LLM until 2026-12-11.
+                "backlog_mbits": round(float(self.task_list[u] / 1e6), 2),
                 "blocked": bool(self.block_flag_list[u]),
                 "dist_to_uavs_m": dist_to_uavs,
                 "dist_to_jammer_m": int(round(float(np.linalg.norm(user_xy - self.loc_jammer)))),
@@ -304,11 +306,14 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             })
 
         uavs = []
+        _batt0 = float(getattr(self, "e_battery_uav_initial", 0.0) or 0.0)
         for i in range(self.N):
             uav_xy = self.uav_positions[i]
             uavs.append({
                 "id": int(i),
-                "battery_j": int(round(float(self.uav_batteries[i]))),
+                # Percent, because "1250 J" means nothing without the initial value.
+                "battery_pct": (int(round(100.0 * float(self.uav_batteries[i]) / _batt0))
+                                if _batt0 > 0 else 100),
                 "is_current_jammed_channel": int(i) == int(getattr(self, "jammed_channel", -1)),
                 "dist_to_jammer_m": int(round(float(np.linalg.norm(uav_xy - self.loc_jammer)))),
                 "dist_to_eve_m": int(round(float(np.linalg.norm(uav_xy - self.loc_eve)))),
@@ -340,12 +345,14 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         for i in range(self.N):
             order = [u for u in np.argsort(-score[i]) if int(u) != first_pick.get(i)]
             picked = [first_pick[i]] + [int(u) for u in order][: min(7, self.M - 1)]
-            candidate_hint[f"uav_{i}"] = [
-                {"user_id": int(u), "score": round(float(score[i, u]), 3)} for u in picked
-            ]
+            # ids only: the heuristic behind `score` ignores backlog and battery,
+            # so publishing the number made the LLM parrot a wrong ranking.
+            candidate_hint[f"uav_{i}"] = [int(u) for u in picked]
 
+        _max_steps = int(getattr(self, "max_episode_steps", 0) or 80)
         return {
             "step": int(self.step_counter),
+            "steps_left": max(0, _max_steps - int(self.step_counter)),
             "map_size_m": float(self.ground_width),
             "coastline_y_m": float(self.coastline_y),
             "uavs": uavs,

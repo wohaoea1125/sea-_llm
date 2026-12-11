@@ -323,32 +323,33 @@ class LLMJointPlanner:
                 neg.append((k, g(k), label))
 
         if v >= 4:
-            # v4 collapses the 16-term engineering penalty into three objectives
-            # plus three bounded constraints. The planner must be told the new
-            # shape, otherwise it keeps advising "raise processed / raise k".
             w_ssr = g("W_V4_SSR", 1.0)
             w_thr = g("W_V4_THR", 1.0)
             w_dly = g("W_V4_DLY", 1.0)
-            ssr_ref = g("uav_v4_ssr_ref_msuts", 1.0)
+            w_efly = g("W_V4_EFLIGHT", 0.0)
+            ssr_ref = g("uav_v4_ssr_ref_msuts", 1.3)
             dly_ref = g("uav_v4_delay_ref_s", 0.5)
+            # v53 runs the queue-occupancy variant, whose reference is 5 s. Quoting
+            # the per-link 0.5 s makes every real delay look pegged at the floor.
+            if g("uav_queue_delay_reward_mode", 0.0) > 0.5:
+                dly_ref = g("uav_queue_delay_ref_s", 5.0)
             sim_floor4 = g("uav_v4_sim_floor", self.sim_floor)
             k_soft4 = g("uav_v4_k_soft_high", self.k_soft_high)
-            res4 = g("uav_v4_batt_reserve_frac", 0.7)
-            return "\n".join([
-                f"当前训练用的奖励函数（REWARD_VERSION={v}，一集 80 步、4 架 UAV 各自独立计分）。",
-                "它只有三个目标，直接加权求和；每一项先除以自己的参考值归一再乘权重：",
-                f"- 语义保密速率 SSR：{w_ssr:g} × (SSR / {ssr_ref:g} msuts/s)，越高越好",
-                f"- 任务处理量：{w_thr:g} × (已处理量 / 0.9 Mb)，越高越好",
-                f"- 任务完成时延：{w_dly:g} × (1 − 时延 / {dly_ref:g} s)，越低越好"
-                f"（时延超过 {2*dly_ref:g} s 后该项封底，不再继续恶化）",
-                "另加三个有界约束罚，每项最多扣到自己的权重值，不会压过上面三项：",
-                f"- 语义相似度低于 {sim_floor4:g} 时按缺口扣分（通信质量约束）",
-                f"- 语义符号数 k 超过 {k_soft4:g} 时按超出量扣分",
-                f"- 剩余电量低于初始值的 {res4*100:.0f}% 时按缺口扣分（能源约束；飞得越远耗电越多，"
-                "所以远距离 UE 不只是链路差，还会挤占后续电量的评分）",
-                "三个目标是等权的：不要再假设“处理量越多总奖励越高”。少处理一点但 SSR 更高、"
-                "时延更低，净奖励可能更好。",
-            ])
+            res4 = g("uav_v4_batt_reserve_frac", 0.20)
+            rows = [
+                "【当前奖励（每集 80 步，4 架 UAV 各自计分；权重取自训练配置）】",
+                f"- 保密速率：{w_ssr:g} × SSR / {ssr_ref:g}",
+                f"- 处理量：{w_thr:g} × 已处理 / 0.9 Mb",
+                f"- 时延：{w_dly:g} × (1 − 排队时延 / {dly_ref:g} s)，越低越好",
+            ]
+            if w_efly > 0.0:
+                rows.append(f"- 飞行能耗：每步扣 {w_efly:g} × 本步能耗 / 956.25 J"
+                            "（飞得越远越快，扣得越多）")
+            rows.append(f"- 约束罚（各有上限）：sim<{sim_floor4:g}、k>{k_soft4:g}、"
+                        f"电量<{res4 * 100:.0f}%")
+            rows.append("经验：多飞不一定是好事——飞近用户能抬 SSR，但费电、时延变高、"
+                        "还容易贴近干扰机。悬停在覆盖好的位置往往同时赢下能耗和时延。")
+            return "\n".join(rows)
 
         lines = [f"当前训练用的奖励函数（REWARD_VERSION={v}，一集 {80} 步、4 架 UAV 各自独立计分）：", "正项："]
         lines += [f"- {k}={val:g}  {desc}" for k, val, desc in pos if val != 0]
@@ -372,29 +373,18 @@ class LLMJointPlanner:
         _w3 = float(_rw.get("W_V4_DLY", 1.0) or 1.0)
         if _v4:
             _facts = "\n".join([
-                "【必须记住的四个事实】",
-                f"1. 奖励只有三个目标，按 w_SSR={_w1:g} / w_Q={_w2:g} / w_Delay={_w3:g} 加权。"
-                "判断一个 UE 值不值得服务，看的是“链路通不通、通得多快、多久传完”，"
-                "而不是把语义 k 往高里堆。",
-                f"2. 语义相似度是**约束**不是目标：低于 {_sim_floor:g} 才按缺口扣分（罚值有上限），"
-                "高于它不再加分。所以只要别让 sim 掉下去，不必无脑追高均值。",
-                f"3. 语义 k 只有上限：超过 {_k_soft:g} 才按超出量扣分，低于它不罚。"
-                "k 大则时延高、sim 高；k 小则时延低、sim 低。k 的收益主要通过 sim 体现，"
-                "不要为了“语义”二字把 k 顶满。",
-                f"4. 剩余电量低于初始值的 {100 * float(_rw.get('uav_v4_batt_reserve_frac', 0.2) or 0.2):.0f}% 时按缺口扣分。"
-                "飞得越远耗电越多，远距离 UE 除了链路差，还会挤占后续电量的评分。",
-                "5. 四架 UAV 抢同一个 UE 没有收益（重复选择会被判罚并回退），应给出差异化的偏好。",
+                "【怎么给概率：严格按这 6 条判断，不要自己发明指标】",
+                "1. 积压优先：backlog_mbits 越大 = 欠账越多，拖下去时延罚越重 → 给高概率。",
+                "2. 距离次之：dist_to_uavs_m 越大，链路越差、传得越慢 → 给中等概率，不要给最高。",
+                "3. 躲干扰：dist_to_jammer_m < 150 的用户会被压制，SSR 掉得厉害 → 除非积压极大，否则压低。",
+                "4. 电量保护：battery_pct < 30 的 UAV 不要派给最远的用户（飞不回来，能耗罚也重）。",
+                "5. 首选错开：candidate_hint_for_uav 已按 UAV 去重，第一推荐从给你的候选里挑。",
+                "6. 不要撞车：四架都选同一用户会被判罚回退，等于白给一次机会。",
             ])
             _pick = "\n".join([
-                "【UAV 选点方法】",
-                "对每架 UAV 的每个候选 UE 估一个**归一化**净收益（三项各自除以参考值，量级可比）：",
-                f"  net ≈ {_w1:g}*(该链路 SSR / {_ssr_ref:g} msuts/s)"
-                f" + {_w2:g}*(可处理量 / {_q_ref_mb:g} Mb)"
-                f" + {_w3:g}*(1 − 时延 / {_dly_ref:g} s)",
-                "        再减去：相似度缺口罚、k 超限罚、电量缺口罚。",
-                "时延随距离增长、sim 随距离与遮挡下降、干扰机越近越危险。优先给 net 明显为正的 UE 高概率，",
-                "把概率尽可能集中到 2~4 个 UE 上（不要摊平到 25 个），但对第二、第三候选也要留可观概率——",
-                "因为如果本 UAV 的首选已被别的 UAV 占用，下层会屏蔽它并改用你的次选。",
+                "【本集阶段：看 steps_left】",
+                "- steps_left > 40（前半集）：先清大积压，把处理量拉起来。",
+                "- steps_left <= 40（后半集）：优先积压仍然最大的用户，别让收尾时延爆表。",
             ])
         else:
             _facts = "\n".join([
@@ -440,24 +430,21 @@ class LLMJointPlanner:
         output_fields.append('  "uav_reasoning": "≤80字，说明 UAV 侧依据"')
         if self.use_llm_jammer:
             output_fields.append('  "jammer_reasoning": "≤60字，说明攻击依据"')
-        output_schema = "\n".join(output_fields)
-        jammer_method = "" if not self.use_llm_jammer else f"""
-【Jammer 计划方法】
-- target_channel：优先打“价值高但链路脆弱”的 UAV 子信道（服务长距/被遮挡 UE、离干扰机近、当前未被压制）。
-- theta：朝目标 UAV 或目标链路方向；distance：0=不动，1=最大步长，通常 0.3~0.8。
-- power：0=不干扰，1=满功率。强压制可用 0.75~1.0，但长期满功率收益递减。
+        output_schema = ",\n".join(output_fields)
+        jammer_method = "" if not self.use_llm_jammer else """
+【干扰机（次要角色）】给个粗计划就够，不需要精细：打哪个子信道、朝哪个方向、走多远、多大功率。
 """
         uav_method = "" if not self.use_llm_uav else """
-【UAV 输出要求】
-- 先验只表达 UE 选择偏好，逐时隙的连续动作（飞行、卸载、k）由 MAPPO 决定。
-- 不要把概率平均摊到 25 个 UE；给高净收益候选集中概率，同时保留次选，避免多 UAV 冲突。
+【输出要求】
+- 概率必须集中到 2~3 个用户：首选 >=0.5，次选 0.2~0.3，其余接近 0。
+- 如果你判断不出差异（积压全为 0、距离相近），就按距离最近的用户给 0.8，
+  次近的两个各给 0.1。**绝对不要输出 25 个 0.04**，均匀分布等于没给意见，下层不会受益。
 """
         return f"""
-你是"海陆域无人机辅助移动边缘计算 + 语义通信 + 恶意干扰"场景的低频宏观规划器。
-每次先验更新调用你一次；本实验当前启用的角色如下：
+你是“无人机辅助边缘计算 + 语义通信 + 恶意干扰”场景的宏观规划器，每 40 步被调用一次。
 {role_text}
-A 与 B（若同时启用）是两个对立角色，不要把它们当成合作方。Eve 不受你控制，不要输出 Eve 策略。
-你只给宏观先验，逐时隙的精细动作由下层 DRL 决定。
+你只决定“优先服务谁”这类宏观取舍；飞行、卸载比例、语义 k 由下层 DRL 逐时隙决定。
+启用两个角色时它们是对立的，不要当成合作方。Eve 不受你控制，不要输出 Eve 策略。
 
 {self._reward_block()}
 
@@ -467,7 +454,7 @@ A 与 B（若同时启用）是两个对立角色，不要把它们当成合作�
 {uav_method}
 {jammer_method}
 
-【输出格式】只输出严格 JSON：不要 markdown 代码块、不要解释文字、不要注释、不要尾随逗号。
+【输出】严格 JSON，不要 markdown、不要解释、不要尾随逗号：
 {{
 {output_schema}
 }}

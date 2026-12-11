@@ -322,7 +322,15 @@ class PPO_agent:
                 prior is not None and self.alpha_prior > 0.0):
             pr = torch.clamp(prior, min=1e-8)
             pr = pr / pr.sum(-1, keepdim=True)
-            mixed = (1.0 - self.alpha_prior) * up + self.alpha_prior * pr
+            # Entropy gate (2026-12-11): a near-uniform prior carries no
+            # information, and mixing it in at alpha>0 actively FLATTENS the
+            # policy -- strictly worse than leaving the arm alone. The preflight
+            # call returns H=3.219 nat == log(25), so gate it per agent.
+            _ent = -(pr * torch.log(pr)).sum(-1, keepdim=True)
+            _hmax = float(np.log(float(pr.shape[-1])))
+            _gate = (_ent < 0.92 * _hmax).to(pr.dtype)
+            _a = self.alpha_prior * _gate
+            mixed = (1.0 - _a) * up + _a * pr
             mixed = mixed / mixed.sum(-1, keepdim=True)
         else:
             mixed = up
