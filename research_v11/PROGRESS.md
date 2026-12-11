@@ -2298,3 +2298,52 @@
 - vs v53 seed0 同末 200 集：Δsoj **−0.034 s**、Δp95 −0.48 s、Δthr +0.26 Mb、ΔLoS −0.022、ΔSSR +0.061、**J/Mb 64.8 vs 30.4（+113 %）**。
 - 分段 J/Mb（v55 / v53，每 200 集）：278.7/236.8 → 232.5/199.8 → 212.1/150.0 → 190.5/118.8 → 176.5/101.9 → 146.0/87.7 → 115.0/72.9 → 87.6/53.5 → 75.6/44.0 → 64.9/30.4 ⇒ 全程系统性偏高，α 恒定于 0.15 后差距未收敛。
 - 判读见 `experiment_log.md §47`：时延/吞吐零净收益，代价是飞行能耗翻倍；"先验是否令能耗罚失效"须 48 配对种子贪心评测裁决（训练 CSV 是采样口径）。
+
+```
+=== research_v11 progress  2026-12-12 00:27 ===
+== v55_llm_v53_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.57  sim=0.9124  SSR=1.486  soj=4.962  thr=378.7  blg=20.82  comp=0.9444
+  last200: k= 10.59  sim=0.9123  SSR=1.435  soj=4.941  thr=378.8  blg=20.95  comp=0.9443
+  llm    : plans=4001  fallback=0  denied=0  (2.00 plans/ep)
+  STATE  : FINISHED in 483.9 min
+
+== v54_efly_w00_2000_seed2  (2000/2000 episodes)
+  last50 : k=  9.97  sim=0.9019  SSR=1.516  soj=5.062  thr=379.2  blg=21.20  comp=0.9438
+  last200: k=  9.81  sim=0.9018  SSR=1.566  soj=4.945  thr=379.4  blg=20.68  comp=0.9451
+  STATE  : FINISHED in 76.9 min
+
+== v54_efly_w00_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.12  sim=0.9021  SSR=1.471  soj=4.755  thr=379.9  blg=19.95  comp=0.9474
+  last200: k=  9.90  sim=0.9006  SSR=1.527  soj=4.717  thr=380.5  blg=19.39  comp=0.9486
+  STATE  : FINISHED in 76.9 min
+
+== v54_efly_w00_2000_seed1  (2000/2000 episodes)
+  last50 : k= 11.05  sim=0.9126  SSR=1.430  soj=4.670  thr=380.4  blg=19.74  comp=0.9476
+  last200: k= 11.39  sim=0.9118  SSR=1.374  soj=4.730  thr=380.0  blg=20.07  comp=0.9466
+  STATE  : FINISHED in 76.9 min
+
+== v53_efly_w10_2000_seed2  (2000/2000 episodes)
+  last50 : k= 10.50  sim=0.9018  SSR=1.363  soj=4.640  thr=380.0  blg=19.83  comp=0.9479
+  last200: k= 10.68  sim=0.9023  SSR=1.342  soj=4.651  thr=380.2  blg=19.77  comp=0.9478
+  STATE  : FINISHED in 88.9 min
+
+== v53_efly_w10_2000_seed0  (2000/2000 episodes)
+  last50 : k= 10.31  sim=0.9021  SSR=1.400  soj=4.934  thr=378.2  blg=21.43  comp=0.9437
+  last200: k= 10.56  sim=0.9038  SSR=1.374  soj=4.975  thr=378.5  blg=21.47  comp=0.9436
+  STATE  : FINISHED in 88.9 min
+
+== v53_efly_w10_2000_seed1  (2000/2000 episodes)
+  last50 : k= 11.10  sim=0.9071  SSR=1.327  soj=4.999  thr=379.3  blg=20.85  comp=0.9443
+  last200: k= 10.92  sim=0.9056  SSR=1.373  soj=4.996  thr=379.3  blg=20.95  comp=0.9444
+  STATE  : FINISHED in 88.9 min
+
+== v51_efly_w30_1000_seed2  (1000/1000 episodes)
+  last50 : k= 11.68  sim=0.9115  SSR=1.326  soj=5.275  thr=377.3  blg=22.89  comp=0.9396
+  last200: k= 11.63  sim=0.9138  SSR=1.386  soj=5.288  thr=377.3  blg=22.92  comp=0.9396
+  STATE  : FINISHED in 39.3 min
+
+== v51_efly_w30_1000_seed0  (1000/1000 episodes)
+  last50 : k= 10.77  sim=0.9108  SSR=1.522  soj=4.986  thr=378.5  blg=21.47  comp=0.9434
+  last200: k= 11.01  sim=0.9105  SSR=1.428  soj=5.076  thr=378.1  blg=21.85  comp=0.9423
+  STATE  : FINISHED in 39.3 min
+```
