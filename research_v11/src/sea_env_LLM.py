@@ -281,10 +281,11 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         - Dropped the uav_objective / jammer_objective lists: they were
           duplicated verbatim from the system prompt on every call.
         - Distances rounded to integers (0.1 m precision is meaningless here).
-        - candidate_hint now assigns DISTINCT rank-1 candidates across UAVs.
-          Before, uav_0 and uav_3 got the identical top-3 list, which pushed the
-          LLM into recommending the same UE for several UAVs; the de-dup mask
-          then threw those recommendations away.
+        - candidate_hint → `responsibility_zone_for_uav` (2026-12-12). The old
+          distinct-rank-1 top-8 lists still overlapped heavily, because `score`
+          is dominated by the global backlog term: the four-way union covered
+          only 55 % of the UEs, so half the users had no owner at all and their
+          backlog compounded for the whole episode.
         """
         users = []
         for u in range(self.M):
@@ -322,32 +323,47 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         # Cheap heuristic ranking, only to save the LLM arithmetic.
         # Larger score = better for the UAV: big task, near, far from Eve, not blocked.
         score = np.zeros((self.N, self.M), dtype=np.float64)
+        dist = np.zeros((self.N, self.M), dtype=np.float64)
         for i in range(self.N):
             for u in range(self.M):
                 d = float(np.linalg.norm(self.uav_positions[i] - self.loc_ue_list[u]))
+                dist[i, u] = d
                 task = float(self.task_list[u] / 1e6)
                 eve_d = float(np.linalg.norm(self.loc_ue_list[u] - self.loc_eve))
                 blocked_pen = 0.25 if int(self.block_flag_list[u]) == 1 and int(self.user_region[u]) == 0 else 0.0
                 score[i, u] = 1.2 * task - 0.0025 * d + 0.0008 * eve_d - blocked_pen
 
-        # Rank-1 must be distinct across UAVs, otherwise the de-dup mask discards it.
-        taken = set()
-        first_pick = {}
-        for i in range(self.N):
-            order = np.argsort(-score[i])
-            for u in order:
-                if int(u) not in taken:
-                    first_pick[i] = int(u)
-                    taken.add(int(u))
-                    break
+        # ---- Responsibility zone (Voronoi), NOT a top-8 candidate list ----
+        # 2026-12-12 fix. The old version gave every UAV its own top-8 by `score`,
+        # and because `score` is dominated by the global task term the four lists
+        # overlapped heavily: the union covered only ~55 % of the UEs. Everything
+        # outside the union had its prior squeezed by (1-alpha), so those UEs went
+        # unserved for the whole episode. Measured on v55: coverage 18.7/25 UEs,
+        # end-of-episode backlog 82.9 vs 41.1 Mb, completion 0.789 vs 0.894,
+        # throughput -11.7 %. Assigning each UE to its NEAREST UAV makes the four
+        # zones disjoint and their union exactly the whole user set, so nothing can
+        # be systematically dropped while the spatial separation is preserved.
+        owner = dist.argmin(axis=0)
+        zones = {i: [] for i in range(self.N)}
+        for u in range(self.M):
+            zones[int(owner[u])].append(int(u))
+        cap = int(np.ceil(self.M / max(self.N, 1))) + 2
+        for _ in range(self.M):  # rebalance one UE at a time; never empties a zone
+            big = max(zones, key=lambda i: len(zones[i]))
+            if len(zones[big]) <= cap:
+                break
+            small = min(zones, key=lambda i: len(zones[i]))
+            if small == big or len(zones[small]) >= len(zones[big]) - 1:
+                break
+            far = max(zones[big], key=lambda u: dist[big, u])
+            zones[big].remove(far)
+            zones[small].append(far)
 
-        candidate_hint = {}
+        zone_hint = {}
         for i in range(self.N):
-            order = [u for u in np.argsort(-score[i]) if int(u) != first_pick.get(i)]
-            picked = [first_pick[i]] + [int(u) for u in order][: min(7, self.M - 1)]
-            # ids only: the heuristic behind `score` ignores backlog and battery,
-            # so publishing the number made the LLM parrot a wrong ranking.
-            candidate_hint[f"uav_{i}"] = [int(u) for u in picked]
+            # Inside a zone order by priority (backlog-dominated score); the ids
+            # stay the only thing published, because `score` ignores battery.
+            zone_hint[f"uav_{i}"] = sorted(zones[i], key=lambda u: -score[i, u])
 
         _max_steps = int(getattr(self, "max_episode_steps", 0) or 80)
         return {
@@ -357,7 +373,7 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             "coastline_y_m": float(self.coastline_y),
             "uavs": uavs,
             "users": users,
-            "candidate_hint_for_uav": candidate_hint,
+            "responsibility_zone_for_uav": zone_hint,
             "jammer": {
                 "x": int(round(float(self.loc_jammer[0]))),
                 "y": int(round(float(self.loc_jammer[1]))),
@@ -408,6 +424,23 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         uniform = np.ones(self.M, dtype=np.float32) / max(self.M, 1)
         uav_priors = plan.get("uav_priors", {}) if isinstance(plan, dict) else {}
 
+        # ---- Zone floor: never let a zone member be dropped ----
+        # The prompt tells the planner to give every zone member a non-zero
+        # probability, but qwen-flash still zeroes 1-3 members per call. Measured
+        # on the new prompt (2026-12-12, n=2): 90 % of non-zeros fell inside the
+        # assigned zone, yet the four-way union covered only 18-21 of 25 users.
+        # Enforcing it here instead of re-prompting makes the union exactly the
+        # whole user set by construction. This is the v55 failure mode: coverage
+        # 18.7/25 UEs -> end-of-episode backlog 82.9 vs 41.1 Mb (-11.7 %
+        # throughput, completion 0.789 vs 0.894).
+        ZONE_FLOOR = 0.03
+        _zone_sets = {}
+        for _k, _v in (env_state.get("responsibility_zone_for_uav") or {}).items():
+            try:
+                _zone_sets[str(_k).replace("uav_", "")] = set(int(u) for u in _v)
+            except (TypeError, ValueError):
+                pass
+
         for i, aid in enumerate(self.possible_agents):
             p = np.asarray(uav_priors.get(aid, uniform), dtype=np.float32).reshape(-1)
             if p.size != self.M:
@@ -415,6 +448,14 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             else:
                 p = np.nan_to_num(p, nan=0.0, posinf=0.0, neginf=0.0)
                 p = np.maximum(p, 0.0)
+                _zone = _zone_sets.get(str(i))
+                if _zone and len(_zone) < self.M:
+                    # Inside the zone: floor everything the LLM zeroed, keep its
+                    # ranking. Outside: zero, because another UAV owns it and the
+                    # env would otherwise reward both for the same target.
+                    _mask = np.zeros(self.M, dtype=bool)
+                    _mask[list(_zone)] = True
+                    p = np.where(_mask, np.maximum(p, ZONE_FLOOR), 0.0)
                 ps = float(np.sum(p))
                 p = uniform.copy() if ps <= 1e-8 else p / ps
             self.llm_priors[aid] = (p if self.use_llm_uav else uniform).astype(np.float32)

@@ -54,6 +54,10 @@ def evaluate_one(checkpoint: Path, args: argparse.Namespace, rate_weight: float,
         "--eve-jam-gain-db", str(eve_gain), "--reset-seed-stride", "1",
         "--jammer-ckpt", str(args.jammer_ckpt),
         "--uav-ckpt", str(checkpoint),
+        # The trainer only reads the jammer ceiling from the CLI, so a dose-scan
+        # protocol (>1.0 W) would be silently evaluated at the legacy 1.0 W
+        # without this flag — the checkpoint would look better than it is.
+        "--p_jammer_max_w", str(float(args.jammer_max_w)),
     ]
     if args.reward_mode == "ssr_delay_rate":
         command.extend([
@@ -133,6 +137,7 @@ def main() -> None:
         args.reward_mode = "versioned"
     args.reward_config = reward
     args.training_config = protocol["training"]
+    args.jammer_max_w = float(protocol["scene"].get("jammer_max_power_w", 1.0))
     rate_weight = float(reward.get("W_V4_TEAM_RATE", 0.0))
     eve_gain = float(protocol["scene"]["eve_jam_gain_db"])
     max_steps = int(protocol["scene"]["max_episode_steps"])

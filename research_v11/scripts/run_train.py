@@ -54,6 +54,9 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "jammer_mode": scene["jammer_mode"], "enable_adversary": scene["enable_adversary"],
         "bandwidth_per_uav_mhz": scene["bandwidth_per_uav_mhz"],
         "p_uplink_w": scene["uplink_power_w"], "noise_power_w": scene["noise_power_w"],
+        # Jammer power ceiling. Anything > 1.0 W is the 2026-12-12 dose scan;
+        # configs without the key keep the legacy 1.0 W and stay bit-identical.
+        "p_jammer_max_w": float(scene.get("jammer_max_power_w", 1.0)),
         "coastline_y_ratio": scene["coastline_y_ratio"], "freq_hz": scene["carrier_frequency_hz"],
         "eve_zone_mode": scene.get("eve_zone_mode", "coastal_land"),
         "eve_jam_gain_db": scene.get("eve_jam_gain_db", 0.0),
@@ -107,6 +110,10 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "bandwidth_per_uav_mhz": scene["bandwidth_per_uav_mhz"],
         "p_uplink_w": scene["uplink_power_w"],
         "noise_power_w": scene["noise_power_w"],
+        # Only forwarded when explicitly set: passing 1.0 to every arm would be
+        # numerically identical, but silence is the safer default for replays.
+        **({"p_jammer_max_w": float(scene["jammer_max_power_w"])}
+           if scene.get("jammer_max_power_w") is not None else {}),
         "coastline_y_ratio": scene["coastline_y_ratio"],
         "eve_zone_mode": scene.get("eve_zone_mode", "coastal_land"),
         "eve_jam_gain_db": scene.get("eve_jam_gain_db", 0.0),
