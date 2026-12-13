@@ -433,7 +433,16 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         # whole user set by construction. This is the v55 failure mode: coverage
         # 18.7/25 UEs -> end-of-episode backlog 82.9 vs 41.1 Mb (-11.7 %
         # throughput, completion 0.789 vs 0.894).
+        #
+        # 2026-12-13: the outside used to be zeroed outright, which turned every
+        # prior into "each UAV may only serve its own Voronoi cell".  The
+        # offline audition (A3, 400 ep, zero API) showed that hard boundary is
+        # WORSE than the unzoned prior (throughput -4.41 % vs -3.46 %): an idle
+        # UAV could not help a loaded neighbour.  Keep only a floor on both
+        # sides and let the planner's ranking decide -- coverage stays
+        # guaranteed, scheduling stays free.
         ZONE_FLOOR = 0.03
+        OUTSIDE_FLOOR = 0.004   # 1/10 of uniform (1/25); never zero, never flat
         _zone_sets = {}
         for _k, _v in (env_state.get("responsibility_zone_for_uav") or {}).items():
             try:
@@ -450,12 +459,13 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
                 p = np.maximum(p, 0.0)
                 _zone = _zone_sets.get(str(i))
                 if _zone and len(_zone) < self.M:
-                    # Inside the zone: floor everything the LLM zeroed, keep its
-                    # ranking. Outside: zero, because another UAV owns it and the
-                    # env would otherwise reward both for the same target.
+                    # Inside the zone: floor whatever the LLM zeroed, keep its
+                    # ranking.  Outside: a small floor instead of zero, so a
+                    # neighbour can still be helped (hard zones cost throughput).
                     _mask = np.zeros(self.M, dtype=bool)
                     _mask[list(_zone)] = True
-                    p = np.where(_mask, np.maximum(p, ZONE_FLOOR), 0.0)
+                    p = np.where(_mask, np.maximum(p, ZONE_FLOOR),
+                                 np.maximum(p, OUTSIDE_FLOOR))
                 ps = float(np.sum(p))
                 p = uniform.copy() if ps <= 1e-8 else p / ps
             self.llm_priors[aid] = (p if self.use_llm_uav else uniform).astype(np.float32)

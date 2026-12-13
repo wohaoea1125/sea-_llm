@@ -1,0 +1,201 @@
+#!/usr/bin/env python
+"""Offline "prior audition": replay a prior with ZERO API calls.
+
+Why this exists
+---------------
+The v55 arm spent ~4000 LLM calls and 8 h to answer one question: *does this
+prior shape help?*  That question does not need the model at all.  A prior is
+just a 4x25 probability matrix per refresh; once it has been produced (and v55
+logged 2000 of them) it can be replayed offline, deterministically, in ~15 min
+per 300-episode arm.
+
+So the loop becomes:
+
+    1. audit / invent a prior shape offline (free)
+    2. only if it beats the control, pay for a real LLM run
+
+Modes
+-----
+    --prior none     no prior at all (control, alpha forced to 0)
+    --prior v55      replay runs/v55_llm_v53_2000_seed0/llm_priors.jsonl
+                     (jammer plan replayed too, so the arm is an exact offline
+                     replica of v55 -- use it to validate the bench)
+    --prior zone     disjoint responsibility zones + backlog priority inside the
+                     zone, top1 capped at 0.45  (the shape the new prompt asks
+                     for, without paying for the model)
+
+Everything else (seed, scene, reward, networks) is bit-identical to v53/v55.
+
+Usage
+-----
+    /d/anaconda/python.exe scripts/prior_audition.py --prior v55 --episodes 300 \
+        --alpha 0.6 --alpha-end 0.15 --decay 800 --out runs/a1_v55replay
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import mappo_train_v17_LLM as M              # noqa: E402
+from llm_joint_planner import LLMJointPlanner  # noqa: E402
+from run_train import build_command          # noqa: E402
+
+BASE_CFG = ROOT / "configs" / "v55_llm_v53_2000_seed0.json"
+V55_PRIORS = ROOT / "runs" / "v55_llm_v53_2000_seed0" / "llm_priors.jsonl"
+
+_ZONE_TOP1 = 0.45
+_ZONE_FLOOR = 0.02
+_OUTSIDE_SHARE = {"zone": 0.0, "zone_soft": 0.30}
+
+
+def _load_v55() -> dict[int, dict]:
+    out: dict[int, dict] = {}
+    with V55_PRIORS.open(encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            out[int(r["episode"])] = r
+    return out
+
+
+V55 = _load_v55() if V55_PRIORS.exists() else {}
+
+
+def _zone_prior(env_state: dict, m: int, n: int, outside_share: float = 0.0) -> dict:
+    """Voronoi zones, backlog-ordered inside each zone.
+
+    outside_share = 0 keeps hard zones: a UAV may only serve its own users,
+    which is what A3 tested and why A3 was *worse* than the unzoned prior --
+    an idle UAV could not help a loaded neighbour.  A positive share softens
+    the boundary so cross-zone support remains possible.
+    """
+    users = env_state.get("users") or []
+    uavs = env_state.get("uavs") or []
+    if len(users) != m or len(uavs) != n:
+        return {f"uav_{i}": [1.0 / m] * m for i in range(n)}
+
+    # uavs only carry distances to jammer/eve in the state, so rebuild the
+    # user->uav distance from the per-user `dist_to_uavs_m` list.
+    dist = np.array([u["dist_to_uavs_m"] for u in users], dtype=float)  # (m, n)
+    owner = np.argmin(dist, axis=1)                                     # nearest uav
+    backlog = np.array([u["backlog_mbits"] for u in users], dtype=float)
+
+    pri = {}
+    for i in range(n):
+        members = np.flatnonzero(owner == i)
+        p = np.zeros(m, dtype=float)
+        outside = np.flatnonzero(owner != i)
+        if members.size == 0:
+            pri[f"uav_{i}"] = (np.ones(m) / m).tolist()
+            continue
+        if outside.size:
+            p[outside] = outside_share / outside.size
+        # geometric decay in backlog rank: rank-1 gets the cap, tail fades out
+        order = members[np.argsort(-backlog[members])]
+        w = np.geomspace(1.0, 0.15, order.size)
+        w = w / w.sum() * (1.0 - p.sum())
+        p[order] = w
+        p = np.maximum(p, 0.0)
+        p = p / p.sum()
+        pri[f"uav_{i}"] = p.tolist()
+    return pri
+
+
+def make_stub(mode: str):
+    def _plan(self, env_state=None, num_uavs=None, max_retries=2):
+        m = int(getattr(self, "num_users", 25))
+        n = int(num_uavs or getattr(self, "num_uavs", 4))
+        if mode == "v55":
+            ep = int((env_state or {}).get("episode", 0))
+            rec = V55.get(ep) or V55.get(max(V55) if V55 else 0) or {}
+            pri = rec.get("uav_priors") or {}
+            jp = rec.get("jammer_plan") or {}
+            if pri:
+                return {"uav_priors": {k: list(map(float, v)) for k, v in pri.items()},
+                        "jammer_plan": jp}
+        if mode in _OUTSIDE_SHARE:
+            return {"uav_priors": _zone_prior(env_state or {}, m, n,
+                                              _OUTSIDE_SHARE[mode]),
+                    "jammer_plan": {"theta": 0.0, "angle": 0.0, "distance": 0.5,
+                                    "power": 0.5, "power_ratio": 0.5, "target_channel": 0}}
+        return {"uav_priors": {f"uav_{i}": [1.0 / m] * m for i in range(n)},
+                "jammer_plan": {"theta": 0.0, "angle": 0.0, "distance": 0.5,
+                                "power": 0.5, "power_ratio": 0.5, "target_channel": 0}}
+    return _plan
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--prior", choices=["none", "v55", "zone", "zone_soft"],
+                    required=True)
+    ap.add_argument("--episodes", type=int, default=300)
+    ap.add_argument("--alpha", type=float, default=None)
+    ap.add_argument("--alpha-end", type=float, default=None)
+    ap.add_argument("--decay", type=int, default=None)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--jammer-max-w", type=float, default=None,
+                    help="override scene.jammer_max_power_w (e.g. 16 for the "
+                         "high-interference regime where secrecy has room)")
+    ap.add_argument("--num-users", type=int, default=None,
+                    help="override scene.num_users -- a harder coverage problem "
+                         "where the no-prior baseline is NOT already saturated")
+    a = ap.parse_args()
+
+    out = ROOT / a.out
+    out.mkdir(parents=True, exist_ok=True)
+
+    cfg = json.loads(BASE_CFG.read_text(encoding="utf-8"))
+    cfg["experiment_name"] = out.name
+    if a.jammer_max_w is not None:
+        cfg["scene"]["jammer_max_power_w"] = float(a.jammer_max_w)
+    if a.num_users is not None:
+        cfg["scene"]["num_users"] = int(a.num_users)
+    algo = cfg["algorithm"]
+    if a.alpha is not None:
+        algo["uav_prior_alpha"] = float(a.alpha)
+    if a.alpha_end is not None:
+        algo["uav_prior_alpha_end"] = float(a.alpha_end)
+    if a.decay is not None:
+        algo["uav_prior_alpha_decay_episodes"] = int(a.decay)
+    if a.prior == "none":
+        algo["uav_prior_alpha"] = 0.0
+        algo["uav_prior_alpha_end"] = 0.0
+
+    cmd = build_command(cfg, out, a.seed)
+    # MUST go through load_args(): it is the only path that reads the YAML and
+    # installs reward_weights (a nested dict that never travels on the CLI).
+    # Using build_parser().parse_args() silently kept the Python defaults for
+    # every reward weight, which changed the reward decomposition ~7x and made
+    # the first audition batch incomparable with v53.
+    saved_argv = sys.argv
+    try:
+        sys.argv = [saved_argv[0]] + cmd[2:]
+        args = M.load_args()
+    finally:
+        sys.argv = saved_argv
+    args.stop_after_episodes = int(a.episodes)
+    args.output_dir = str(out)
+    rw = getattr(args, "reward_weights", None) or {}
+    print(f"[audition] reward_weights loaded: {len(rw)} keys "
+          f"(W_V4_DLY={rw.get('W_V4_DLY')} W_V4_EFLIGHT={rw.get('W_V4_EFLIGHT')} "
+          f"queue_delay_mode={rw.get('uav_queue_delay_reward_mode')})", flush=True)
+
+    LLMJointPlanner.generate_joint_plan = make_stub(a.prior)  # type: ignore[method-assign]
+
+    print(f"[audition] prior={a.prior} alpha={algo['uav_prior_alpha']} "
+          f"end={algo.get('uav_prior_alpha_end')} decay={algo.get('uav_prior_alpha_decay_episodes')} "
+          f"episodes={a.episodes} out={out}", flush=True)
+    M.Runner_MAPPO_UAV_LLM(args).run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
