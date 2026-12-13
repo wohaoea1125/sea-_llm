@@ -153,6 +153,13 @@ def main() -> int:
                          "e.g. --reward-set W_V4_EFLIGHT=0.5 . Values are "
                          "installed through the same resolved-YAML path as the "
                          "config file, so nothing bypasses load_args().")
+    ap.add_argument("--jammer-llm", choices=["on", "off"], default="on",
+                    help="whether the jammer also receives the LLM macro plan. "
+                         "BASE_CFG is v55, which has use_llm_jammer=true; pass "
+                         "'off' to reproduce the UAV-only case: UAV keeps the "
+                         "prior, jammer falls back to plain DDQN. "
+                         "sea_env_LLM.py zeroes the plan when the flag is off, so "
+                         "this is exact, not an approximation.")
     a = ap.parse_args()
 
     out = ROOT / a.out
@@ -164,6 +171,11 @@ def main() -> int:
         cfg["scene"]["jammer_max_power_w"] = float(a.jammer_max_w)
     if a.num_users is not None:
         cfg["scene"]["num_users"] = int(a.num_users)
+    if a.jammer_llm == "off":
+        # UAV keeps its prior (use_llm_uav stays True, so `use_llm` is still True
+        # and the planner path is exercised); only the jammer loses the plan.
+        cfg["llm"]["use_llm_jammer"] = False
+        print("[audition] jammer LLM plan DISABLED (UAV-only prior)", flush=True)
     if a.reward_set:
         rw = cfg["reward"]
         known = set(rw) | {"reward_version", "REWARD_VERSION"}
