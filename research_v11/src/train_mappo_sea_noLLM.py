@@ -862,13 +862,25 @@ class Runner_MAPPO_UAV:
         # prior (v44 smoke: alpha=0.3 costs 12 % sojourn by episode 20).  Annealing
         # makes the prior shape early exploration only.  Default OFF (alpha_prior_end
         # absent or negative) keeps every earlier run bit-identical.
+        # Warm start: hold the prior OFF for the first N episodes so the actor can
+        # first learn the scheduling basis on its own.  Without this the prior
+        # overrides an untrained actor from episode 1, which is what made every
+        # constant-alpha LLM arm lose the first ~400 episodes (experiment_log 52).
+        # Default 0 keeps every earlier run bit-identical.
+        _warm = int(getattr(self.args, "alpha_prior_warmup_episodes", 0) or 0)
+        if _warm > 0:
+            if episode <= _warm:
+                self.agent.alpha_prior = 0.0
+                return
         _a_end = getattr(self.args, "alpha_prior_end", None)
-        if _a_end is not None and float(_a_end) >= 0.0 and self.agent.alpha_prior > 0.0:
+        if (_a_end is not None and float(_a_end) >= 0.0
+                and (self.agent.alpha_prior > 0.0 or _warm > 0)):
             _a_start = float(getattr(self.args, "alpha_prior", 0.0))
             _adec = int(getattr(self.args, "alpha_prior_decay_episodes", 0) or 0)
             if _adec <= 0:
                 _adec = int(self.args.max_train_episodes)
-            _af = min(1.0, max(0.0, (episode - 1) / float(_adec)))
+            # The anneal clock starts after the warm start, not at episode 1.
+            _af = min(1.0, max(0.0, (episode - 1 - _warm) / float(_adec)))
             self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
 
     def _anneal_entropy(self, episode):

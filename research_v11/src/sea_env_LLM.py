@@ -93,6 +93,7 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         llm_api_key_env: str = "OPENAI_API_KEY",
         llm_update_interval: int = 20,
         llm_warmup_episodes: int = 0,
+        llm_delay_episodes: int = 0,
         llm_max_retries: int = 3,
         llm_temperature: float = 0.2,
         llm_max_tokens: int = 2600,
@@ -113,6 +114,8 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         self.llm_api_key_env = str(llm_api_key_env or "OPENAI_API_KEY")
         self.llm_update_interval = int(llm_update_interval)
         self.llm_warmup_episodes = int(llm_warmup_episodes)
+        # Warm start: no LLM call (hence no API cost) for the first N episodes.
+        self.llm_delay_episodes = int(llm_delay_episodes)
         self.llm_max_retries = int(llm_max_retries)
         self.llm_temperature = float(llm_temperature)
         self.llm_max_tokens = int(llm_max_tokens)
@@ -398,6 +401,20 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
 
         if getattr(self, "llm_prior_mode", "real") == "placebo":
             self._placebo_policy_priors()
+            return
+
+        # Warm start: do not call the LLM at all for the first N episodes.  The
+        # actor trains on its own (uniform priors, zero API cost) so the prior
+        # does not override an untrained policy from episode 1.  Default 0 is a
+        # no-op, so every earlier arm stays bit-identical.
+        _delay = int(getattr(self, "llm_delay_episodes", 0) or 0)
+        if _delay > 0 and int(getattr(self, "current_episode", 0)) <= _delay:
+            self._fallback_policy_priors()
+            if (getattr(self, "llm_debug", False)
+                    and int(getattr(self, "current_episode", 0)) == 1
+                    and not getattr(self, "_delay_printed", False)):
+                print(f"[LLM] warm start: skipping LLM for the first {_delay} episodes.")
+                self._delay_printed = True
             return
 
         # After warmup, stop calling LLM and fall back to uniform priors.

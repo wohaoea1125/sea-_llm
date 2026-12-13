@@ -139,6 +139,10 @@ def main() -> int:
     ap.add_argument("--alpha", type=float, default=None)
     ap.add_argument("--alpha-end", type=float, default=None)
     ap.add_argument("--decay", type=int, default=None)
+    ap.add_argument("--alpha-warmup", type=int, default=0,
+                    help="warm start: hold alpha=0 for the first N episodes, then "
+                         "run the usual anneal from episode N+1. Lets the actor "
+                         "learn the scheduling basis before the prior overrides it.")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jammer-max-w", type=float, default=None,
@@ -199,6 +203,8 @@ def main() -> int:
         algo["uav_prior_alpha_end"] = float(a.alpha_end)
     if a.decay is not None:
         algo["uav_prior_alpha_decay_episodes"] = int(a.decay)
+    if a.alpha_warmup > 0:
+        algo["uav_prior_alpha_warmup_episodes"] = int(a.alpha_warmup)
     if a.prior == "none":
         algo["uav_prior_alpha"] = 0.0
         algo["uav_prior_alpha_end"] = 0.0

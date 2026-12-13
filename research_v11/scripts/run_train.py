@@ -193,6 +193,14 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         _flag(cmd, "alpha_prior_decay_episodes",
               int(algo.get("uav_prior_alpha_decay_episodes", 0) or 0))
 
+    # Warm start (2026-12-13).  Forwarded only when non-zero so every earlier
+    # config keeps producing a bit-identical command line.
+    if int(algo.get("uav_prior_alpha_warmup_episodes", 0) or 0) > 0:
+        _flag(cmd, "alpha_prior_warmup_episodes",
+              int(algo["uav_prior_alpha_warmup_episodes"]))
+    if int(algo.get("llm_delay_episodes", 0) or 0) > 0:
+        _flag(cmd, "llm_delay_episodes", int(algo["llm_delay_episodes"]))
+
     # LLM endpoint must reach the child process explicitly.  Leaving it empty
     # makes the planner talk to api.openai.com with a DashScope-style key and
     # every call fails into _fallback_plan() (uniform priors + zero jammer plan),

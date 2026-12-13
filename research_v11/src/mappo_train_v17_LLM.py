@@ -252,6 +252,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             llm_api_key_env=args.llm_api_key_env,
             llm_update_interval=args.llm_update_interval,
             llm_warmup_episodes=args.llm_warmup_episodes,
+            llm_delay_episodes=int(getattr(args, "llm_delay_episodes", 0) or 0),
             llm_max_retries=args.llm_max_retries,
             llm_temperature=args.llm_temperature,
             llm_max_tokens=args.llm_max_tokens,
@@ -476,10 +477,18 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             self._anneal_entropy(episode)
         if bool(getattr(self.args, "jammer_use_prior_behavior", False)):
             horizon = max(1, int(getattr(self.args, "jammer_prior_mix_decay_episodes", 1500)))
-            progress = min(1.0, max(0.0, float(episode) / horizon))
-            start = float(getattr(self.args, "jammer_prior_behavior_mix", 0.30))
-            end = float(getattr(self.args, "jammer_prior_behavior_mix_end", 0.05))
-            self.jammer_agent.set_prior_behavior_mix(start + (end - start) * progress)
+            # Warm start also holds the jammer prior OFF: during the delay the env
+            # returns a zero macro plan, and mixing that in would push the jammer
+            # toward "do not move, zero power" for 800 episodes.  The anneal clock
+            # starts after the warm start, same as alpha_prior.
+            _warm = int(getattr(self.args, "alpha_prior_warmup_episodes", 0) or 0)
+            if _warm > 0 and episode <= _warm:
+                self.jammer_agent.set_prior_behavior_mix(0.0)
+            else:
+                progress = min(1.0, max(0.0, float(episode - _warm) / horizon))
+                start = float(getattr(self.args, "jammer_prior_behavior_mix", 0.30))
+                end = float(getattr(self.args, "jammer_prior_behavior_mix_end", 0.05))
+                self.jammer_agent.set_prior_behavior_mix(start + (end - start) * progress)
         self._log_llm_health(episode)
 
 
@@ -545,6 +554,16 @@ def build_parser():
     parser.add_argument("--alpha_prior_decay_episodes", type=int, default=0,
                         help="Episodes over which alpha_prior anneals to alpha_prior_end "
                              "(0 falls back to max_train_episodes).")
+    parser.add_argument("--alpha_prior_warmup_episodes", type=int, default=0,
+                        help="Warm start: force alpha_prior=0 for the first N episodes, then "
+                             "start the usual anneal from episode N+1. 0 = OFF (bit-identical "
+                             "to every earlier arm). Use it to give the actor a learned "
+                             "scheduling basis before the prior starts overriding it.")
+    parser.add_argument("--llm_delay_episodes", type=int, default=0,
+                        help="Warm start: skip the LLM call entirely for the first N episodes "
+                             "(uniform fallback priors, zero API cost). Must be <= "
+                             "--alpha_prior_warmup_episodes, otherwise the prior is fetched but "
+                             "never used. 0 = OFF.")
     parser.add_argument("--uav_prior_mode", type=str, default="kl_regularization",
                         choices=["kl_regularization", "behavior_mixture"],
                         help="Default V11 uses KL regularization. behavior_mixture is an explicit ablation.")
