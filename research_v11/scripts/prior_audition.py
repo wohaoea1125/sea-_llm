@@ -147,6 +147,12 @@ def main() -> int:
     ap.add_argument("--num-users", type=int, default=None,
                     help="override scene.num_users -- a harder coverage problem "
                          "where the no-prior baseline is NOT already saturated")
+    ap.add_argument("--reward-set", action="append", default=None,
+                    metavar="KEY=VAL",
+                    help="override one reward weight, repeatable. "
+                         "e.g. --reward-set W_V4_EFLIGHT=0.5 . Values are "
+                         "installed through the same resolved-YAML path as the "
+                         "config file, so nothing bypasses load_args().")
     a = ap.parse_args()
 
     out = ROOT / a.out
@@ -158,6 +164,22 @@ def main() -> int:
         cfg["scene"]["jammer_max_power_w"] = float(a.jammer_max_w)
     if a.num_users is not None:
         cfg["scene"]["num_users"] = int(a.num_users)
+    if a.reward_set:
+        rw = cfg["reward"]
+        known = set(rw) | {"reward_version", "REWARD_VERSION"}
+        for item in a.reward_set:
+            if "=" not in item:
+                raise SystemExit(f"--reward-set needs KEY=VAL, got {item!r}")
+            k, v = item.split("=", 1)
+            k = k.strip()
+            # A typo here would silently leave the old weight in place and make
+            # the arm look like "the weight does nothing". Refuse unknown keys.
+            if k not in known:
+                raise SystemExit(
+                    f"--reward-set {k}: not a key of configs/v55 reward block. "
+                    f"Known: {sorted(known)}")
+            rw[k] = float(v)
+            print(f"[audition] reward override {k} = {float(v)}", flush=True)
     algo = cfg["algorithm"]
     if a.alpha is not None:
         algo["uav_prior_alpha"] = float(a.alpha)
