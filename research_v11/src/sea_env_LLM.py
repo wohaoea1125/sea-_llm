@@ -44,6 +44,11 @@ _PLACEBO_ENTROPY_QUANTILES = (
     2.9277, 3.2189, 3.2189,
 )
 
+# Mass given to the last ranked candidate when the prior is rebuilt from its
+# ranking (--prior_rank_top1 > 0).  Small but non-zero: the tail keeps every
+# user reachable, which is what v55 lacked (3.3 of 25 users had any mass).
+_PRIOR_RANK_TAIL = 0.02
+
 
 def _digamma(x: float) -> float:
     """Digamma via recurrence + asymptotic series (avoids a scipy dependency)."""
@@ -102,6 +107,8 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         llm_prior_mode: str = "real",
         llm_placebo_seed: int = 0,
         llm_placebo_entropy: float = -1.0,
+        prior_rank_top1: float = 0.0,
+        prior_rank_topk: int = 5,
         **kwargs,
     ):
         # These must exist before _BaseMultiUAVEnv.__init__ calls reset(),
@@ -128,6 +135,23 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             raise ValueError(f"llm_prior_mode must be 'real' or 'placebo', got {llm_prior_mode!r}")
         self._placebo_seed_base = int(llm_placebo_seed)
         self._placebo_fixed_entropy = float(llm_placebo_entropy)
+        # ---- Rank-shaped prior (2026-12-14) -------------------------------
+        # The LLM's absolute probabilities are not a usable knob: the same
+        # intent produced eff_n 2.6 (v55), 5.4 (v56) and 18.1 (v63), and 59.5 %
+        # of v63's priors were killed by the entropy gate.  Its ORDERING is the
+        # information we actually want, so this keeps the ordering, discards the
+        # numbers, and re-allocates mass geometrically from prior_rank_top1 down
+        # to _PRIOR_RANK_TAIL; everyone else shares the leftover evenly.
+        # prior_rank_top1 <= 0 disables the whole thing -> legacy bit-identical.
+        self.prior_rank_top1 = float(prior_rank_top1)
+        self.prior_rank_topk = int(prior_rank_topk)
+        if not (0.0 <= self.prior_rank_top1 < 1.0):
+            raise ValueError(
+                f"prior_rank_top1 must be in [0, 1), got {self.prior_rank_top1}")
+        if self.prior_rank_top1 > 0.0 and self.prior_rank_topk < 1:
+            raise ValueError(
+                f"prior_rank_topk must be >= 1 when prior_rank_top1 > 0, "
+                f"got {self.prior_rank_topk}")
         self._llm_ready = False
         self.current_episode = 0
 
@@ -202,6 +226,12 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             self.llm_joint_planner = UniformPriorPlanner(num_users=self.M)
             print("[INFO] LLM assistance disabled: uniform UAV priors, zero jammer macro plan, Eve=random")
 
+        if self.prior_rank_top1 > 0.0:
+            print(
+                f"[INFO] prior re-shaped from ranking: top1={self.prior_rank_top1:.3f}, "
+                f"topk={self.prior_rank_topk}, tail={_PRIOR_RANK_TAIL:g}, "
+                f"remaining users share the rest evenly"
+            )
         self._llm_ready = True
         self._update_policy_priors()
 
@@ -372,6 +402,11 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         return {
             "step": int(self.step_counter),
             "steps_left": max(0, _max_steps - int(self.step_counter)),
+            # 2026-12-14: the prompt's "前半集/后半集" rule was hard-coded at
+            # steps_left > 40, which is exactly half of an 80-slot episode and
+            # therefore never true when the episode is shortened to 40 slots.
+            # Publishing the length lets the prompt stay horizon-agnostic.
+            "episode_len": int(max(_max_steps, 1)),
             "map_size_m": float(self.ground_width),
             "coastline_y_m": float(self.coastline_y),
             "uavs": uavs,
@@ -388,6 +423,48 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
                 "y": int(round(float(self.loc_eve[1]))),
             },
         }
+
+    def _rank_shaped_prior(self, p: np.ndarray) -> np.ndarray:
+        """Rebuild a prior from its RANKING only, at a width we control.
+
+        Why not use the LLM's numbers directly: on disk the same "give 3-5
+        candidates a higher probability" instruction produced eff_n 2.62
+        (v55, 3.3/25 users non-zero), 5.37 (v56) and 18.13 (v63, where the
+        entropy gate then threw away 59.5 % of the priors).  The ordering is
+        stable, the sharpness is not -- so keep the ordering and set the
+        sharpness here.
+
+        Only candidates the planner actually named (p > 0) are ranked.  Ranking
+        the zeroed tail would rank by array index and hand a fixed bonus to the
+        lowest user ids -- a silent bias unrelated to the LLM.
+
+        Mass: ranks 1..k get geomspace(top1 -> _PRIOR_RANK_TAIL); everyone else
+        shares the remainder evenly, so coverage is 25/25 by construction.
+        """
+        m = int(p.size)
+        if m <= 1 or self.prior_rank_top1 <= 0.0:
+            return p
+        p = np.asarray(p, dtype=float)
+        pos = np.flatnonzero(p > 0.0)
+        if pos.size == 0:
+            return p
+        order = pos[np.argsort(-p[pos], kind="stable")]
+        k = int(min(max(1, self.prior_rank_topk), order.size))
+        top1 = float(self.prior_rank_top1)
+        tail = float(min(_PRIOR_RANK_TAIL, 0.5 * top1))
+        w = np.geomspace(top1, tail, k) if k > 1 else np.array([top1], dtype=float)
+        rest = 1.0 - float(w.sum())
+        if rest <= 1e-9:
+            # top1 too large for this k: shrink the head to leave a 1 % tail.
+            w = w / float(w.sum()) * 0.99
+            rest = 0.01
+        q = np.full(m, rest / max(m - k, 1), dtype=float)
+        q[order[:k]] = w
+        q = np.clip(q, 0.0, None)
+        s = float(q.sum())
+        if s <= 0.0:
+            return p
+        return (q / s).astype(p.dtype)
 
     def _update_policy_priors(self):
         # Called by reset() in the base class before the subclass is fully ready.
@@ -474,17 +551,27 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             else:
                 p = np.nan_to_num(p, nan=0.0, posinf=0.0, neginf=0.0)
                 p = np.maximum(p, 0.0)
-                _zone = _zone_sets.get(str(i))
-                if _zone and len(_zone) < self.M:
-                    # Inside the zone: floor whatever the LLM zeroed, keep its
-                    # ranking.  Outside: a small floor instead of zero, so a
-                    # neighbour can still be helped (hard zones cost throughput).
-                    _mask = np.zeros(self.M, dtype=bool)
-                    _mask[list(_zone)] = True
-                    p = np.where(_mask, np.maximum(p, ZONE_FLOOR),
-                                 np.maximum(p, OUTSIDE_FLOOR))
-                ps = float(np.sum(p))
-                p = uniform.copy() if ps <= 1e-8 else p / ps
+                if self.prior_rank_top1 > 0.0:
+                    # Rebuild from the ranking BEFORE the zone floor.  The floor
+                    # writes the constant 0.03/0.004 into the tail, and ranking
+                    # those constants would rank by array index rather than by
+                    # the planner.  The rebuild already gives every user mass,
+                    # so the floor is not needed on this path.
+                    p = self._rank_shaped_prior(p)
+                    ps = float(np.sum(p))
+                    p = uniform.copy() if ps <= 1e-8 else p / ps
+                else:
+                    _zone = _zone_sets.get(str(i))
+                    if _zone and len(_zone) < self.M:
+                        # Inside the zone: floor whatever the LLM zeroed, keep its
+                        # ranking.  Outside: a small floor instead of zero, so a
+                        # neighbour can still be helped (hard zones cost throughput).
+                        _mask = np.zeros(self.M, dtype=bool)
+                        _mask[list(_zone)] = True
+                        p = np.where(_mask, np.maximum(p, ZONE_FLOOR),
+                                     np.maximum(p, OUTSIDE_FLOOR))
+                    ps = float(np.sum(p))
+                    p = uniform.copy() if ps <= 1e-8 else p / ps
             self.llm_priors[aid] = (p if self.use_llm_uav else uniform).astype(np.float32)
 
         jp = plan.get("jammer_plan", {}) if isinstance(plan, dict) else {}

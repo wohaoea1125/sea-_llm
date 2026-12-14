@@ -57,16 +57,16 @@ _ZONE_FLOOR = 0.02
 _OUTSIDE_SHARE = {"zone": 0.0, "zone_soft": 0.30}
 
 
-def _load_v55() -> dict[int, dict]:
+def _load_priors(path: Path) -> dict[int, dict]:
     out: dict[int, dict] = {}
-    with V55_PRIORS.open(encoding="utf-8") as fh:
+    with path.open(encoding="utf-8") as fh:
         for line in fh:
             r = json.loads(line)
             out[int(r["episode"])] = r
     return out
 
 
-V55 = _load_v55() if V55_PRIORS.exists() else {}
+V55 = _load_priors(V55_PRIORS) if V55_PRIORS.exists() else {}
 
 
 def _zone_prior(env_state: dict, m: int, n: int, outside_share: float = 0.0) -> dict:
@@ -175,10 +175,33 @@ def main() -> int:
                          "prior, jammer falls back to plain DDQN. "
                          "sea_env_LLM.py zeroes the plan when the flag is off, so "
                          "this is exact, not an approximation.")
+    ap.add_argument("--rank-top1", type=float, default=None,
+                    help="rebuild the replayed prior from its RANKING at this top-1 "
+                         "mass (e.g. 0.45).  The recorded numbers are discarded, so "
+                         "the prior width is controlled here instead of by the LLM. "
+                         "Default: replay the matrix exactly as recorded.")
+    ap.add_argument("--rank-topk", type=int, default=5,
+                    help="ranked candidates that get geometric mass before the rest "
+                         "is shared evenly (only with --rank-top1).")
+    ap.add_argument("--prior-jsonl", type=Path, default=None,
+                    help="use another arm's llm_priors.jsonl as the replay source "
+                         "instead of v55's. Useful when the source matrix already "
+                         "names all users (e.g. p2/k1), so the ranking rebuild sees "
+                         "a full candidate list.")
     a = ap.parse_args()
 
     out = ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
+
+    if a.prior_jsonl is not None:
+        global V55
+        src = a.prior_jsonl if a.prior_jsonl.is_absolute() else ROOT / a.prior_jsonl
+        if not src.exists():
+            raise SystemExit(f"--prior-jsonl not found: {src}")
+        V55 = _load_priors(src)
+        if not V55:
+            raise SystemExit(f"--prior-jsonl is empty: {src}")
+        print(f"[audition] replay source = {src} ({len(V55)} episodes)", flush=True)
 
     cfg = json.loads(BASE_CFG.read_text(encoding="utf-8"))
     cfg["experiment_name"] = out.name
@@ -218,6 +241,11 @@ def main() -> int:
         algo["uav_prior_alpha_warmup_episodes"] = int(a.alpha_warmup)
     if a.alpha_ramp > 0:
         algo["uav_prior_alpha_ramp_episodes"] = int(a.alpha_ramp)
+    if a.rank_top1 is not None:
+        algo["prior_rank_top1"] = float(a.rank_top1)
+        algo["prior_rank_topk"] = int(a.rank_topk)
+        print(f"[audition] prior rebuilt from ranking: top1={a.rank_top1:.3f}, "
+              f"topk={a.rank_topk}", flush=True)
     if a.prior == "none":
         algo["uav_prior_alpha"] = 0.0
         algo["uav_prior_alpha_end"] = 0.0

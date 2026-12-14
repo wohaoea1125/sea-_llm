@@ -81,6 +81,10 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "jammer_use_huber": int(jammer["huber_loss"]), "jammer_td_clamp": jammer["td_error_clamp"],
         "uav_prior_mode": algo["uav_prior_mode"], "beta_kl": algo["uav_prior_beta_start"],
         "alpha_prior": float(algo.get("uav_prior_alpha", 0.0)),
+        # Rank-shaped prior (2026-12-14): keep the LLM's ordering, set the width
+        # here. 0.0 keeps the legacy behaviour bit-identical.
+        "prior_rank_top1": float(algo.get("prior_rank_top1", 0.0) or 0.0),
+        "prior_rank_topk": int(algo.get("prior_rank_topk", 5) or 5),
         "uav_prior_alpha_end": algo.get("uav_prior_alpha_end"),
         "uav_prior_alpha_decay_episodes": int(algo.get("uav_prior_alpha_decay_episodes", 0) or 0),
         # Warm start / soft ramp-in (2026-12-13).  These three used to be forwarded
@@ -212,6 +216,14 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
               int(algo["uav_prior_alpha_ramp_episodes"]))
     if int(algo.get("llm_delay_episodes", 0) or 0) > 0:
         _flag(cmd, "llm_delay_episodes", int(algo["llm_delay_episodes"]))
+
+    # Rank-shaped prior (2026-12-14).  Forwarded only when enabled, so every
+    # earlier config keeps producing a bit-identical command line.  The same
+    # values also land in resolved_runner.yaml above, so a finished run can be
+    # relaunched from its own directory.
+    if float(algo.get("prior_rank_top1", 0.0) or 0.0) > 0.0:
+        _flag(cmd, "prior_rank_top1", float(algo["prior_rank_top1"]))
+        _flag(cmd, "prior_rank_topk", int(algo.get("prior_rank_topk", 5) or 5))
 
     # LLM endpoint must reach the child process explicitly.  Leaving it empty
     # makes the planner talk to api.openai.com with a DashScope-style key and

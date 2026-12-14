@@ -34,6 +34,11 @@ def main():
     ap.add_argument("--alpha-warmup", type=int, default=0)
     ap.add_argument("--alpha-ramp", type=int, default=0)
     ap.add_argument("--jammer-llm", default="on", choices=["on", "off"])
+    ap.add_argument("--rank-top1", type=float, default=None,
+                    help="rebuild the replayed prior from its ranking at this top-1 mass")
+    ap.add_argument("--rank-topk", type=int, default=5)
+    ap.add_argument("--prior-jsonl", default=None,
+                    help="replay another arm's llm_priors.jsonl instead of v55's")
     ap.add_argument("--num-users", type=int, default=None)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--root", default=ROOT_DEFAULT)
@@ -57,6 +62,10 @@ def main():
         cmd += f" --alpha-ramp {args.alpha_ramp}"
     if args.jammer_llm != "on":
         cmd += f" --jammer-llm {args.jammer_llm}"
+    if args.rank_top1 is not None:
+        cmd += f" --rank-top1 {args.rank_top1} --rank-topk {args.rank_topk}"
+    if args.prior_jsonl:
+        cmd += f" --prior-jsonl {args.prior_jsonl}"
     if args.num_users is not None:
         cmd += f" --num-users {args.num_users}"
     cmd += f" --seed {args.seed} --out runs/{out_name}"

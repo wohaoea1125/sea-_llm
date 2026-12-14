@@ -261,6 +261,8 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             llm_prior_mode=args.llm_prior_mode,
             llm_placebo_seed=args.llm_placebo_seed,
             llm_placebo_entropy=args.llm_placebo_entropy,
+            prior_rank_top1=float(getattr(args, "prior_rank_top1", 0.0) or 0.0),
+            prior_rank_topk=int(getattr(args, "prior_rank_topk", 5) or 5),
             p_jammer_max_w=args.p_jammer_max_w,
             bandwidth_per_uav_mhz=args.bandwidth_per_uav_mhz,
             p_uplink_w=args.p_uplink_w,
@@ -635,6 +637,17 @@ def build_parser():
     parser.add_argument("--llm_placebo_entropy", type=float, default=-1.0,
                         help="<0: draw target entropy from the empirical grid of the real "
                              "priors; >=0: pin it to this value (sensitivity check).")
+    # Rank-shaped prior (2026-12-14).  Keep only the LLM's ORDERING and rebuild
+    # the probability matrix at a width set here, because the model's own
+    # sharpness is not controllable (eff_n 2.6 / 5.4 / 18.1 for the same intent).
+    # Default 0.0 = disabled, legacy behaviour is bit-identical.
+    parser.add_argument("--prior_rank_top1", type=float, default=0.0,
+                        help="Mass of the top-ranked UE when rebuilding the prior from its "
+                             "ranking. 0 disables the feature (legacy). Typical: 0.45.")
+    parser.add_argument("--prior_rank_topk", type=int, default=5,
+                        help="How many ranked candidates get geometric mass before the "
+                             "remainder is shared evenly (used only when "
+                             "--prior_rank_top1 > 0).")
 
     # Jammer LLM fusion
     parser.add_argument("--jammer_llm_prior_beta", type=float, default=0.3)
