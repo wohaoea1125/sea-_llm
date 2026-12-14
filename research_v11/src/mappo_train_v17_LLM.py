@@ -482,13 +482,21 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             # toward "do not move, zero power" for 800 episodes.  The anneal clock
             # starts after the warm start, same as alpha_prior.
             _warm = int(getattr(self.args, "alpha_prior_warmup_episodes", 0) or 0)
+            _ramp = int(getattr(self.args, "alpha_prior_ramp_episodes", 0) or 0)
             if _warm > 0 and episode <= _warm:
                 self.jammer_agent.set_prior_behavior_mix(0.0)
             else:
-                progress = min(1.0, max(0.0, float(episode - _warm) / horizon))
                 start = float(getattr(self.args, "jammer_prior_behavior_mix", 0.30))
                 end = float(getattr(self.args, "jammer_prior_behavior_mix_end", 0.05))
-                self.jammer_agent.set_prior_behavior_mix(start + (end - start) * progress)
+                _jrel = episode - _warm
+                if _ramp > 0 and _jrel <= _ramp:
+                    # Ramp the jammer prior in as well, otherwise it steps to full
+                    # mix at the same episode alpha does and the two steps add up.
+                    self.jammer_agent.set_prior_behavior_mix(start * _jrel / float(_ramp))
+                else:
+                    progress = min(1.0, max(0.0, float(_jrel - _ramp) / horizon))
+                    self.jammer_agent.set_prior_behavior_mix(
+                        start + (end - start) * progress)
         self._log_llm_health(episode)
 
 
@@ -559,6 +567,11 @@ def build_parser():
                              "start the usual anneal from episode N+1. 0 = OFF (bit-identical "
                              "to every earlier arm). Use it to give the actor a learned "
                              "scheduling basis before the prior starts overriding it.")
+    parser.add_argument("--alpha_prior_ramp_episodes", type=int, default=0,
+                        help="Ramp alpha_prior 0 -> alpha_prior over N episodes right after the "
+                             "warm start, instead of switching it on at full strength. 0 = hard "
+                             "switch (bit-identical to every earlier arm). The jammer prior mix "
+                             "is ramped the same way, otherwise the two steps stack.")
     parser.add_argument("--llm_delay_episodes", type=int, default=0,
                         help="Warm start: skip the LLM call entirely for the first N episodes "
                              "(uniform fallback priors, zero API cost). Must be <= "

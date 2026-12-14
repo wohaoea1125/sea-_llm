@@ -880,8 +880,18 @@ class Runner_MAPPO_UAV:
             if _adec <= 0:
                 _adec = int(self.args.max_train_episodes)
             # The anneal clock starts after the warm start, not at episode 1.
-            _af = min(1.0, max(0.0, (episode - 1 - _warm) / float(_adec)))
-            self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
+            _rel = episode - 1 - _warm
+            # Optional ramp-in: after a warm start the prior is switched on at
+            # full strength, which shows up as a step in the return curve at the
+            # first guided episode.  Ramping alpha 0 -> alpha_prior over N
+            # episodes spreads that step out.  Default 0 reproduces the hard
+            # switch exactly.
+            _ramp = int(getattr(self.args, "alpha_prior_ramp_episodes", 0) or 0)
+            if _ramp > 0 and _rel < _ramp:
+                self.agent.alpha_prior = _a_start * (_rel + 1) / float(_ramp)
+            else:
+                _af = min(1.0, max(0.0, (_rel - _ramp) / float(_adec)))
+                self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
 
     def _anneal_entropy(self, episode):
         """Linear annealing of the entropy bonus (default: no-op)."""

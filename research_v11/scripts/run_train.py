@@ -198,6 +198,9 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
     if int(algo.get("uav_prior_alpha_warmup_episodes", 0) or 0) > 0:
         _flag(cmd, "alpha_prior_warmup_episodes",
               int(algo["uav_prior_alpha_warmup_episodes"]))
+    if int(algo.get("uav_prior_alpha_ramp_episodes", 0) or 0) > 0:
+        _flag(cmd, "alpha_prior_ramp_episodes",
+              int(algo["uav_prior_alpha_ramp_episodes"]))
     if int(algo.get("llm_delay_episodes", 0) or 0) > 0:
         _flag(cmd, "llm_delay_episodes", int(algo["llm_delay_episodes"]))
 

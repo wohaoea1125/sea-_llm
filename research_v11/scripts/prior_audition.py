@@ -47,6 +47,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import mappo_train_v17_LLM as M              # noqa: E402
 from llm_joint_planner import LLMJointPlanner  # noqa: E402
 from run_train import build_command          # noqa: E402
+from sea_env_LLM import MultiUAVEnv as _LLMEnv  # noqa: E402
 
 BASE_CFG = ROOT / "configs" / "v55_llm_v53_2000_seed0.json"
 V55_PRIORS = ROOT / "runs" / "v55_llm_v53_2000_seed0" / "llm_priors.jsonl"
@@ -113,6 +114,11 @@ def make_stub(mode: str):
         m = int(getattr(self, "num_users", 25))
         n = int(num_uavs or getattr(self, "num_uavs", 4))
         if mode == "v55":
+            # The episode must come from the env: _build_llm_env_state() does not
+            # publish it, so reading env_state["episode"] silently returned 0 and
+            # every replay used the LAST recorded matrix (ep 2000) for all 2000
+            # episodes.  w1/w2/w4 were produced that way -- a single static prior,
+            # not a per-episode replay.  _patched_env_state() injects the episode.
             ep = int((env_state or {}).get("episode", 0))
             rec = V55.get(ep) or V55.get(max(V55) if V55 else 0) or {}
             pri = rec.get("uav_priors") or {}
@@ -143,6 +149,11 @@ def main() -> int:
                     help="warm start: hold alpha=0 for the first N episodes, then "
                          "run the usual anneal from episode N+1. Lets the actor "
                          "learn the scheduling basis before the prior overrides it.")
+    ap.add_argument("--alpha-ramp", type=int, default=0,
+                    help="after the warm start, ramp alpha 0 -> alpha over N "
+                         "episodes instead of switching it on at full strength. "
+                         "Removes the step visible in the return curve at the first "
+                         "guided episode. 0 = hard switch (w1/w2/w4 behaviour).")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jammer-max-w", type=float, default=None,
@@ -205,6 +216,8 @@ def main() -> int:
         algo["uav_prior_alpha_decay_episodes"] = int(a.decay)
     if a.alpha_warmup > 0:
         algo["uav_prior_alpha_warmup_episodes"] = int(a.alpha_warmup)
+    if a.alpha_ramp > 0:
+        algo["uav_prior_alpha_ramp_episodes"] = int(a.alpha_ramp)
     if a.prior == "none":
         algo["uav_prior_alpha"] = 0.0
         algo["uav_prior_alpha_end"] = 0.0
@@ -229,6 +242,18 @@ def main() -> int:
           f"queue_delay_mode={rw.get('uav_queue_delay_reward_mode')})", flush=True)
 
     LLMJointPlanner.generate_joint_plan = make_stub(a.prior)  # type: ignore[method-assign]
+
+    # _build_llm_env_state() never published the episode, so the replayed arm
+    # could not tell one episode from another.  Inject it here (script-local, the
+    # production env is untouched).
+    _orig_build = _LLMEnv._build_llm_env_state
+
+    def _patched_env_state(self):
+        st = _orig_build(self)
+        st["episode"] = int(getattr(self, "current_episode", 0))
+        return st
+
+    _LLMEnv._build_llm_env_state = _patched_env_state  # type: ignore[method-assign]
 
     print(f"[audition] prior={a.prior} alpha={algo['uav_prior_alpha']} "
           f"end={algo.get('uav_prior_alpha_end')} decay={algo.get('uav_prior_alpha_decay_episodes')} "
