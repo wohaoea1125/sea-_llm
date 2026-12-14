@@ -188,6 +188,11 @@ def main() -> int:
                          "instead of v55's. Useful when the source matrix already "
                          "names all users (e.g. p2/k1), so the ranking rebuild sees "
                          "a full candidate list.")
+    ap.add_argument("--mutex-dist", action="store_true",
+                    help="de-conflict the four UAV priors by distance: a user belongs "
+                         "to its nearest UAV and each prior's top-1 is swapped onto "
+                         "the best-ranked user it owns. Probabilities are permuted, "
+                         "so the width is unchanged. Omitted = legacy behaviour.")
     a = ap.parse_args()
 
     out = ROOT / a.out
@@ -246,6 +251,10 @@ def main() -> int:
         algo["prior_rank_topk"] = int(a.rank_topk)
         print(f"[audition] prior rebuilt from ranking: top1={a.rank_top1:.3f}, "
               f"topk={a.rank_topk}", flush=True)
+    if a.mutex_dist:
+        algo["prior_mutex_dist"] = 1.0
+        print("[audition] prior argmax de-conflicted (greedy by desire, distance "
+              "tie-break; probabilities permuted, width unchanged)", flush=True)
     if a.prior == "none":
         algo["uav_prior_alpha"] = 0.0
         algo["uav_prior_alpha_end"] = 0.0

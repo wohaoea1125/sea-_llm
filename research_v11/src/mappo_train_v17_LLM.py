@@ -263,6 +263,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             llm_placebo_entropy=args.llm_placebo_entropy,
             prior_rank_top1=float(getattr(args, "prior_rank_top1", 0.0) or 0.0),
             prior_rank_topk=int(getattr(args, "prior_rank_topk", 5) or 5),
+            prior_mutex_dist=float(getattr(args, "prior_mutex_dist", 0.0) or 0.0),
             p_jammer_max_w=args.p_jammer_max_w,
             bandwidth_per_uav_mhz=args.bandwidth_per_uav_mhz,
             p_uplink_w=args.p_uplink_w,
@@ -648,6 +649,14 @@ def build_parser():
                         help="How many ranked candidates get geometric mass before the "
                              "remainder is shared evenly (used only when "
                              "--prior_rank_top1 > 0).")
+    parser.add_argument("--prior_mutex_dist", type=float, default=0.0,
+                        help="If > 0, de-conflict the four UAV priors: a user belongs to "
+                             "its nearest UAV (the same rule step() uses to break "
+                             "duplicate picks), and each prior's top-1 is swapped onto "
+                             "the best-ranked user it actually owns. Only positions are "
+                             "exchanged, so the prior width is unchanged. Measured "
+                             "motivation: 34.1%% of recorded rounds have two or more "
+                             "UAVs' argmax on the same user. 0 = disabled (legacy).")
 
     # Jammer LLM fusion
     parser.add_argument("--jammer_llm_prior_beta", type=float, default=0.3)

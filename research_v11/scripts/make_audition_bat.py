@@ -39,6 +39,8 @@ def main():
     ap.add_argument("--rank-topk", type=int, default=5)
     ap.add_argument("--prior-jsonl", default=None,
                     help="replay another arm's llm_priors.jsonl instead of v55's")
+    ap.add_argument("--mutex-dist", action="store_true",
+                    help="de-conflict the four UAV priors by nearest-UAV ownership")
     ap.add_argument("--num-users", type=int, default=None)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--root", default=ROOT_DEFAULT)
@@ -66,6 +68,8 @@ def main():
         cmd += f" --rank-top1 {args.rank_top1} --rank-topk {args.rank_topk}"
     if args.prior_jsonl:
         cmd += f" --prior-jsonl {args.prior_jsonl}"
+    if args.mutex_dist:
+        cmd += " --mutex-dist"
     if args.num_users is not None:
         cmd += f" --num-users {args.num_users}"
     cmd += f" --seed {args.seed} --out runs/{out_name}"

@@ -85,6 +85,8 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         # here. 0.0 keeps the legacy behaviour bit-identical.
         "prior_rank_top1": float(algo.get("prior_rank_top1", 0.0) or 0.0),
         "prior_rank_topk": int(algo.get("prior_rank_topk", 5) or 5),
+        # Cross-agent de-confliction of the per-UAV argmax. 0.0 = legacy.
+        "prior_mutex_dist": float(algo.get("prior_mutex_dist", 0.0) or 0.0),
         "uav_prior_alpha_end": algo.get("uav_prior_alpha_end"),
         "uav_prior_alpha_decay_episodes": int(algo.get("uav_prior_alpha_decay_episodes", 0) or 0),
         # Warm start / soft ramp-in (2026-12-13).  These three used to be forwarded
@@ -224,6 +226,8 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
     if float(algo.get("prior_rank_top1", 0.0) or 0.0) > 0.0:
         _flag(cmd, "prior_rank_top1", float(algo["prior_rank_top1"]))
         _flag(cmd, "prior_rank_topk", int(algo.get("prior_rank_topk", 5) or 5))
+    if float(algo.get("prior_mutex_dist", 0.0) or 0.0) > 0.0:
+        _flag(cmd, "prior_mutex_dist", float(algo["prior_mutex_dist"]))
 
     # LLM endpoint must reach the child process explicitly.  Leaving it empty
     # makes the planner talk to api.openai.com with a DashScope-style key and

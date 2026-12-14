@@ -109,6 +109,7 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
         llm_placebo_entropy: float = -1.0,
         prior_rank_top1: float = 0.0,
         prior_rank_topk: int = 5,
+        prior_mutex_dist: float = 0.0,
         **kwargs,
     ):
         # These must exist before _BaseMultiUAVEnv.__init__ calls reset(),
@@ -152,6 +153,22 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             raise ValueError(
                 f"prior_rank_topk must be >= 1 when prior_rank_top1 > 0, "
                 f"got {self.prior_rank_topk}")
+        # Cross-agent conflict resolution, default off (0.0 -> bit-identical).
+        #
+        # Why this exists: prompt line "片区不重叠，不会撞车，不用猜别的机选谁"
+        # tells the planner it never has to coordinate, and on disk 34.1 % of the
+        # recorded rounds have all four UAVs' argmax on the SAME user.  Execution
+        # never collides because step() resolves duplicates by distance
+        # (allowed_agent_for_uid), which means the loser's preferred user is taken
+        # and it is silently pushed onto its second choice -- the planner never
+        # learns this.  With this knob each prior's top-1 is swapped onto the
+        # best-ranked user that the UAV actually owns (nearest-wins, exactly the
+        # rule the environment already uses).  Masses are permuted, never
+        # rescaled, so the width (eff_n) is unchanged.
+        self.prior_mutex_dist = float(prior_mutex_dist)
+        if self.prior_mutex_dist < 0.0:
+            raise ValueError(
+                f"prior_mutex_dist must be >= 0, got {self.prior_mutex_dist}")
         self._llm_ready = False
         self.current_episode = 0
 
@@ -231,6 +248,12 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
                 f"[INFO] prior re-shaped from ranking: top1={self.prior_rank_top1:.3f}, "
                 f"topk={self.prior_rank_topk}, tail={_PRIOR_RANK_TAIL:g}, "
                 f"remaining users share the rest evenly"
+            )
+        if self.prior_mutex_dist > 0.0:
+            print(
+                "[INFO] prior argmax de-conflicted: greedy assignment by how "
+                "strongly each UAV wants its own top-1, ties broken by distance; "
+                "probabilities are permuted, so the width is unchanged"
             )
         self._llm_ready = True
         self._update_policy_priors()
@@ -466,6 +489,80 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             return p
         return (q / s).astype(p.dtype)
 
+    def _apply_mutex_by_distance(self):
+        """Give each UAV a top-1 that no other UAV also claims.
+
+        The planner is told its zone never overlaps, so it does not coordinate;
+        measured on disk, 34.1 % of recorded rounds have two or more UAVs' argmax
+        on the same user.  At execution time step() keeps only one claimant
+        (allowed_agent_for_uid) and the others are silently demoted to their
+        second choice, so the prior keeps proposing a user its own UAV may not
+        win while never telling it what to do instead.
+
+        Rule: greedy assignment in order of "how strongly the UAV wants its
+        own top-1".  Each UAV walks its probability ranking and takes the
+        highest-ranked user nobody has claimed yet; ties on desire are broken by
+        distance to the user, matching how step() resolves duplicates.  Only
+        positions are exchanged, so the multiset of probabilities -- and hence
+        the prior width / eff_n -- is exactly preserved.
+        """
+        if not getattr(self, "_llm_ready", False):
+            return
+        priors = getattr(self, "llm_priors", None)
+        if not priors:
+            return
+        agents = [a for a in self.possible_agents if a in priors]
+        n = len(agents)
+        m = int(getattr(self, "M", 0) or 0)
+        if n < 2 or m < n:
+            # m < n makes a collision-free assignment impossible; leave it alone
+            # rather than invent a rule the environment does not follow.
+            return
+        rows = {}
+        for i, aid in enumerate(agents):
+            p = np.asarray(priors[aid], dtype=float).reshape(-1)
+            if p.size != m:
+                return
+            rows[i] = p
+        try:
+            pos = np.asarray(self.uav_positions, dtype=float)
+            ue = np.asarray(self.loc_ue_list, dtype=float)
+            dist = np.linalg.norm(pos[:, None, :] - ue[None, :, :], axis=2)
+        except Exception:
+            dist = None
+
+        order = {i: np.argsort(-rows[i], kind="stable") for i in rows}
+        top = {i: int(order[i][0]) for i in rows}
+        desire = {i: float(rows[i][top[i]]) for i in rows}
+
+        def _tie(i):
+            # Higher desire first; when equal, the UAV nearer the user wins the
+            # argument, which is exactly the rule step() applies to duplicates.
+            if dist is not None and i < dist.shape[0]:
+                return (-desire[i], float(dist[i, top[i]]), i)
+            return (-desire[i], 0.0, i)
+
+        assigned = {}
+        used = set()
+        for i in sorted(rows, key=_tie):
+            for cand in order[i]:
+                cand = int(cand)
+                if cand not in used:
+                    assigned[i] = cand
+                    used.add(cand)
+                    break
+
+        changed = 0
+        for i, aid in enumerate(agents):
+            if i not in assigned or assigned[i] == top[i]:
+                continue
+            q = rows[i].copy()
+            a, b = top[i], assigned[i]
+            q[a], q[b] = q[b], q[a]
+            priors[aid] = q.astype(np.float32)
+            changed += 1
+        return changed
+
     def _update_policy_priors(self):
         # Called by reset() in the base class before the subclass is fully ready.
         if not getattr(self, "_llm_ready", False):
@@ -573,6 +670,11 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
                     ps = float(np.sum(p))
                     p = uniform.copy() if ps <= 1e-8 else p / ps
             self.llm_priors[aid] = (p if self.use_llm_uav else uniform).astype(np.float32)
+
+        # After every prior is in place: make the argmaxes mutually exclusive so
+        # we stop proposing users this UAV cannot win at execution time.
+        if self.prior_mutex_dist > 0.0 and self.use_llm_uav:
+            self._apply_mutex_by_distance()
 
         jp = plan.get("jammer_plan", {}) if isinstance(plan, dict) else {}
         theta = float(jp.get("theta", jp.get("angle", 0.0))) % (2.0 * math.pi)
