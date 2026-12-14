@@ -255,8 +255,34 @@ def main() -> int:
 
     _LLMEnv._build_llm_env_state = _patched_env_state  # type: ignore[method-assign]
 
+    # Reproducibility record.  Audition arms do not go through a config json, so
+    # without this file a finished run cannot be re-launched from disk alone:
+    # r0/r1/r2 (2026-12-14) had to be reconstructed from the shell history.
+    # Writing it changes nothing numerically -- it only documents the arm.
+    _rec = {
+        "argv": sys.argv[1:],
+        "prior": a.prior, "episodes": int(a.episodes), "seed": int(a.seed),
+        "alpha": float(algo["uav_prior_alpha"]),
+        "alpha_end": algo.get("uav_prior_alpha_end"),
+        "alpha_decay_episodes": algo.get("uav_prior_alpha_decay_episodes"),
+        "alpha_warmup_episodes": int(algo.get("uav_prior_alpha_warmup_episodes", 0) or 0),
+        "alpha_ramp_episodes": int(algo.get("uav_prior_alpha_ramp_episodes", 0) or 0),
+        "jammer_llm": a.jammer_llm,
+        "num_users": int(cfg["scene"]["num_users"]),
+        "jammer_max_power_w": float(cfg["scene"].get("jammer_max_power_w", 1.0)),
+        "reward_set_overrides": list(a.reward_set or []),
+        "resolved_command": cmd,
+        "base_cfg": str(BASE_CFG),
+        "note": "offline replay; LLMJointPlanner.generate_joint_plan is stubbed, "
+                "zero API calls by construction",
+    }
+    (out / "audition_args.json").write_text(
+        json.dumps(_rec, indent=2, ensure_ascii=False), encoding="utf-8")
+
     print(f"[audition] prior={a.prior} alpha={algo['uav_prior_alpha']} "
           f"end={algo.get('uav_prior_alpha_end')} decay={algo.get('uav_prior_alpha_decay_episodes')} "
+          f"warmup={_rec['alpha_warmup_episodes']} ramp={_rec['alpha_ramp_episodes']} "
+          f"jammer_llm={a.jammer_llm} "
           f"episodes={a.episodes} out={out}", flush=True)
     M.Runner_MAPPO_UAV_LLM(args).run()
     return 0

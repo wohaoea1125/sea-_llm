@@ -83,6 +83,15 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
         "alpha_prior": float(algo.get("uav_prior_alpha", 0.0)),
         "uav_prior_alpha_end": algo.get("uav_prior_alpha_end"),
         "uav_prior_alpha_decay_episodes": int(algo.get("uav_prior_alpha_decay_episodes", 0) or 0),
+        # Warm start / soft ramp-in (2026-12-13).  These three used to be forwarded
+        # to the child process but never written into resolved_runner.yaml, so a
+        # finished run could not be re-launched from its own directory.  Adding
+        # them here is documentation only: the trainer ignores unknown keys.
+        "uav_prior_alpha_warmup_episodes": int(
+            algo.get("uav_prior_alpha_warmup_episodes", 0) or 0),
+        "uav_prior_alpha_ramp_episodes": int(
+            algo.get("uav_prior_alpha_ramp_episodes", 0) or 0),
+        "llm_delay_episodes": int(algo.get("llm_delay_episodes", 0) or 0),
         "llm_update_interval": llm["refresh_interval_slots"], "llm_model": llm["model"],
         "llm_temperature": llm["temperature"], "llm_max_retries": llm["max_retries"],
         "llm_max_tokens": llm["max_tokens"], "llm_timeout": llm["timeout_s"],
