@@ -358,6 +358,10 @@ def main() -> int:
     parser.add_argument("--jammer-ckpt", type=Path, default=None)
     parser.add_argument("--uav-ckpt", type=Path, default=None)
     parser.add_argument("--jammer-lr", type=float, default=None)
+    parser.add_argument("--p_jammer_max_w", type=float, default=None,
+                        help="Override scene.jammer_max_power_w (jammer power ceiling). "
+                             "evaluate_fixed_checkpoints.py forwards this so dose-scan "
+                             "protocols are not silently evaluated at the legacy 1.0 W.")
     parser.add_argument("--reset-seed-stride", type=int, default=None)
     parser.add_argument("--jammer-signed-ssr-weight", type=float, default=None)
     parser.add_argument("--jammer-disable-ssr", action="store_true",
@@ -663,6 +667,10 @@ def main() -> int:
         if args.jammer_lr <= 0.0:
             parser.error("--jammer-lr must be positive")
         cfg["jammer_training"]["learning_rate"] = float(args.jammer_lr)
+    if args.p_jammer_max_w is not None:
+        if args.p_jammer_max_w <= 0.0:
+            parser.error("--p_jammer_max_w must be positive")
+        cfg.setdefault("scene", {})["jammer_max_power_w"] = float(args.p_jammer_max_w)
     if args.reset_seed_stride is not None:
         if args.reset_seed_stride < 0:
             parser.error("--reset-seed-stride must be non-negative")
