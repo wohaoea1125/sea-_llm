@@ -219,6 +219,18 @@ def build_command(cfg: dict, output_dir: Path, seed: int | None) -> list[str]:
     if int(algo.get("llm_delay_episodes", 0) or 0) > 0:
         _flag(cmd, "llm_delay_episodes", int(algo["llm_delay_episodes"]))
 
+    # Two-phase alpha decay (2026-12-14).  Forwarded only when explicitly
+    # switched on, so every earlier config keeps producing a bit-identical
+    # command line (the parser default is "linear").
+    if str(algo.get("uav_prior_alpha_decay_shape", "linear") or "linear") != "linear":
+        _flag(cmd, "alpha_prior_decay_shape",
+              str(algo["uav_prior_alpha_decay_shape"]))
+        if algo.get("uav_prior_alpha_knee") is not None:
+            _flag(cmd, "alpha_prior_knee", float(algo["uav_prior_alpha_knee"]))
+        if algo.get("uav_prior_alpha_knee_frac") is not None:
+            _flag(cmd, "alpha_prior_knee_frac",
+                  float(algo["uav_prior_alpha_knee_frac"]))
+
     # Rank-shaped prior (2026-12-14).  Forwarded only when enabled, so every
     # earlier config keeps producing a bit-identical command line.  The same
     # values also land in resolved_runner.yaml above, so a finished run can be

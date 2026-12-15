@@ -891,7 +891,37 @@ class Runner_MAPPO_UAV:
                 self.agent.alpha_prior = _a_start * (_rel + 1) / float(_ramp)
             else:
                 _af = min(1.0, max(0.0, (_rel - _ramp) / float(_adec)))
-                self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
+                # Optional two-phase decay (2026-12-14, experiment_log 63.2 / 66).
+                # The hole in the return curve scales with the time spent ABOVE
+                # alpha ~ 0.2 (where the prior keeps overriding the actor's own
+                # ordering), while the late gain scales with the integral of
+                # alpha.  A pure linear decay couples the two: every extra
+                # episode of dose also buys an extra episode of conflict, and
+                # 63.2 measured exactly that (peak 0.3/0.4/0.6 -> hole
+                # -15891/-30299/-76878, always "hole lasts as long as
+                # alpha > 0.2").  two_phase decouples them: drop to
+                # `alpha_prior_knee` inside the first `alpha_prior_knee_frac`
+                # of the decay window, then ease to alpha_prior_end over the
+                # rest, so the dose is spent at a low alpha instead of a long
+                # stay above the conflict threshold.
+                # Default "linear" reproduces every earlier arm bit-identically.
+                _shape = str(getattr(self.args, "alpha_prior_decay_shape", "linear")
+                             or "linear")
+                _knee = getattr(self.args, "alpha_prior_knee", None)
+                _kfrac = getattr(self.args, "alpha_prior_knee_frac", None)
+                if (_shape == "two_phase" and _knee is not None and _kfrac is not None
+                        and 0.0 < float(_kfrac) < 1.0):
+                    _knee = float(_knee)
+                    _kfrac = float(_kfrac)
+                    if _af < _kfrac:
+                        self.agent.alpha_prior = (
+                            _a_start + (_af / _kfrac) * (_knee - _a_start))
+                    else:
+                        self.agent.alpha_prior = (
+                            _knee + ((_af - _kfrac) / (1.0 - _kfrac))
+                            * (float(_a_end) - _knee))
+                else:
+                    self.agent.alpha_prior = _a_start + _af * (float(_a_end) - _a_start)
 
     def _anneal_entropy(self, episode):
         """Linear annealing of the entropy bonus (default: no-op)."""

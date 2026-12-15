@@ -154,6 +154,19 @@ def main() -> int:
                          "episodes instead of switching it on at full strength. "
                          "Removes the step visible in the return curve at the first "
                          "guided episode. 0 = hard switch (w1/w2/w4 behaviour).")
+    ap.add_argument("--alpha-shape", choices=["linear", "two_phase"],
+                    default="linear",
+                    help="decay shape between the alpha peak and --alpha-end. "
+                         "'linear' is every earlier arm; 'two_phase' drops to "
+                         "--alpha-knee inside the first --alpha-knee-frac of the "
+                         "window and then eases to --alpha-end, so the dose is "
+                         "spent below the ~0.2 conflict threshold instead of a "
+                         "long stay above it (experiment_log 63.2).")
+    ap.add_argument("--alpha-knee", type=float, default=None,
+                    help="alpha the two-phase decay lands on after the fast leg "
+                         "(63.2: 0.16-0.18 is the conflict-free line)")
+    ap.add_argument("--alpha-knee-frac", type=float, default=None,
+                    help="fraction (0,1) of the decay window used by the fast leg")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jammer-max-w", type=float, default=None,
@@ -193,6 +206,10 @@ def main() -> int:
                          "to its nearest UAV and each prior's top-1 is swapped onto "
                          "the best-ranked user it owns. Probabilities are permuted, "
                          "so the width is unchanged. Omitted = legacy behaviour.")
+    ap.add_argument("--ckpt-every", type=int, default=None,
+                    help="override logging.checkpoint_interval_episodes (e.g. 10 for "
+                         "pilot arms that need fixed evaluation at 810/830/850). "
+                         "Omitted keeps the base config's value (100).")
     a = ap.parse_args()
 
     out = ROOT / a.out
@@ -210,6 +227,11 @@ def main() -> int:
 
     cfg = json.loads(BASE_CFG.read_text(encoding="utf-8"))
     cfg["experiment_name"] = out.name
+    if a.ckpt_every is not None:
+        if a.ckpt_every <= 0:
+            raise SystemExit("--ckpt-every must be positive")
+        cfg.setdefault("logging", {})["checkpoint_interval_episodes"] = int(a.ckpt_every)
+        print(f"[audition] checkpoint every {a.ckpt_every} episodes", flush=True)
     if a.jammer_max_w is not None:
         cfg["scene"]["jammer_max_power_w"] = float(a.jammer_max_w)
     if a.num_users is not None:
@@ -246,6 +268,15 @@ def main() -> int:
         algo["uav_prior_alpha_warmup_episodes"] = int(a.alpha_warmup)
     if a.alpha_ramp > 0:
         algo["uav_prior_alpha_ramp_episodes"] = int(a.alpha_ramp)
+    if a.alpha_shape != "linear":
+        algo["uav_prior_alpha_decay_shape"] = str(a.alpha_shape)
+        if a.alpha_knee is not None:
+            algo["uav_prior_alpha_knee"] = float(a.alpha_knee)
+        if a.alpha_knee_frac is not None:
+            algo["uav_prior_alpha_knee_frac"] = float(a.alpha_knee_frac)
+        if a.alpha_knee is None or a.alpha_knee_frac is None:
+            raise SystemExit("--alpha-shape two_phase needs both --alpha-knee "
+                             "and --alpha-knee-frac")
     if a.rank_top1 is not None:
         algo["prior_rank_top1"] = float(a.rank_top1)
         algo["prior_rank_topk"] = int(a.rank_topk)
@@ -304,6 +335,9 @@ def main() -> int:
         "alpha_decay_episodes": algo.get("uav_prior_alpha_decay_episodes"),
         "alpha_warmup_episodes": int(algo.get("uav_prior_alpha_warmup_episodes", 0) or 0),
         "alpha_ramp_episodes": int(algo.get("uav_prior_alpha_ramp_episodes", 0) or 0),
+        "alpha_decay_shape": str(algo.get("uav_prior_alpha_decay_shape", "linear")),
+        "alpha_knee": algo.get("uav_prior_alpha_knee"),
+        "alpha_knee_frac": algo.get("uav_prior_alpha_knee_frac"),
         "jammer_llm": a.jammer_llm,
         "num_users": int(cfg["scene"]["num_users"]),
         "jammer_max_power_w": float(cfg["scene"].get("jammer_max_power_w", 1.0)),
@@ -319,6 +353,8 @@ def main() -> int:
     print(f"[audition] prior={a.prior} alpha={algo['uav_prior_alpha']} "
           f"end={algo.get('uav_prior_alpha_end')} decay={algo.get('uav_prior_alpha_decay_episodes')} "
           f"warmup={_rec['alpha_warmup_episodes']} ramp={_rec['alpha_ramp_episodes']} "
+           f"shape={_rec['alpha_decay_shape']} knee={_rec['alpha_knee']} "
+           f"knee_frac={_rec['alpha_knee_frac']} "
           f"jammer_llm={a.jammer_llm} "
           f"episodes={a.episodes} out={out}", flush=True)
     M.Runner_MAPPO_UAV_LLM(args).run()

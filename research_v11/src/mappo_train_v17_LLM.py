@@ -575,6 +575,24 @@ def build_parser():
                              "warm start, instead of switching it on at full strength. 0 = hard "
                              "switch (bit-identical to every earlier arm). The jammer prior mix "
                              "is ramped the same way, otherwise the two steps stack.")
+    parser.add_argument("--alpha_prior_decay_shape", type=str, default="linear",
+                        choices=["linear", "two_phase"],
+                        help="Shape of the alpha_prior anneal between its peak and "
+                             "alpha_prior_end. 'linear' (default) is bit-identical to every "
+                             "earlier arm. 'two_phase' drops to --alpha_prior_knee inside the "
+                             "first --alpha_prior_knee_frac of the decay window and then eases "
+                             "to alpha_prior_end over the rest, so the same dose is spent at a "
+                             "low alpha instead of a long stay above the ~0.2 conflict "
+                             "threshold (experiment_log 63.2: the hole lasts as long as "
+                             "alpha > 0.2).")
+    parser.add_argument("--alpha_prior_knee", type=float, default=None,
+                        help="alpha value the two-phase decay lands on after the fast leg. "
+                             "63.2 puts the conflict-free line at 0.16-0.18. Only read when "
+                             "--alpha_prior_decay_shape two_phase.")
+    parser.add_argument("--alpha_prior_knee_frac", type=float, default=None,
+                        help="fraction of the decay window spent on the fast leg (0,1). "
+                             "0.15 = 0.4 -> knee in 15 % of the window. Only read when "
+                             "--alpha_prior_decay_shape two_phase.")
     parser.add_argument("--llm_delay_episodes", type=int, default=0,
                         help="Warm start: skip the LLM call entirely for the first N episodes "
                              "(uniform fallback priors, zero API cost). Must be <= "
