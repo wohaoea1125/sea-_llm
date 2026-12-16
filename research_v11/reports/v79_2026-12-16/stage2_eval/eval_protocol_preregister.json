@@ -1,0 +1,91 @@
+{
+  "v79_preregistration": true,
+  "registered_before_v79_final_eval": true,
+  "teacher": "removed (use_llm_uav=False, use_llm_jammer=False)",
+  "jammer": "frozen DDQN v53 ep800 (argmax)",
+  "steps_per_episode": 80,
+  "arms": [
+    "A",
+    "F",
+    "FOff",
+    "FDecay",
+    "D",
+    "C"
+  ],
+  "modes": {
+    "greedy": {
+      "ue_head": "argmax",
+      "continuous_head": "deterministic",
+      "role": "PRIMARY criterion"
+    },
+    "stochastic": {
+      "ue_head": "softmax T=1",
+      "continuous_head": "stochastic",
+      "role": "SECONDARY criterion"
+    },
+    "mixed_stoch_det": {
+      "ue_head": "softmax T=1",
+      "continuous_head": "deterministic",
+      "role": "added diagnostic criterion"
+    }
+  },
+  "seed_sets": {
+    "main": {
+      "reset_seeds": "98001..98048",
+      "n": 48,
+      "use": "longitudinal paired evaluation (same as v77/v78)"
+    },
+    "confirm": {
+      "reset_seeds": "99001..99048",
+      "n": 48,
+      "use": "new independent final-confirmation scenes; never used for training, temperature selection or interim tuning"
+    }
+  },
+  "temperature_selection_seeds": {
+    "search": "97001..97020",
+    "confirm": "97501..97540",
+    "note": "used only for Stage-1 F temperature scan; disjoint from eval seed sets"
+  },
+  "checkpoints": [
+    200,
+    300,
+    400,
+    500,
+    750,
+    1000,
+    1250,
+    1500,
+    1750,
+    2000
+  ],
+  "training_reward_auc_windows": [
+    [
+      1,
+      200
+    ],
+    [
+      1,
+      500
+    ],
+    [
+      1,
+      1000
+    ],
+    [
+      1,
+      2000
+    ]
+  ],
+  "sustained_threshold_rule": "first episode e whose 10-episode trailing mean >= threshold and the next 10 episodes' mean also >= threshold (sustained for >=20 episodes); thresholds for ONLINE training reward: -90,-70,-50,0,+50,+100",
+  "fixed_eval_greedy_thresholds": [
+    -300,
+    -250,
+    -200,
+    -150,
+    -100,
+    -50,
+    0
+  ],
+  "diff_rule": "report absolute reward differences and paired t-statistics; never rely on percentages around zero; seed0 is a preliminary long-horizon screen",
+  "v78_primary_note": "primary criterion remains greedy; stochastic improvement does not replace the pre-registered greedy endpoint"
+}

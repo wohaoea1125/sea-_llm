@@ -573,6 +573,13 @@ class MultiUAVEnv(_BaseMultiUAVEnv):
             self._fallback_policy_priors()
             return
 
+        # v79: explicit hard switch to skip all teacher/LLM prior generation
+        # (used by plain MAPPO A and after teacher withdrawal in F-Off/F-Decay).
+        # When set, no env-state build and no planner call is performed at all.
+        if getattr(self, "skip_llm_calls", False):
+            self._fallback_policy_priors()
+            return
+
         if getattr(self, "llm_prior_mode", "real") == "placebo":
             self._placebo_policy_priors()
             return

@@ -1,0 +1,7 @@
+arm,episodes,steps_per_episode,base_env_steps,extra_counterfactual_sim_steps,total_env_simulation_steps,extra_overhead_frac,v79_continuation_wall_minutes,wall_time_source
+A,2000,80,160000,0.0,160000.0,0.0,87.0,_v79_{arm}.out [END] line
+F,2000,80,160000,72000.0,232000.0,0.45,114.8,_v79_{arm}.out [END] line
+FOff,2000,80,160000,0.0,160000.0,0.0,86.9,_v79_{arm}.out [END] line
+FDecay,2000,80,160000,11960.0,171960.0,0.07475,91.3,_v79_{arm}.out [END] line
+D,2000,80,160000,0.0,160000.0,0.0,90.6,_v79_{arm}.out [END] line
+C,2000,80,160000,72000.0,232000.0,0.45,114.7,_v79_{arm}.out [END] line

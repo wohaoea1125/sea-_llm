@@ -626,6 +626,8 @@ class Runner_MAPPO_UAV:
         print(f"[MAPPO-REWARD] {'team_mean' if self.team_reward else 'local_per_agent'}")
         self.uav_frozen = False
         self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
+        # v79: weight-only warm start (actor+critic) from a previous checkpoint.
+        self._load_warm_start_uav(getattr(args, "warm_start_ckpt", ""))
 
         jed = self.env.get_jammer_state_dim()
         jfd = get_jammer_augmented_state_dim(jed, True)
@@ -682,6 +684,52 @@ class Runner_MAPPO_UAV:
         self.agent.critic.requires_grad_(False)
         self.uav_frozen = True
         print(f"[UAV] frozen (deterministic actions, no PPO updates) from {path}")
+
+    def _load_warm_start_uav(self, checkpoint_path):
+        """v79 weight-only warm start: load actor/critic weights from a checkpoint.
+
+        The historical ckpts only contain actor/critic/jammer_q/args/episode, so
+        optimizer moments, reward-scaling EMA and RNG streams cannot be resumed
+        strictly.  This loader defines the UNIFIED warm-start protocol used by
+        every v79 arm:
+          * actor + critic weights loaded (strict=True);
+          * optimizer states restored only if the ckpt has them AND
+            --warm_start_restore_optimizer is passed (full-state ckpts);
+          * --warm_start_ret_std (if > 0) restores the reward-scaling EMA stat
+            (read from the arm's own diag log at its ep200);
+          * --warm_start_scheduler_steps advances the cosine LR schedulers by
+            that many PPO-update steps (reconstructs continuation position);
+          * Python/NumPy/PyTorch RNG states are reset by the caller's seed.
+        """
+        path = str(checkpoint_path or "").strip()
+        if not path:
+            return
+        payload = torch.load(path, map_location="cpu")
+        if not isinstance(payload, dict) or "actor" not in payload:
+            raise ValueError(f"warm-start checkpoint has no actor state_dict: {path}")
+        self.agent.actor.load_state_dict(payload["actor"], strict=True)
+        if "critic" in payload:
+            self.agent.critic.load_state_dict(payload["critic"], strict=True)
+        if "optimizer_actor" in payload and "optimizer_critic" in payload and \
+                bool(getattr(self.args, "warm_start_restore_optimizer", False)):
+            try:
+                self.agent.optimizer_actor.load_state_dict(payload["optimizer_actor"])
+                self.agent.optimizer_critic.load_state_dict(payload["optimizer_critic"])
+            except Exception as _e:
+                print(f"[WARM-START] optimizer restore skipped: {_e}")
+        rs = float(getattr(self.args, "warm_start_ret_std", 0.0) or 0.0)
+        if rs > 0.0:
+            self.agent.ret_std = rs
+            self.agent.reward_sigma = max(rs, 1.0)
+        steps = int(getattr(self.args, "warm_start_scheduler_steps", 0) or 0)
+        for _ in range(max(0, steps)):
+            self.agent.scheduler_actor.step()
+            self.agent.scheduler_critic.step()
+        print(f"[WARM-START] loaded actor/critic from {path} "
+              f"(ckpt_episode={payload.get('episode')}, ret_std={getattr(self.agent, 'ret_std', None)}, "
+              f"scheduler_steps={steps}, full_state={'optimizer_actor' in payload}, "
+              f"restore_opt={bool(getattr(self.args, 'warm_start_restore_optimizer', False))})",
+              flush=True)
 
     def get_training_stage(self, episode):
         """Return an explicit one-sided or joint-training protocol."""
@@ -815,9 +863,20 @@ class Runner_MAPPO_UAV:
         return float(np.mean(xs)) if xs else 0.0
 
     def _maybe_save_ckpt(self, episode):
-        """Warm-start checkpoints for quick A/B validation (off by default)."""
+        """Checkpoint saver.  Saves every ``save_ckpt_every`` episodes and at
+        every episode in ``ckpt_milestones`` (comma separated).  All payloads have
+        the legacy keys (episode/args/actor/critic/jammer_q); when
+        ``save_full_state`` is true the payload also carries optimizer states,
+        scheduler states, reward-scaling EMA, counters and RNG states so that a
+        future run can be resumed strictly (v79)."""
         every = int(getattr(self.args, "save_ckpt_every", 0) or 0)
-        if every <= 0 or episode % every != 0:
+        ms_raw = str(getattr(self.args, "ckpt_milestones", "") or "")
+        milestones = set()
+        for tok in ms_raw.replace(";", ",").split(","):
+            tok = tok.strip()
+            if tok.isdigit():
+                milestones.add(int(tok))
+        if not ((every > 0 and episode % every == 0) or int(episode) in milestones):
             return
         ckpt_dir = getattr(self.args, "ckpt_dir", "") or os.path.join(
             getattr(self.args, "output_dir", "") or ".", "ckpt")
@@ -832,6 +891,26 @@ class Runner_MAPPO_UAV:
         q_net = getattr(getattr(self, "jammer_agent", None), "q_net", None)
         if q_net is not None:
             payload["jammer_q"] = q_net.state_dict()
+        if bool(getattr(self.args, "save_full_state", False)):
+            try:
+                payload["optimizer_actor"] = self.agent.optimizer_actor.state_dict()
+                payload["optimizer_critic"] = self.agent.optimizer_critic.state_dict()
+                payload["scheduler_actor"] = self.agent.scheduler_actor.state_dict()
+                payload["scheduler_critic"] = self.agent.scheduler_critic.state_dict()
+                payload["ret_std"] = float(getattr(self.agent, "ret_std", 0.0) or 0.0)
+                payload["reward_sigma"] = float(getattr(self.agent, "reward_sigma", 1.0) or 1.0)
+                payload["global_step"] = int(getattr(self, "_global_step", 0) or 0)
+                payload["rng_python"] = random.getstate()
+                payload["rng_numpy"] = np.random.get_state()
+                payload["rng_torch"] = torch.get_rng_state()
+                if torch.cuda.is_available():
+                    payload["rng_cuda"] = torch.cuda.get_rng_state_all()
+                _er = getattr(getattr(self, "env", None), "rng", None)
+                if _er is not None and hasattr(_er, "bit_generator"):
+                    payload["rng_env"] = _er.bit_generator.state
+                payload["full_state"] = True
+            except Exception as _e:
+                print(f"  [CKPT][WARN] full state save partial: {_e}", flush=True)
         path = os.path.join(ckpt_dir, f"ckpt_ep{episode:05d}.pt")
         torch.save(payload, path)
         print(f"  [CKPT] saved {path}", flush=True)
@@ -979,14 +1058,20 @@ class Runner_MAPPO_UAV:
         print(f"episodes={self.args.max_train_episodes}, steps/ep={self.args.max_episode_steps}")
         print("=" * 65)
 
-        global_step = 0
+        start_episode = max(1, int(getattr(self.args, "start_episode", 1) or 1))
+        global_step = (start_episode - 1) * int(self.args.max_episode_steps)
+        self._global_step = global_step
+        if start_episode > 1:
+            print(f"[RESUME] continuing at episode {start_episode} "
+                  f"(global_step={global_step}, max_train_episodes={self.args.max_train_episodes})",
+                  flush=True)
         train_start_time = time.time()
         rollout_episodes = max(1, int(getattr(self.args, "rollout_episodes", 5)))
         self.buffer.clear_buffer()
         if bool(getattr(self.args, "save_initial_ckpt", False)):
-            self._maybe_save_ckpt(0)
+            self._maybe_save_ckpt(start_episode - 1)
 
-        for episode in range(1, self.args.max_train_episodes + 1):
+        for episode in range(start_episode, self.args.max_train_episodes + 1):
             current_jammer_mode, train_uav, train_jammer, uav_evaluate, stage_name = self.get_training_stage(episode)
             if not train_uav and self.buffer.counter > 0:
                 self.buffer.clear_buffer()
@@ -1094,6 +1179,7 @@ class Runner_MAPPO_UAV:
 
                 ep_steps += 1
                 global_step += 1
+                self._global_step = global_step
 
                 js = self.env.get_jammer_state()
                 jm = self.env.get_jammer_macro_plan()
@@ -1444,6 +1530,12 @@ class Runner_MAPPO_UAV:
                 # before optimizer.step() during rollout accumulation episodes.
                 self.agent.scheduler_actor.step()
                 self.agent.scheduler_critic.step()
+                # v79: optional per-update gradient diagnostics hook (LLM runner).
+                if hasattr(self, "_log_grad_diag_update"):
+                    try:
+                        self._log_grad_diag_update(episode)
+                    except Exception as _gd_e:
+                        print(f"[GRAD-DIAG] write failed: {_gd_e}", flush=True)
             self._maybe_save_ckpt(episode)
 
             # Episode statistics.

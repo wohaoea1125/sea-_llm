@@ -1,0 +1,143 @@
+{
+  "legacy_checkpoints": {
+    "A": {
+      "run": "v77_A_seed0",
+      "ckpt": "D:\\LLM_MAPPO-main\\research_v11\\runs\\v77_A_seed0\\ckpt\\ckpt_ep00200.pt",
+      "ckpt_exists": true,
+      "ckpt_keys": [
+        "actor",
+        "args",
+        "critic",
+        "episode",
+        "jammer_q"
+      ],
+      "ckpt_episode": 200,
+      "actor_num_tensors": 15,
+      "has_optimizer": false,
+      "has_scheduler": false,
+      "has_rng": false,
+      "has_ret_std": false,
+      "has_full_state": false,
+      "strict_resume_possible": false,
+      "ep200_update_boundary": true,
+      "diag_last_episode": 200,
+      "diag_last_ret_std": 7.710534,
+      "diag_last_lr_actor": 0.00029994,
+      "diag_last_lr_critic": 0.0004999,
+      "diag_n_episodes": 20,
+      "diag_last_global_step": 16000,
+      "llm_diag_beta_last": 0.0,
+      "llm_diag_beta_unique": [
+        0.0
+      ]
+    },
+    "F": {
+      "run": "v78_F_seed0",
+      "ckpt": "D:\\LLM_MAPPO-main\\research_v11\\runs\\v78_F_seed0\\ckpt\\ckpt_ep00200.pt",
+      "ckpt_exists": true,
+      "ckpt_keys": [
+        "actor",
+        "args",
+        "critic",
+        "episode",
+        "jammer_q"
+      ],
+      "ckpt_episode": 200,
+      "actor_num_tensors": 15,
+      "has_optimizer": false,
+      "has_scheduler": false,
+      "has_rng": false,
+      "has_ret_std": false,
+      "has_full_state": false,
+      "strict_resume_possible": false,
+      "ep200_update_boundary": true,
+      "diag_last_episode": 200,
+      "diag_last_ret_std": 7.762855,
+      "diag_last_lr_actor": 0.00029994,
+      "diag_last_lr_critic": 0.0004999,
+      "diag_n_episodes": 20,
+      "diag_last_global_step": 16000,
+      "llm_diag_beta_last": 0.1,
+      "llm_diag_beta_unique": [
+        0.1
+      ]
+    },
+    "D": {
+      "run": "v78_D_seed0",
+      "ckpt": "D:\\LLM_MAPPO-main\\research_v11\\runs\\v78_D_seed0\\ckpt\\ckpt_ep00200.pt",
+      "ckpt_exists": true,
+      "ckpt_keys": [
+        "actor",
+        "args",
+        "critic",
+        "episode",
+        "jammer_q"
+      ],
+      "ckpt_episode": 200,
+      "actor_num_tensors": 15,
+      "has_optimizer": false,
+      "has_scheduler": false,
+      "has_rng": false,
+      "has_ret_std": false,
+      "has_full_state": false,
+      "strict_resume_possible": false,
+      "ep200_update_boundary": true,
+      "diag_last_episode": 200,
+      "diag_last_ret_std": 8.331526,
+      "diag_last_lr_actor": 0.00029994,
+      "diag_last_lr_critic": 0.0004999,
+      "diag_n_episodes": 20,
+      "diag_last_global_step": 16000,
+      "llm_diag_beta_last": 0.1905,
+      "llm_diag_beta_unique": [
+        0.1905
+      ]
+    },
+    "C": {
+      "run": "v77_C_seed0",
+      "ckpt": "D:\\LLM_MAPPO-main\\research_v11\\runs\\v77_C_seed0\\ckpt\\ckpt_ep00200.pt",
+      "ckpt_exists": true,
+      "ckpt_keys": [
+        "actor",
+        "args",
+        "critic",
+        "episode",
+        "jammer_q"
+      ],
+      "ckpt_episode": 200,
+      "actor_num_tensors": 15,
+      "has_optimizer": false,
+      "has_scheduler": false,
+      "has_rng": false,
+      "has_ret_std": false,
+      "has_full_state": false,
+      "strict_resume_possible": false,
+      "ep200_update_boundary": true,
+      "diag_last_episode": 200,
+      "diag_last_ret_std": 8.089436,
+      "diag_last_lr_actor": 0.00029994,
+      "diag_last_lr_critic": 0.0004999,
+      "diag_n_episodes": 20,
+      "diag_last_global_step": 16000,
+      "llm_diag_beta_last": 0.3,
+      "llm_diag_beta_unique": [
+        0.3
+      ]
+    }
+  },
+  "conclusion": {
+    "legacy_ckpts_strict_resume": false,
+    "reason": "legacy payload keys are only episode,args,actor,critic,jammer_q; no optimizer/scheduler/RNG/env-RNG/ret_std/rollout-buffer state",
+    "ep200_boundary": "episode 200 % rollout_episodes 10 == 0; update then scheduler.step then checkpoint, so weights are post-update",
+    "warm_start_protocol": {
+      "type": "WEIGHT-ONLY WARM START (explicitly not strict resume)",
+      "actor_critic": "loaded from arm's own ep200 checkpoint (strict=True)",
+      "optimizer": "fresh Adam state for all arms (uniform reset)",
+      "scheduler": "CosineAnnealingLR T_max=2000 advanced by 20 PPO-update steps to reconstruct lr position at ep200",
+      "reward_scaling_ema": "ret_std restored from arm's own diag log last row at ep200",
+      "rng": "Python/NumPy/PyTorch and env RNG streams restarted from seed=0 for all arms",
+      "rollout_buffer": "empty (ep200 is a complete PPO update boundary)",
+      "lr_schedule_note": "original training used max_train_episodes=2000 for the cosine schedule even in the 200-episode pilot; lr at ep200 was still ~2.9994e-4 (20/2000 steps), so continuation is on the original schedule, not a collapsed lr=0 schedule"
+    }
+  }
+}

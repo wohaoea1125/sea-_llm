@@ -1,0 +1,75 @@
+{
+  "note": "short smoke runs under runs/_v79_smoke_*; see logs for details",
+  "arms": {
+    "A": {
+      "dir": "runs/_v79_smoke_A_short",
+      "has_selective_diag": false,
+      "diag_rows": 1,
+      "episode_range": [
+        210,
+        210
+      ]
+    },
+    "F": {
+      "dir": "runs/_v79_smoke_F_short",
+      "has_selective_diag": true,
+      "selective_rows": 10,
+      "selective_cols": [
+        "episode",
+        "mode",
+        "gate_events",
+        "accepted_events",
+        "teacher_accept_rate",
+        "teacher_action_agreement",
+        "teacher_reward_gain_mean",
+        "accepted_teacher_gain_mean",
+        "accepted_teacher_gain_median",
+        "rejected_teacher_gain_mean",
+        "selective_bc_loss",
+        "effective_distill_loss"
+      ],
+      "gate_sum": 20.0,
+      "extra_sim_sum": 400.0,
+      "diag_rows": 1,
+      "episode_range": [
+        210,
+        210
+      ]
+    },
+    "FOff": {
+      "dir": "runs/_v79_smoke_FOff_short",
+      "has_selective_diag": false,
+      "diag_rows": 1,
+      "episode_range": [
+        210,
+        210
+      ]
+    },
+    "FDecay": {
+      "dir": "runs/_v79_smoke_FDecay_short",
+      "has_selective_diag": true,
+      "selective_rows": 3,
+      "selective_cols": [
+        "episode",
+        "mode",
+        "gate_events",
+        "accepted_events",
+        "teacher_accept_rate",
+        "teacher_action_agreement",
+        "teacher_reward_gain_mean",
+        "accepted_teacher_gain_mean",
+        "accepted_teacher_gain_median",
+        "rejected_teacher_gain_mean",
+        "selective_bc_loss",
+        "effective_distill_loss"
+      ],
+      "gate_sum": 4.0,
+      "extra_sim_sum": 80.0,
+      "diag_rows": 1,
+      "episode_range": [
+        500,
+        500
+      ]
+    }
+  }
+}

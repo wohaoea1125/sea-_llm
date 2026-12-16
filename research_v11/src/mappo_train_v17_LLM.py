@@ -75,7 +75,12 @@ class PPO_agent_LLM(base.PPO_agent):
         # joint action (see teacher_filter.py).  Default "off" = legacy path,
         # bit-identical.  v78 adds "random" (arm E: private-RNG Bernoulli gate).
         sel_mode = str(getattr(self, "selective_distill", "off") or "off")
-        sel_on = sel_mode in ("uncond", "gated", "random")
+        # v79: when beta_kl has been withdrawn to exactly 0 (F-Decay after the
+        # withdrawal window), the BC term is skipped completely -- no teacher
+        # rows are consumed, no extra backward graph is built.  For v77/v78 all
+        # arms had beta>0 when mode != off, so this is bit-identical there.
+        sel_on = (sel_mode in ("uncond", "gated", "random")
+                  and float(getattr(self, "beta_kl", 0.0) or 0.0) > 0.0)
 
         r_n, sigma = self._scale_rewards(r_n, done_n, cnt)
 
@@ -107,9 +112,12 @@ class PPO_agent_LLM(base.PPO_agent):
         _sid = None
         if _gd:
             self.grad_diag_calls = int(getattr(self, "grad_diag_calls", 0)) + 1
+            _gd_every = max(1, int(getattr(self, "grad_diag_every_updates", 1) or 1))
+            _gd_heavy = bool(((self.grad_diag_calls - 1) % _gd_every) == 0)
             _gd_rec = {"update_call": int(self.grad_diag_calls), "cnt": int(cnt),
                        "sel_mode": sel_mode, "beta_kl": float(getattr(self, "beta_kl", 0.0)),
-                       "n_sel_valid_rows": int(sel_valid_total), "mb": []}
+                       "n_sel_valid_rows": int(sel_valid_total), "heavy": bool(_gd_heavy),
+                       "mb": []}
             _stride = max(1, int(cnt) // 128)
             _sid = torch.arange(0, int(cnt), _stride, dtype=torch.long)[:128]
             _gd_pre = []
@@ -135,6 +143,8 @@ class PPO_agent_LLM(base.PPO_agent):
                                     "top1": float(_p0.max(-1).values.mean().item()),
                                     "entropy": _ent0, "gap": _gap0, "logit_range": _rg0,
                                     "logit_std": float(_lp0.std(unbiased=False).item())})
+        else:
+            _gd_heavy = False
 
         for _ in range(self.K_epochs):
             for idx in BatchSampler(SubsetRandomSampler(range(cnt)), mb_size, False):
@@ -262,6 +272,48 @@ class PPO_agent_LLM(base.PPO_agent):
                             sel_valid_rows += int(valid_i.sum().item())
 
                 actor_loss = torch.stack(actor_losses).mean()
+                # ---- v79 per-update gradient diagnostics (heavy block gated) ----
+                # Defines groups on the actually working UE head (ue_enc with
+                # ue_attn_head=True; user_head legacy dense head has zero grad).
+                def _grp(nm):
+                    if nm.startswith("ue_enc"):
+                        return "ue_enc"
+                    if nm.startswith("user_head"):
+                        return "user_head"
+                    if nm.startswith("base"):
+                        return "base"
+                    if nm.startswith("continuous_head") or "logstd" in nm:
+                        return "cont_head"
+                    return "other"
+
+                _gd_mr = None
+                _gg_ppo = None
+                _gp = None
+                _np = 0.0
+                _ap = None
+                if _gd_heavy:
+                    # Separate PPO-term gradient at the same parameters (read-only,
+                    # graph retained for the real backward).  Also works when the
+                    # arm has no teacher (sel_on=False) so A logs UE PPO grad too.
+                    _ap = [p for p in self.actor.parameters() if p.requires_grad]
+                    _gg_ppo = torch.autograd.grad(actor_loss, _ap, retain_graph=True,
+                                                  allow_unused=True)
+                    _names = [n for n, _pp in self.actor.named_parameters() if _pp.requires_grad]
+                    _gp = torch.cat([(torch.zeros(_pp.numel()) if gg is None
+                                      else gg.reshape(-1).detach().cpu())
+                                     for gg, _pp in zip(_gg_ppo, _ap)])
+                    _np = float(_gp.norm().item())
+                    _gd_mr = {"gn_ppo": _np, "gn_sel": 0.0, "ratio": 0.0, "cosine": 0.0}
+                    for _tag in ("ue_enc", "user_head", "base", "cont_head", "other"):
+                        _sp2 = 0.0
+                        _off = 0
+                        for j, nm in enumerate(_names):
+                            _ne = int(_ap[j].numel())
+                            if _grp(nm) == _tag:
+                                _sp2 += float((_gp[_off:_off + _ne] ** 2).sum().item())
+                            _off += _ne
+                        _gd_mr[f"gn_ppo_{_tag}"] = _sp2 ** 0.5
+                        _gd_mr[f"gn_sel_{_tag}"] = 0.0
                 if sel_on and sel_bc_terms and sel_valid_rows > 0:
                     # Normalisation: sum(gate * -log p) / (# valid teacher samples)
                     # -> "uncond" (gate=1) is the plain mean one-hot BC loss and
@@ -269,59 +321,35 @@ class PPO_agent_LLM(base.PPO_agent):
                     # (or all gates 0) => aux loss is exactly 0, no NaN.
                     sel_bc = torch.stack(sel_bc_terms).sum() / float(sel_valid_rows)
                     sel_term = float(self.beta_kl) * sel_bc
-                    _ap = [p for p in self.actor.parameters() if p.requires_grad]
+                    if _ap is None:
+                        _ap = [p for p in self.actor.parameters() if p.requires_grad]
                     if _ap:
                         _g = torch.autograd.grad(sel_term, _ap, retain_graph=True,
                                                  allow_unused=True)
                         _gn = sum((gg.detach() ** 2).sum() for gg in _g if gg is not None)
                         distill_grad_vals.append(float(torch.sqrt(_gn).item())
                                                  if torch.is_tensor(_gn) else 0.0)
-                        if _gd:
-                            # Separate PPO-term gradient at the same parameters
-                            # (read-only, graph retained for the real backward).
-                            _gg_ppo = torch.autograd.grad(actor_loss, _ap, retain_graph=True,
-                                                          allow_unused=True)
-                            _names = [n for n, _pp in self.actor.named_parameters() if _pp.requires_grad]
-                            _gp = torch.cat([(torch.zeros(_pp.numel()) if gg is None
-                                              else gg.reshape(-1).detach().cpu())
-                                             for gg, _pp in zip(_gg_ppo, _ap)])
+                        if _gd_mr is not None:
                             _gs = torch.cat([(torch.zeros(_pp.numel()) if gg is None
                                               else gg.reshape(-1).detach().cpu())
                                              for gg, _pp in zip(_g, _ap)])
-                            _np = float(_gp.norm().item())
                             _ns = float(_gs.norm().item())
-                            _mr = {"gn_ppo": _np, "gn_sel": _ns,
-                                   "ratio": _ns / max(_np, 1e-12),
-                                   "cosine": float((_gp @ _gs).item() / max(_np * _ns, 1e-12))}
-
-                            # NOTE: the policy UE head is the permutation-
-                            # invariant scorer `ue_enc` when ue_attn_head=True
-                            # (v53/v55 configs), else the dense `user_head`.
-                            def _grp(nm):
-                                if nm.startswith("ue_enc"):
-                                    return "ue_enc"
-                                if nm.startswith("user_head"):
-                                    return "user_head"
-                                if nm.startswith("base"):
-                                    return "base"
-                                if nm.startswith("continuous_head") or "logstd" in nm:
-                                    return "cont_head"
-                                return "other"
+                            _gd_mr["gn_sel"] = _ns
+                            _gd_mr["ratio"] = _ns / max(_np, 1e-12)
+                            _gd_mr["cosine"] = float((_gp @ _gs).item() / max(_np * _ns, 1e-12))
                             for _tag in ("ue_enc", "user_head", "base", "cont_head", "other"):
-                                _sp2 = 0.0
                                 _ss2 = 0.0
                                 _off = 0
                                 for j, nm in enumerate(_names):
                                     _ne = int(_ap[j].numel())
                                     if _grp(nm) == _tag:
-                                        _sp2 += float((_gp[_off:_off + _ne] ** 2).sum().item())
                                         _ss2 += float((_gs[_off:_off + _ne] ** 2).sum().item())
                                     _off += _ne
-                                _mr[f"gn_ppo_{_tag}"] = _sp2 ** 0.5
-                                _mr[f"gn_sel_{_tag}"] = _ss2 ** 0.5
-                            _gd_rec["mb"].append(_mr)
+                                _gd_mr[f"gn_sel_{_tag}"] = _ss2 ** 0.5
                     distill_bc_vals.append(float(sel_bc.detach().item()))
                     actor_loss = actor_loss + sel_term
+                if _gd_mr is not None:
+                    _gd_rec["mb"].append(_gd_mr)
 
                 # A strict no-LLM baseline must not be regularized toward the
                 # replay buffer's uniform fallback prior.  The LLM runner is
@@ -428,13 +456,25 @@ class PPO_agent_LLM(base.PPO_agent):
             if not hasattr(self, "grad_diag_records"):
                 self.grad_diag_records = []
             self.grad_diag_records.append(_gd_rec)
+            _base_dg = {k: _gd_rec[k] for k in
+                        ("update_call", "beta_kl", "heavy", "n_sel_valid_rows",
+                         "kl_pre_post", "kl_post_pre", "argmax_change_frac",
+                         "top1_pre", "top1_post", "logit_std_pre", "logit_std_post",
+                         "entropy_pre", "entropy_post", "prob_gap_pre", "prob_gap_post",
+                         "logit_range_pre", "logit_range_post")}
+            _dg_grad_keys = ("gn_ppo", "gn_sel", "ratio", "cosine",
+                             "gn_ppo_ue_enc", "gn_sel_ue_enc", "gn_ppo_user_head",
+                             "gn_sel_user_head", "gn_ppo_base", "gn_sel_base",
+                             "gn_ppo_cont_head", "gn_sel_cont_head", "gn_ppo_other",
+                             "gn_sel_other")
             if _gd_rec["mb"]:
                 _mbs = _gd_rec["mb"]
                 self.last_grad_diag = {k: float(np.mean([m[k] for m in _mbs])) for k in _mbs[0]}
-                self.last_grad_diag.update({k: _gd_rec[k] for k in
-                                            ("kl_pre_post", "kl_post_pre", "argmax_change_frac",
-                                             "top1_pre", "top1_post", "logit_std_pre",
-                                             "logit_std_post")})
+                self.last_grad_diag.update(_base_dg)
+            else:
+                self.last_grad_diag = dict(_base_dg)
+                for k in _dg_grad_keys:
+                    self.last_grad_diag[k] = float("nan")
 
 
 class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
@@ -537,6 +577,13 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
                             "gate": [], "branch_steps": 0}
         self.agent.selective_distill = self.sel_mode
         self.agent.grad_diag = bool(getattr(args, "grad_diag", False))
+        self.agent.grad_diag_every_updates = max(
+            1, int(getattr(args, "grad_diag_every_updates", 1) or 1))
+        # v79: whether the gating hook is active in the current episode
+        # (turned off after teacher withdrawal for F-Decay).
+        self._sel_step_active = bool(self._sel_active)
+        self._beta_decay_start = int(getattr(args, "beta_decay_start_episode", 0) or 0)
+        self._beta_decay_end = int(getattr(args, "beta_decay_end_episode", 0) or 0)
         if self._sel_active:
             import teacher_filter as _tf
             _h = int(getattr(args, "filter_horizon", 10))
@@ -568,6 +615,8 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
                   flush=True)
         self.uav_frozen = False
         self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
+        # v79: weight-only warm start (actor+critic) from a previous checkpoint.
+        self._load_warm_start_uav(getattr(args, "warm_start_ckpt", ""))
 
         jed = self.env.get_jammer_state_dim()
         jammer_use_llm_state = bool(args.use_llm and args.jammer_use_llm_in_state)
@@ -690,6 +739,51 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             print(f"[LOG-SEL] diag CSV : {self._sel_diag_path}")
             print(f"[LOG-SEL] events   : {self._sel_events_path}\n")
 
+        # v79: per-PPO-update gradient / policy diagnostics for ALL arms
+        self._grad_diag_long_path = ""
+        if bool(getattr(self.args, "grad_diag", False)):
+            self._grad_diag_long_path = os.path.join(
+                os.path.dirname(self.csv_path), "grad_diag_long.csv")
+            with open(self._grad_diag_long_path, "w", newline="", encoding="utf-8") as gf:
+                csv.writer(gf).writerow([
+                    "episode", "update_call", "heavy", "beta_kl", "sel_mode",
+                    "n_sel_valid_rows", "gn_ppo", "gn_sel", "ratio", "cosine",
+                    "gn_ppo_ue_enc", "gn_sel_ue_enc", "gn_ppo_cont_head",
+                    "gn_sel_cont_head", "gn_ppo_base", "gn_sel_base",
+                    "kl_pre_post", "kl_post_pre", "top1_pre", "top1_post",
+                    "entropy_pre", "entropy_post", "prob_gap_pre", "prob_gap_post",
+                    "logit_range_pre", "logit_range_post", "argmax_change_frac",
+                ])
+            print(f"[LOG-GRAD] long CSV: {self._grad_diag_long_path}")
+
+    @staticmethod
+    def _fmt_or_nan(v):
+        try:
+            f = float(v)
+            return f"{f:.8f}" if np.isfinite(f) else "nan"
+        except Exception:
+            return "" if v is None else str(v)
+
+    def _log_grad_diag_update(self, episode):
+        """Write one row per PPO update from agent.last_grad_diag."""
+        path = getattr(self, "_grad_diag_long_path", "")
+        if not path:
+            return
+        d = getattr(self.agent, "last_grad_diag", None) or {}
+        if not d:
+            return
+        keys = ["gn_ppo", "gn_sel", "ratio", "cosine",
+                "gn_ppo_ue_enc", "gn_sel_ue_enc", "gn_ppo_cont_head",
+                "gn_sel_cont_head", "gn_ppo_base", "gn_sel_base",
+                "kl_pre_post", "kl_post_pre", "top1_pre", "top1_post",
+                "entropy_pre", "entropy_post", "prob_gap_pre", "prob_gap_post",
+                "logit_range_pre", "logit_range_post", "argmax_change_frac"]
+        row = [int(episode), d.get("update_call", ""), int(bool(d.get("heavy", False))),
+               self._fmt_or_nan(d.get("beta_kl", 0.0)), self.sel_mode,
+               d.get("n_sel_valid_rows", 0)] + [self._fmt_or_nan(d.get(k)) for k in keys]
+        with open(path, "a", newline="", encoding="utf-8") as gf:
+            csv.writer(gf).writerow(row)
+
     def _log_llm_health(self, episode):
         f = getattr(self, "_llm_diag_f", None)
         if f is None:
@@ -744,6 +838,11 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             the whole W-scan.
         """
         self.env.set_current_episode(episode)
+        # v79: always reset the per-episode gate accumulator so that episodes
+        # after teacher withdrawal log 0 events / 0 extra sim steps instead of
+        # stale values from the last active episode.
+        self._sel_ep_acc = {"events": 0, "delta_disc": [], "agreement": [],
+                            "gate": [], "branch_steps": 0}
         warmup = int(getattr(self.args, "llm_warmup_episodes", 0))
         if warmup > 0 and episode <= warmup:
             self.agent.beta_kl = 0.0
@@ -754,6 +853,33 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             # its start value during the 200-episode pilot (the legacy
             # 1 - ep/N anneal would shrink the dose to 0.03 by ep 200).
             self.agent.beta_kl = float(self.agent.beta_kl_start)
+            self._sel_step_active = True
+            # v79: optional linear beta withdrawal window.  For episodes in
+            # (start, end] beta ramps linearly from beta_start to 0; after `end`
+            # beta is exactly 0 and the gating hook is skipped entirely (no
+            # teacher joint action, no counterfactual rollouts, no BC term).
+            _bs, _be = int(getattr(self, "_beta_decay_start", 0) or 0), int(getattr(self, "_beta_decay_end", 0) or 0)
+            if _be > 0:
+                if episode <= _bs:
+                    _b = float(self.agent.beta_kl_start)
+                    self._sel_step_active = True
+                elif episode <= _be:
+                    _b = float(self.agent.beta_kl_start) * max(
+                        0.0, float(_be - episode) / max(1.0, float(_be - _bs)))
+                    self._sel_step_active = bool(_b > 0.0)
+                else:
+                    _b = 0.0
+                    self._sel_step_active = False
+                self.agent.beta_kl = float(_b)
+        # v79: when no teacher distillation is active in this episode (A, F-Off,
+        # F-Decay after beta=0) skip env teacher-prior generation entirely, so
+        # no planner/teacher call is made.  Active F/C/D arms keep the exact
+        # v77/v78 env prior refresh needed by the gate teacher action.
+        try:
+            self.env.skip_llm_calls = not bool(
+                getattr(self, "_sel_active", False) and getattr(self, "_sel_step_active", False))
+        except Exception:
+            pass
         # Pull in the alpha_prior anneal from the base class.  Without this call a
         # configured alpha_prior_end is dead and the arm silently degenerates into
         # a constant-alpha run (that is exactly what happened to v46).
@@ -792,7 +918,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
                      priors, global_step, current_jammer_mode):
         """Called by base.run() right after the student's action is sampled."""
         gf = self._sel_filter
-        if gf is None or not gf.should_gate(step):
+        if gf is None or not getattr(self, "_sel_step_active", True) or not gf.should_gate(step):
             return None
         if int(step) == 1 or self._sel_ep_acc.get("events", 0) == 0:
             # fresh per-episode accumulators (episode boundary)
@@ -1178,6 +1304,28 @@ def build_parser():
     parser.add_argument("--stop_after_episodes", type=int, default=0,
                         help=">0: break out of the episode loop early (keeps the lr schedule of the "
                              "full run, so short A/B arms behave like the real one).")
+    # ---- v79 long-horizon warm start / beta decay / diagnostics ----
+    parser.add_argument("--start_episode", type=int, default=1,
+                        help="First episode index of this run (default 1 = legacy).")
+    parser.add_argument("--warm_start_ckpt", type=str, default="",
+                        help="v79 weight-only warm start: load actor/critic from this ckpt.")
+    parser.add_argument("--warm_start_scheduler_steps", type=int, default=0,
+                        help="Advance cosine LR schedulers by this many PPO-update steps "
+                             "(reconstructs continuation position for warm start).")
+    parser.add_argument("--warm_start_ret_std", type=float, default=0.0,
+                        help=">0: restore the reward-scaling EMA ret_std from the arm's own log.")
+    parser.add_argument("--warm_start_restore_optimizer", action="store_true",
+                        help="Restore optimizer states when the ckpt contains them (full-state ckpts).")
+    parser.add_argument("--save_full_state", action="store_true",
+                        help="Also save optimizer/scheduler/RNG/EMA state in checkpoints.")
+    parser.add_argument("--ckpt_milestones", type=str, default="",
+                        help="Comma separated extra episodes to save checkpoints at.")
+    parser.add_argument("--beta_decay_start_episode", type=int, default=0,
+                        help="v79 linear teacher-withdrawal window start (inclusive, beta=start).")
+    parser.add_argument("--beta_decay_end_episode", type=int, default=0,
+                        help="v79 beta reaches 0 here; afterwards teacher/gating is skipped entirely.")
+    parser.add_argument("--grad_diag_every_updates", type=int, default=1,
+                        help="Compute heavy per-group gradient diagnostics every N PPO updates.")
 
     # Logging compatibility
     parser.add_argument("--log_interval", type=int, default=20)

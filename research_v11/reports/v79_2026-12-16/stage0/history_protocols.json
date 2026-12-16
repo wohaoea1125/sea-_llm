@@ -1,0 +1,32 @@
+{
+  "v53_seed0": {
+    "run": "v53_efly_w10_2000_seed0",
+    "fields": {
+      "scene.jammer_mode": "ddqn",
+      "algorithm.uav_prior_mode": "behavior_mixture",
+      "algorithm.jammer_prior_mode": "behavior_mixture",
+      "llm.use_llm_uav": false,
+      "llm.use_llm_jammer": false,
+      "training.max_train_episodes": 2000,
+      "training.seeds": [
+        0
+      ],
+      "training.team_reward": true
+    }
+  },
+  "v55_seed0": {
+    "run": "v55_llm_v53_2000_seed0",
+    "fields": {
+      "scene.jammer_mode": "ddqn",
+      "algorithm.uav_prior_mode": "behavior_mixture",
+      "algorithm.jammer_prior_mode": "behavior_mixture",
+      "llm.use_llm_uav": true,
+      "llm.use_llm_jammer": true,
+      "training.max_train_episodes": 2000,
+      "training.seeds": [
+        0
+      ],
+      "training.team_reward": true
+    }
+  }
+}
