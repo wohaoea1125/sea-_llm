@@ -70,11 +70,30 @@ class ReplayBuffer_Multi_agent:
         self.log_prob_n = np.zeros((self.buffer_size, self.N, self.action_dim), dtype=np.float32)
         # 2a-A3: per-agent done (was [buf, 1, 1] -> only agent0 got the flag)
         self.done_n = np.zeros((self.buffer_size, self.N, 1), dtype=np.float32)
+        # v77 selective distillation (defaults: no teacher sample, gate 0)
+        self.has_teacher_n = np.zeros(self.buffer_size, dtype=np.float32)
+        self.gate_n = np.zeros(self.buffer_size, dtype=np.float32)
+        self.teacher_uid_n = np.zeros((self.buffer_size, self.N), dtype=np.int64)
+        self.teacher_mask_n = np.ones((self.buffer_size, self.N, self.num_users), dtype=np.float32)
 
     def store_transition(self, obs_n_dict, a_n_dict, log_prob_n_dict, r_n_dict,
-                         obs_next_n_dict, agents_order, prior_n_dict, mask_n_dict, done=False):
+                         obs_next_n_dict, agents_order, prior_n_dict, mask_n_dict, done=False,
+                         sel_info=None):
         if self.counter >= self.buffer_size:
             raise RuntimeError(f"ReplayBuffer full: {self.counter}/{self.buffer_size}")
+        if sel_info is not None:
+            self.has_teacher_n[self.counter] = 1.0
+            self.gate_n[self.counter] = float(sel_info.get("gate", 0.0))
+            tu = sel_info.get("teacher_uids")
+            tm = sel_info.get("teacher_masks")
+            if tu is not None:
+                for i in range(len(agents_order)):
+                    self.teacher_uid_n[self.counter, i] = int(tu[i])
+            if tm is not None:
+                self.teacher_mask_n[self.counter] = np.asarray(tm, dtype=np.float32)
+        else:
+            self.has_teacher_n[self.counter] = 0.0
+            self.gate_n[self.counter] = 0.0
         for i, aid in enumerate(agents_order):
             self.obs_n[self.counter, i] = obs_n_dict[aid]
             self.obs_next_n[self.counter, i] = obs_next_n_dict[aid]
@@ -106,11 +125,17 @@ class ReplayBuffer_Multi_agent:
             torch.tensor(self.done_n, dtype=torch.float32),
             torch.tensor(self.prior_n, dtype=torch.float32),
             torch.tensor(self.mask_n, dtype=torch.float32),
+            torch.tensor(self.has_teacher_n, dtype=torch.float32),
+            torch.tensor(self.gate_n, dtype=torch.float32),
+            torch.tensor(self.teacher_uid_n, dtype=torch.long),
+            torch.tensor(self.teacher_mask_n, dtype=torch.float32),
         )
 
     def clear_buffer(self):
         self.counter = 0
         self.done_n.fill(0.0)
+        self.has_teacher_n.fill(0.0)
+        self.gate_n.fill(0.0)
 
 
 def _ortho_init(module, gain):
@@ -419,7 +444,7 @@ class PPO_agent:
         return r_n / self.reward_sigma, self.reward_sigma
 
     def update(self, buffer):
-        obs_n, a_n, old_lp, r_n, obs_next_n, done_n, prior_n, masks_n = buffer.get_training_data()
+        obs_n, a_n, old_lp, r_n, obs_next_n, done_n, prior_n, masks_n = buffer.get_training_data()[:8]
         cnt = buffer.counter
         if cnt <= 0:
             return
@@ -633,6 +658,9 @@ class Runner_MAPPO_UAV:
         # which is what makes a reward/exploration ablation attributable to its
         # own variable.  The subclass may set this to True after loading weights.
         self.jammer_frozen = False
+        # v77 selective distillation is opt-in (subclass sets it); default off
+        # keeps every historical arm bit-identical.
+        self._sel_active = False
         print(f"[TARGET] Jammer action_dim={self.jammer_agent.get_action_dim()}")
 
         self._setup_logging()
@@ -1080,6 +1108,14 @@ class Runner_MAPPO_UAV:
                     current_step=global_step,
                 )
 
+                # v77 selective distillation hook (default off: sel_info is None
+                # and the buffer entry carries has_teacher=0, gate=0).
+                sel_info = None
+                if getattr(self, "_sel_active", False) and train_uav:
+                    sel_info = self._sel_on_step(
+                        episode, step, obs_dict, a_dict, mask_dict, agents_order,
+                        priors, global_step, current_jammer_mode)
+
                 obs_next, r_dict, term, trunc, infos = self.env.step(a_dict)
                 done = all(term.values()) or all(trunc.values())
 
@@ -1091,6 +1127,7 @@ class Runner_MAPPO_UAV:
                     self.buffer.store_transition(
                         obs_dict, a_dict, lp_dict, training_rewards, obs_next,
                         agents_order, priors, mask_dict, done=agent_done,
+                        sel_info=sel_info,
                     )
 
                 jr, jr_info = self.env.get_jammer_reward_from_infos(infos)
@@ -1646,6 +1683,14 @@ class Runner_MAPPO_UAV:
                     avg_jam_high_power_penalty, avg_jam_c_powercost,
                     avg_battery_penalty,
                 ])
+
+            # v77 selective distillation per-episode diagnostics (hook defined
+            # by the LLM runner; no-op unless the arm enables selective distill).
+            if getattr(self, "_sel_active", False) and hasattr(self, "_sel_log_episode"):
+                try:
+                    self._sel_log_episode(episode, ep_start)
+                except Exception as _sel_e:
+                    print(f"[SEL-DIAG] write failed: {_sel_e}")
 
             _stop = int(getattr(self.args, "stop_after_episodes", 0) or 0)
             if _stop > 0 and episode >= _stop:

@@ -1,0 +1,132 @@
+{
+  "per_branch": {
+    "file": "reports\\action_decomp_h20_2026-12-14\\per_branch.csv",
+    "rows": 700,
+    "episodes": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "steps": [
+      8,
+      16,
+      24,
+      32,
+      40,
+      48,
+      56
+    ],
+    "candidate_ues": 25,
+    "n_branch_points": 28,
+    "columns": [
+      "throughput_reward",
+      "security_reward",
+      "delay_reward",
+      "semantic_penalty",
+      "flight_energy_penalty",
+      "total",
+      "processed_mb",
+      "ssr_mbps",
+      "total_1",
+      "episode",
+      "step",
+      "uid",
+      "chosen_uid",
+      "is_chosen"
+    ],
+    "chosen_is_best_rate": 0.0,
+    "best_minus_chosen_mean": 4.890488908013802,
+    "best_minus_chosen_median": 2.6684589769283136,
+    "frac_points_with_a_positive_alternative": 1.0,
+    "note": "2026-12-14 per-branch decomposition: SINGLE UAV (u0), H=20, all 25 candidate UEs enumerated under v53 ep2000 greedy actor; NOT a zone_soft teacher top-1 label, NOT team-level, NOT H=10. Cannot be used as a v77 gate validation; kept only as context."
+  },
+  "pilot": {
+    "untrained": {
+      "n_events": 16,
+      "accept_rate_main": 0.625,
+      "delta_main_mean": 3.1256097626461434,
+      "delta_main_median": 2.6976356756346807,
+      "accepted_gain_mean": 6.586867554175896,
+      "accepted_gain_median": 5.63942027883012,
+      "rejected_gain_mean": -2.6431532232367774,
+      "agreement_mean": 0.046875,
+      "sign_consistency_main_vs_indep": 0.5,
+      "accepted_indep_positive_rate": 0.6,
+      "corr_main_indep": 0.6226963963158733,
+      "indep_accept_rate": 0.625,
+      "component_mean_diff": {
+        "d_throughput_reward": 1.226119821190448,
+        "d_security_reward": -0.08570647638653389,
+        "d_delay_reward": 1.7956998357111178,
+        "d_semantic_penalty": 0.20737564899321947,
+        "d_flight_energy_penalty": -0.00010235923007284597,
+        "d_processed_task": 1166943.6119339743,
+        "d_secure_semantic_work_suts": 0.0
+      },
+      "episode_forced_teacher_delta": {
+        "mean": 5.021985826840959,
+        "values": [
+          8.85039339580176,
+          -3.0186066487610645,
+          20.814109937366098,
+          0.8119152265621494,
+          -15.573368186196205,
+          25.59515461749352,
+          8.084410990907259,
+          -5.3881227184458425
+        ],
+        "n": 8,
+        "student_reward_mean": -103.68980004186477,
+        "teacher_forced_reward_mean": -98.66781421502378,
+        "d_throughput_mean": 0.03705688694734022,
+        "d_ssr_mean": -2.7169276239365185,
+        "d_fly_e_mean": 0.0460599971593183,
+        "d_delay_mean": -0.021851381722671093
+      }
+    },
+    "v53ep2000": {
+      "n_events": 16,
+      "accept_rate_main": 0.5625,
+      "delta_main_mean": 0.9416988476895518,
+      "delta_main_median": 0.9582456724133968,
+      "accepted_gain_mean": 5.715643465630393,
+      "accepted_gain_median": 5.5060735513335555,
+      "rejected_gain_mean": -5.196229946805815,
+      "agreement_mean": 0.046875,
+      "sign_consistency_main_vs_indep": 0.5,
+      "accepted_indep_positive_rate": 0.5555555555555556,
+      "corr_main_indep": -0.03238465898259607,
+      "indep_accept_rate": 0.5625,
+      "component_mean_diff": {
+        "d_throughput_reward": 0.3248478885237247,
+        "d_security_reward": 0.02892284961523406,
+        "d_delay_reward": 0.07193022987805442,
+        "d_semantic_penalty": 0.5186818617457802,
+        "d_flight_energy_penalty": -0.005501133321024261,
+        "d_processed_task": 373857.11240906664,
+        "d_secure_semantic_work_suts": 0.0
+      },
+      "episode_forced_teacher_delta": {
+        "mean": 1.2521391607534333,
+        "values": [
+          -12.860981721758378,
+          25.850550067230856,
+          -25.2883321876117,
+          4.149404093190384,
+          36.07146092143702,
+          -15.52938455069176,
+          -14.338868460507669,
+          11.963265124738712
+        ],
+        "n": 8,
+        "student_reward_mean": 173.250000177962,
+        "teacher_forced_reward_mean": 174.50213933871544,
+        "d_throughput_mean": -0.8407602163904286,
+        "d_ssr_mean": 1.408372334391185,
+        "d_fly_e_mean": -68.46800988236009,
+        "d_delay_mean": -0.05225729832902282
+      }
+    }
+  }
+}

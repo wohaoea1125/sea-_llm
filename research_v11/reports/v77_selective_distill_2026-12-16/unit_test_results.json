@@ -1,0 +1,102 @@
+[
+  {
+    "test": "1_teacher_joint_uids_legal_dedup",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "1b_uid_encode_decode_roundtrip",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "2_gate_events_at_slots_0_40",
+    "pass": true,
+    "detail": "events=[(1, 0), (41, 40)] teacher_rows=[0, 40]"
+  },
+  {
+    "test": "2b_buffer_teacher_fields_match_events",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "2c_non_gate_rows_unlabelled",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "2d_event_teacher_uids_are_legal",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "3_counterfactual_reproducible",
+    "pass": true,
+    "detail": "dG1=1.978449 dG2=1.978449"
+  },
+  {
+    "test": "4a_live_env_untouched_by_gate",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "4b_global_rng_isolated",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "4c_snapshot_rng_independent",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "5_frozen_jammer_weights_unchanged",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "6g_ppo_ratio_near_one_before_update",
+    "pass": true,
+    "detail": "max|ratio-1|=9.54e-07"
+  },
+  {
+    "test": "6a0_update_changes_actor_params",
+    "pass": true,
+    "detail": "max|dparam|=1.49e-03"
+  },
+  {
+    "test": "6a_beta0_equals_original_mappo",
+    "pass": true,
+    "detail": "maxdiff=0.00e+00"
+  },
+  {
+    "test": "6b_gate_all1_equals_uncond_onehot",
+    "pass": true,
+    "detail": "bc=3.15436 maxdiff=0.00e+00"
+  },
+  {
+    "test": "6c_gate_all0_zero_aux_and_grad",
+    "pass": true,
+    "detail": "eff=0.0 gn=0.0 maxdiff_vs_off=0.00e+00"
+  },
+  {
+    "test": "6d_no_teacher_rows_zero_nan_free",
+    "pass": true,
+    "detail": "eff=0.0 gn=0.0"
+  },
+  {
+    "test": "6e_gated_beta03_aux_enters_actor",
+    "pass": true,
+    "detail": "n_teacher=2 n_acc=1 bc=1.57601 eff=0.47280 gnorm=0.11336 param_shift_vs_off=2.84e-03"
+  },
+  {
+    "test": "6f_uncond_bc_loss_matches_definition",
+    "pass": true,
+    "detail": "ref_initial_mean_nll=3.15578 logged_bc=3.15436"
+  },
+  {
+    "test": "7_legacy_kl_path_intact_when_off",
+    "pass": true,
+    "detail": "legacy_llm_kl=0.64444"
+  }
+]

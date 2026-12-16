@@ -50,7 +50,8 @@ class PPO_agent_LLM(base.PPO_agent):
     """
 
     def update(self, buffer):
-        obs_n, a_n, old_lp, r_n, obs_next_n, done_n, prior_n, masks_n = buffer.get_training_data()
+        (obs_n, a_n, old_lp, r_n, obs_next_n, done_n, prior_n, masks_n,
+         has_teacher_n, gate_n, teacher_uid_n, teacher_mask_n) = buffer.get_training_data()
         cnt = buffer.counter
         if cnt <= 0:
             return
@@ -63,6 +64,18 @@ class PPO_agent_LLM(base.PPO_agent):
         done_n = done_n[:cnt]
         prior_n = prior_n[:cnt]
         masks_n = masks_n[:cnt]
+        has_teacher_n = has_teacher_n[:cnt]
+        gate_n = gate_n[:cnt]
+        teacher_uid_n = teacher_uid_n[:cnt]
+        teacher_mask_n = teacher_mask_n[:cnt]
+
+        # v77 selective distillation switch ("off" | "uncond" | "gated").
+        # When on, the legacy full-distribution prior KL channel is DISABLED and
+        # replaced by a one-hot behaviour-cloning loss on the validated teacher
+        # joint action (see teacher_filter.py).  Default "off" = legacy path,
+        # bit-identical.
+        sel_mode = str(getattr(self, "selective_distill", "off") or "off")
+        sel_on = sel_mode in ("uncond", "gated")
 
         r_n, sigma = self._scale_rewards(r_n, done_n, cnt)
 
@@ -80,6 +93,10 @@ class PPO_agent_LLM(base.PPO_agent):
         # beta_kl is a gentle regularizer or the thing that actually drives the
         # actor. Track it separately from the PPO ratio-KL.
         llm_kl_vals = []
+        # v77 selective one-hot distillation diagnostics
+        distill_bc_vals = []
+        distill_grad_vals = []
+        sel_valid_total = int(has_teacher_n.sum().item()) if sel_on else 0
 
         for _ in range(self.K_epochs):
             for idx in BatchSampler(SubsetRandomSampler(range(cnt)), mb_size, False):
@@ -102,6 +119,8 @@ class PPO_agent_LLM(base.PPO_agent):
 
                 actor_losses = []
                 kl_losses = []
+                sel_bc_terms = []
+                sel_valid_rows = 0
 
                 for i in range(self.N):
                     mask_i = masks_n[idx, i]
@@ -180,12 +199,55 @@ class PPO_agent_LLM(base.PPO_agent):
                     kl_losses.append(kl_loss)
                     llm_kl_vals.append(float(kl_loss.detach().item()))
 
+                    # ---------- v77 selective one-hot teacher distillation ----------
+                    # One-hot behaviour cloning on the validated teacher joint
+                    # action, computed with the mask under the TEACHER's own
+                    # selection prefix (never the student's mask).
+                    if sel_on:
+                        valid_i = has_teacher_n[idx] > 0.0
+                        if bool(valid_i.any()):
+                            tm_i = teacher_mask_n[idx, i]
+                            tu_i = teacher_uid_n[idx, i].long()
+                            obs_t = obs_n[idx, i]
+                            if self.masked_actor_input:
+                                obs_t = torch.cat([obs_t, tm_i], dim=-1)
+                            up_t, _, _ = self.actor(obs_t)
+                            p_t = up_t * tm_i
+                            rs_t = p_t.sum(-1, keepdim=True)
+                            fb_t = (rs_t < 1e-8).float()
+                            p_t = p_t + fb_t * (tm_i / (tm_i.sum(-1, keepdim=True) + 1e-8))
+                            p_t = p_t / (p_t.sum(-1, keepdim=True) + 1e-8)
+                            p_sel = p_t.gather(1, tu_i.view(-1, 1)).squeeze(1)
+                            p_sel = torch.clamp(p_sel, min=1e-8)
+                            w_i = gate_n[idx] * valid_i.float()
+                            sel_bc_terms.append(-(w_i * torch.log(p_sel)).sum())
+                            sel_valid_rows += int(valid_i.sum().item())
+
                 actor_loss = torch.stack(actor_losses).mean()
+                if sel_on and sel_bc_terms and sel_valid_rows > 0:
+                    # Normalisation: sum(gate * -log p) / (# valid teacher samples)
+                    # -> "uncond" (gate=1) is the plain mean one-hot BC loss and
+                    # "gated" differs ONLY by the gate weight.  No valid sample
+                    # (or all gates 0) => aux loss is exactly 0, no NaN.
+                    sel_bc = torch.stack(sel_bc_terms).sum() / float(sel_valid_rows)
+                    sel_term = float(self.beta_kl) * sel_bc
+                    _ap = [p for p in self.actor.parameters() if p.requires_grad]
+                    if _ap:
+                        _g = torch.autograd.grad(sel_term, _ap, retain_graph=True,
+                                                 allow_unused=True)
+                        _gn = sum((gg.detach() ** 2).sum() for gg in _g if gg is not None)
+                        distill_grad_vals.append(float(torch.sqrt(_gn).item())
+                                                 if torch.is_tensor(_gn) else 0.0)
+                    distill_bc_vals.append(float(sel_bc.detach().item()))
+                    actor_loss = actor_loss + sel_term
+
                 # A strict no-LLM baseline must not be regularized toward the
                 # replay buffer's uniform fallback prior.  The LLM runner is
                 # shared by all arms, so gate KL by the explicit UAV-prior
                 # enable flag rather than by whether a planner object exists.
-                if (getattr(self, "enable_prior_kl", True) and kl_losses and
+                # v77: when selective distillation is ON the full-distribution
+                # prior KL channel is disabled (only the one-hot BC term acts).
+                if (not sel_on and getattr(self, "enable_prior_kl", True) and kl_losses and
                         float(getattr(self, "beta_kl", 0.0)) > 0.0):
                     _kl_mean = torch.stack(kl_losses).mean()
                     if os.environ.get("DBG_PRIOR_KL") and not getattr(self, "_dbg_pkl_done", False):
@@ -218,6 +280,15 @@ class PPO_agent_LLM(base.PPO_agent):
         self.last_diag["n_grad_steps"] = self.K_epochs * max(1, int(np.ceil(cnt / mb_size)))
         self.last_llm_kl = _m(llm_kl_vals)
         self.last_diag["llm_kl"] = self.last_llm_kl
+        # v77 selective distillation: mean over minibatches of the auxiliary
+        # one-hot BC loss (unweighted), its beta-weighted contribution, the
+        # gradient norm it injects into the actor, and the number of labelled
+        # teacher rows in the rollout buffer.
+        self.last_distill_bc = _m(distill_bc_vals)
+        self.last_diag["selective_bc_loss"] = self.last_distill_bc
+        self.last_diag["effective_distill_loss"] = float(self.beta_kl) * self.last_distill_bc
+        self.last_diag["distill_grad_norm"] = _m(distill_grad_vals)
+        self.last_diag["sel_valid_samples"] = int(sel_valid_total)
 
 
 class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
@@ -309,6 +380,31 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
         self.buffer = base.ReplayBuffer_Multi_agent(args)
         self.team_reward = bool(getattr(args, "team_reward", False))
         print(f"[MAPPO-REWARD] {'team_mean' if self.team_reward else 'local_per_agent'}")
+
+        # ---- v77 selective team-level teacher distillation (default off) ----
+        self.sel_mode = str(getattr(args, "selective_distill", "off") or "off")
+        self._sel_active = self.sel_mode in ("uncond", "gated")
+        self._sel_filter = None
+        self._sel_diag_path = ""
+        self._sel_events_path = ""
+        self._sel_ep_acc = {"events": 0, "delta_disc": [], "agreement": [],
+                            "gate": [], "branch_steps": 0}
+        self.agent.selective_distill = self.sel_mode
+        if self._sel_active:
+            import teacher_filter as _tf
+            _h = int(getattr(args, "filter_horizon", 10))
+            _mg = float(getattr(args, "filter_margin", 0.0))
+            _iv = int(getattr(args, "filter_interval", 40))
+            _gm = float(getattr(args, "gamma", 0.99))
+            self._sel_filter = _tf.TeamTeacherGate(
+                num_users=self.env.M, num_uavs=self.env.N,
+                horizon=_h, margin=_mg, interval=_iv, gamma=_gm, mode=self.sel_mode)
+            if not self.team_reward:
+                raise ValueError("v77 selective distillation requires team_reward=True")
+            print(f"[SEL-DISTILL] mode={self.sel_mode} horizon={_h} margin={_mg} "
+                  f"interval={_iv} gamma={_gm} beta_kl={float(self.agent.beta_kl):.3f} "
+                  f"gate_steps={self._sel_filter.gate_steps(args.max_episode_steps)}",
+                  flush=True)
         self.uav_frozen = False
         self._load_and_freeze_uav(getattr(args, "uav_ckpt", ""))
 
@@ -412,6 +508,27 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
         self._llm_prior_f = open(self._llm_prior_path, "w", encoding="utf-8")
         print(f"[LOG-LLM] llm CSV  : {self._llm_diag_path}\n")
 
+        # v77 selective distillation logs (only when the arm enables it)
+        if getattr(self, "_sel_active", False):
+            self._sel_diag_path = os.path.join(
+                os.path.dirname(self.csv_path), "selective_diag_" +
+                os.path.basename(self.csv_path)[len("MAPPO_DDQN_LLM_"):])
+            with open(self._sel_diag_path, "w", newline="", encoding="utf-8") as sf:
+                csv.writer(sf).writerow([
+                    "episode", "mode", "gate_events", "accepted_events",
+                    "teacher_accept_rate", "teacher_action_agreement",
+                    "teacher_reward_gain_mean", "accepted_teacher_gain_mean",
+                    "accepted_teacher_gain_median", "rejected_teacher_gain_mean",
+                    "selective_bc_loss", "effective_distill_loss",
+                    "distill_grad_norm", "sel_valid_samples",
+                    "extra_sim_steps", "extra_sim_steps_cum",
+                    "wall_clock_time_s",
+                ])
+            self._sel_events_path = os.path.join(
+                os.path.dirname(self.csv_path), "selective_events.jsonl")
+            print(f"[LOG-SEL] diag CSV : {self._sel_diag_path}")
+            print(f"[LOG-SEL] events   : {self._sel_events_path}\n")
+
     def _log_llm_health(self, episode):
         f = getattr(self, "_llm_diag_f", None)
         if f is None:
@@ -471,6 +588,11 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             self.agent.beta_kl = 0.0
         else:
             self.agent.beta_kl = self.agent.beta_kl_start * max(0.1, 1 - episode / self.args.max_train_episodes)
+        if getattr(self, "_sel_active", False):
+            # v77 pre-registration: the distillation weight beta_kl is FIXED at
+            # its start value during the 200-episode pilot (the legacy
+            # 1 - ep/N anneal would shrink the dose to 0.03 by ep 200).
+            self.agent.beta_kl = float(self.agent.beta_kl_start)
         # Pull in the alpha_prior anneal from the base class.  Without this call a
         # configured alpha_prior_end is dead and the arm silently degenerates into
         # a constant-alpha run (that is exactly what happened to v46).
@@ -501,6 +623,117 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
                     self.jammer_agent.set_prior_behavior_mix(
                         start + (end - start) * progress)
         self._log_llm_health(episode)
+
+    # ------------------------------------------------------------------
+    # v77 selective team-level teacher distillation
+    # ------------------------------------------------------------------
+    def _sel_on_step(self, episode, step, obs_dict, a_dict, mask_dict, agents_order,
+                     priors, global_step, current_jammer_mode):
+        """Called by base.run() right after the student's action is sampled."""
+        gf = self._sel_filter
+        if gf is None or not gf.should_gate(step):
+            return None
+        if int(step) == 1 or self._sel_ep_acc.get("events", 0) == 0:
+            # fresh per-episode accumulators (episode boundary)
+            if int(step) == 1:
+                self._sel_ep_acc = {"events": 0, "delta_disc": [], "agreement": [],
+                                    "gate": [], "branch_steps": 0}
+        agent = self.agent
+        # Continuation policy for h >= 1: the SAME on-policy student sampling
+        # used by training.  Global RNG streams are synced across the two
+        # branches inside TeamTeacherGate.evaluate (common random numbers).
+        def _choose(obs, agents_now):
+            return agent.choose_action(obs, agents_now, prior_n_dict=None,
+                                       evaluate=False, current_step=int(global_step))
+        def _jammer(env_copy):
+            if current_jammer_mode != "ddqn":
+                return None
+            js = env_copy.get_jammer_state()
+            jm = env_copy.get_jammer_macro_plan()
+            _, _, ja = self._build_jammer_action(current_jammer_mode, js, jm)
+            return ja
+        ev = gf.evaluate(self.env, agent, a_dict, agents_order, priors,
+                         choose_fn=_choose, jammer_fn=_jammer)
+        ev["episode"] = int(episode)
+        ev["step"] = int(step)
+        self._log_sel_event(ev, obs_dict, agents_order)
+        acc = self._sel_ep_acc
+        acc["events"] += 1
+        acc["delta_disc"].append(float(ev["delta_disc"]))
+        acc["agreement"].append(float(ev["agreement"]))
+        acc["gate"].append(float(ev["gate"]))
+        acc["branch_steps"] += int(ev.get("branch_steps", 0))
+        print(f"  [SEL] ep={episode} slot={step-1} mode={self.sel_mode} "
+              f"student={ev['student_uids']} teacher={ev['teacher_uids']} "
+              f"dG={ev['delta_disc']:+.4f} gate={int(ev['gate'])}", flush=True)
+        return {"gate": ev["gate"], "teacher_uids": ev["teacher_uids"],
+                "teacher_masks": ev["teacher_masks"]}
+
+    def _log_sel_event(self, ev, obs_dict, agents_order):
+        path = getattr(self, "_sel_events_path", "")
+        if not path:
+            return
+        tm = np.asarray(ev["teacher_masks"], dtype=float)
+        rec = {
+            "episode": int(ev.get("episode", 0)),
+            "step": int(ev.get("step", 0)),
+            "student_uids": [int(u) for u in ev["student_uids"]],
+            "teacher_uids": [int(u) for u in ev["teacher_uids"]],
+            "teacher_masks": np.round(tm, 4).tolist(),
+            "gate": float(ev["gate"]),
+            "delta_disc": None if not np.isfinite(ev.get("delta_disc", np.nan)) else float(ev["delta_disc"]),
+            "delta_undisc": None if not np.isfinite(ev.get("delta_undisc", np.nan)) else float(ev["delta_undisc"]),
+            "agreement": float(ev.get("agreement", 0.0)),
+            "d_comps": {k: float(v) for k, v in (ev.get("d_comps") or {}).items()},
+            "obs": {str(aid): [round(float(x), 6) for x in np.asarray(obs_dict[aid]).reshape(-1)]
+                    for aid in agents_order},
+        }
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    def _sel_log_episode(self, episode, ep_start):
+        import time as _time
+        acc = self._sel_ep_acc or {}
+        d = getattr(self.agent, "last_diag", {}) or {}
+        events = int(acc.get("events", 0))
+        gates = np.asarray(acc.get("gate", []), dtype=float)
+        deltas = np.asarray(acc.get("delta_disc", []), dtype=float)
+        agrees = np.asarray(acc.get("agreement", []), dtype=float)
+        acc_rate = float(gates.mean()) if gates.size else float("nan")
+        agreement = float(agrees.mean()) if agrees.size else float("nan")
+        gain_mean = float(deltas.mean()) if deltas.size else float("nan")
+        if gates.size:
+            acc_g = deltas[gates > 0.5]
+            rej_g = deltas[gates <= 0.5]
+        else:
+            acc_g = rej_g = np.asarray([], dtype=float)
+        acc_mean = float(acc_g.mean()) if acc_g.size else float("nan")
+        acc_med = float(np.median(acc_g)) if acc_g.size else float("nan")
+        rej_mean = float(rej_g.mean()) if rej_g.size else float("nan")
+        rollout_eps = max(1, int(self.args.rollout_episodes)) if hasattr(self.args, "rollout_episodes") else 10
+        updated = int(episode) % rollout_eps == 0 or int(episode) == int(self.args.max_train_episodes)
+        if updated:
+            bc_loss = float(d.get("selective_bc_loss", 0.0))
+            eff_loss = float(d.get("effective_distill_loss", 0.0))
+            gnorm = float(d.get("distill_grad_norm", 0.0))
+            n_valid = int(d.get("sel_valid_samples", 0))
+        else:
+            bc_loss = eff_loss = gnorm = float("nan")
+            n_valid = -1
+        cum_steps = int(getattr(self._sel_filter, "extra_sim_steps", 0)) if self._sel_filter else 0
+        row = [int(episode), self.sel_mode, events,
+               int(np.sum(gates > 0.5)) if gates.size else 0,
+               f"{acc_rate:.4f}", f"{agreement:.4f}", f"{gain_mean:.6f}",
+               f"{acc_mean:.6f}", f"{acc_med:.6f}", f"{rej_mean:.6f}",
+               f"{bc_loss:.6f}", f"{eff_loss:.6f}", f"{gnorm:.6f}", n_valid,
+               int(acc.get("branch_steps", 0)), cum_steps,
+               f"{_time.time() - float(ep_start):.3f}"]
+        with open(self._sel_diag_path, "a", newline="", encoding="utf-8") as sf:
+            csv.writer(sf).writerow(row)
+        if events:
+            print(f"  [SEL-EP] ep={int(episode)} events={events} accept_rate={acc_rate:.2f} "
+                  f"agree={agreement:.2f} dG={gain_mean:+.4f} bc={bc_loss:.4f} "
+                  f"gn={gnorm:.4f} sim_steps={acc.get('branch_steps', 0)}", flush=True)
 
 
 def build_parser():
@@ -733,6 +966,24 @@ def build_parser():
                              "(default off = the dense user_head, bit-identical to before).")
     parser.add_argument("--team_reward", action="store_true",
                         help="Broadcast the UAV team-mean reward to every actor to match the shared critic.")
+
+    # ---- v77 selective team-level teacher distillation (default OFF) ----
+    # "off"    : historical behaviour, bit-identical (legacy KL channel intact)
+    # "uncond" : one-hot BC on every validated teacher joint action (gate = 1)
+    # "gated"  : delta-G counterfactual gate decides whether a teacher sample
+    #            is distilled (gate = 1[G_teacher - G_student > filter_margin])
+    parser.add_argument("--selective_distill", type=str, default="off",
+                        choices=["off", "uncond", "gated"],
+                        help="v77 team-level rule-teacher one-hot distillation mode.")
+    parser.add_argument("--filter_horizon", type=int, default=10,
+                        help="Counterfactual rollout horizon H (slots) for the gate.")
+    parser.add_argument("--filter_margin", type=float, default=0.0,
+                        help="Delta-G acceptance margin delta (gate = dG > delta).")
+    parser.add_argument("--filter_interval", type=int, default=40,
+                        help="Gate/distillation timing: slot indices 0, interval, 2*interval ...")
+    parser.add_argument("--teacher_refresh_interval", type=int, default=40,
+                        help="Teacher prior refresh interval in slots (documentation; must equal "
+                             "llm_update_interval for the gate slots to see a fresh prior).")
 
     # Stage-2b L-1: explicit action-range mapping (leave unset for legacy sigmoid)
     parser.add_argument("--offload_range_min", type=float, default=None,

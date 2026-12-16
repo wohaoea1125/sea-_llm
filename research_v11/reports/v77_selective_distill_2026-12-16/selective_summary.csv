@@ -1,0 +1,3 @@
+arm,gate_events_total,accepted_total,accept_rate_overall,agreement_overall,sim_steps_total,wall_clock_s_total,bc_loss_mean,eff_loss_mean,grad_norm_mean,grad_norm_max,sel_valid_samples_mean,dg_mean_all,accepted_mean,accepted_median,rejected_mean,accepted_pos_frac,dg_std_all
+B,400,400,1.0,0.055625,0,416.881,2.9710081,0.8913024,0.15068805000000002,0.192318,20.0,,,,,,
+C,400,254,0.635,0.051875,8000,559.205,1.8804474500000006,0.5641342,0.10582095,0.162267,20.0,2.0023940811467873,4.969521770642637,4.22376847423633,-3.159595186880242,1.0,5.234566081848046

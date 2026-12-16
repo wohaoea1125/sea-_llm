@@ -7297,3 +7297,273 @@ P2 明细（ep810/830/850，48 种子均值）：
   先出效果才值得。
 - 若选 1 或 3 需重开任务前先拍板；C 已停，A0/B 已跑完 850 集（ckpt 810/830/850 在盘，可复用）。
 
+
+## 2026-12-16 11:20（§77）w_r042 补 seed1/2 + 终局贪心评测：把"LLM 先验超过无 LLM"从单 seed 做成可主张的证据（零 API）
+
+### 77.1 为什么做这一条（承接 §75–§76）
+- §75/§76 按 GPT 建议跑了真实 LLM（Qwen-Flash）50 活跃集闸门：A0（无先验）/ B（片区规则教师）/
+  C（真实 LLM，176 次调用）。P2 因 SSR 不过（ep850 C 1.430 vs A0 1.734，−17.5 %）按预注册停 C。
+  C ≈ B（reward −1.9、SSR −0.047），且相对 A0 reward −1.2 %、能耗 −41 %。
+  ⇒ 在线真实 LLM 在 ep801–850 窗口**没有超过**无 LLM；按 GPT 的"若 C 持续落后 B 就停止付费扩跑"，
+  **不再烧 API 扩跑**。
+- 目前唯一"开了 LLM 且超过无 LLM"的站得住证据是 **w_r042**（LLM 排序 + 代码控宽 eff_n 8.51，
+  warm800 / ramp200 / α0.4→0.15/800）：seed0 末 200 **188.48 vs 165.68（+22.8）**、能耗 1.09×、W1–W4 全过（§69）。
+  但它是 **单 seed**，且**终局贪心评测从未做过**（§70.6 列为唯一硬判据、至今缺口）。
+- §69.7 已预注册 P3「w_r042 的 seed1/seed2 配对（零 API）」；§76.4 选项 1 重申。**本轮执行 P3 + 终局评测。**
+
+### 77.2 执行（两件事，零 API）
+- **P3 补 seed**：`w_r042_rankprior_seed1` / `_seed2`，与 seed0 **逐项相同**（同一份 p2 jsonl 先验矩阵、
+  top1=0.42、topk=5、α 0.4→0.15/800、warm800、ramp200、jammer-llm off、2000 集），**只改 --seed**。
+  命令：`prior_audition.py --prior v55 --episodes 2000 --alpha 0.4 --alpha-end 0.15 --decay 800
+  --alpha-warmup 800 --alpha-ramp 200 --jammer-llm off --rank-top1 0.42 --rank-topk 5
+  --prior-jsonl runs/p2_alpha040_seed0/llm_priors.jsonl --seed {1,2} --out runs/w_r042_rankprior_seed{1,2}`。
+- **终局贪心评测**：48 配对种子 98000–98047、贪心（不采样）、评测端 `--no-llm`、冻结干扰机
+  `runs/v53_efly_w10_2000_seed0/ckpt/ckpt_ep00800.pt`（与 §75/76 的 P2 同一台，可比）、
+  检查点 **ep2000**。对象：w_r042 seed0（seed1/2 收尾后追加）、v53 三个 seed（对照）、p2_alpha040_seed0。
+  走 `evaluate_fixed_checkpoints.py`，协议目录由 v55 配置去掉 LLM 标志生成（同 eval_pilot_gate 做法）。
+
+### 77.3 判据（预注册，跑完不得改）
+- **R0 合规**：两臂 α 轨迹 ep1–800=0、ep1000=0.40、ep1801 起=0.15；eff_n 恒 8.5062；`llm_calls` 末值 0。
+- **R1（训练末段，配对）**：w_r042 seed s 末 200 − 同 seed v53 末 200：**3/3 同号且均值 ≥ +8**
+  （与 §59 G1 同口径；seed0 已知 +22.8）。
+- **R2（终局贪心评测，48 种子配对，ep2000）**：w_r042 相对 v53 同 seed 的配对差：
+  **uAV 奖励同向为正**、且 **sojourn 不显著变差（≥ −3 %）**、**飞行能耗 ≤ 1.3×**；
+  完成率/吞吐不显著变差（≥ −1 %）。
+- R3（记录，非判据）：w_r042 vs p2 的终局差（同一份先验矩阵，只差宽度 8.51 vs 5.39）。
+
+### 77.4 裁决（先写死）
+- R1 过 且 R2 过 ⇒ "LLM 排序 + 代码控宽" 可以主张为**多 seed、终局泛化**双证据的
+  「LLM 先验辅助超过无 LLM」；论文主表写 w_r042，写清代价（中段回撤 −80、SSR +3.6 %）。
+- R1 过、R2 不过（贪心评测掉 soj/能耗/完成率）⇒ "训练末段高" 只在采样口径成立，
+  改主张为"训练更快收敛"，不写"策略更优"。
+- R1 不过 ⇒ 宽度 8.51 的增益不可在多 seed 复现，退回 B（3 seed +13.8，warm400）作主结果。
+
+### 77.5 风险 / 限制
+- 并行只开 2 臂 × 2 线程 = 4 线程（6 物理核），不与其他会话的臂抢满；终局评测用 workers=2。
+- 本仓库非逐位可复现（±0.4 %）；R1 的 +8 是粗线。
+- 终局评测的冻结干扰机是 v53 ep800（与闸门同台）——若日后要换 ep2000 干扰机（更强），另报。
+
+## 2026-12-16 11:30（§78）§77 终局贪心评测跑完（ep2000，48 配对种子）：R2 在 seed0 已不过
+
+### 78.1 做了什么
+- 跑完 `scripts/eval_terminal_2026-12-16.py --workers 2`（日志 `runs/_term_eval.log`），8 臂 × 48 种子
+  98000–98047、ep2000、贪心、评测端 `--no-llm`（撤掉教师）、冻结干扰机 `runs/v53_efly_w10_2000_seed0/ckpt/ckpt_ep00800.pt`。
+  输出 `reports/terminal_eval_2026-12-16/summary.csv`、`paired_vs_v53seed0.csv`。
+- 训练侧：`w_r042_rankprior_seed1/2` 后台在跑，11:26 约 ep374/2000（ETA 约 12:25–12:40），
+  seed1/2 的终局评测要等其 ckpt_ep02000.pt 落地后重跑同一脚本（幂等跳过已评测的臂）。
+
+### 78.2 结果（48 种子均值；奖励/SSR/吞吐/soj 逗留/完成率/飞行能耗 J）
+
+| arm | reward | SSR | thr | soj | compl | efly |
+|---|---|---|---|---|---|---|
+| v53_seed0（无 LLM） | 279.82 | 1.463 | 383.93 | 3.761 | 0.958 | 6444 |
+| v53_seed1 | 276.65 | 1.346 | 385.05 | 3.739 | 0.961 | 9982 |
+| v53_seed2 | 272.13 | 1.344 | 383.93 | 3.654 | 0.959 | 8905 |
+| w042_seed0（LLM 排序先验） | 263.00 | 1.152 | 384.06 | 3.749 | 0.960 | 7628 |
+| p2_seed0（α0.4 线性，eff_n 5.39） | 274.64 | 1.545 | 384.09 | 3.731 | 0.959 | 10747 |
+| b_s0（warm400 线性，规则教师） | 276.72 | 1.345 | 384.63 | 3.895 | 0.960 | 8264 |
+| b_s1 | 279.64 | 1.509 | 384.06 | 3.703 | 0.959 | 12661 |
+| b_s2 | 274.93 | 1.453 | 384.12 | 3.896 | 0.958 | 12082 |
+
+配对差 vs v53_seed0（同 48 种子，t）：w042_seed0 reward **−16.82（−6.01 %，t=−3.05）**、SSR **−0.312（−21.3 %，t=−6.41）**、
+soj −0.33 %（t=−0.72）、thr +0.03 %、compl +0.11 %、efly +18.4 %（t=6.96）、delay +11.7 %；
+p2_seed0 reward −1.85 %（t=−1.09）、SSR +5.60 %（t=2.11）、efly +66.8 %；
+b 三 seed reward 相对同 seed 配对为 −1.11 / −0.06 / −1.75 %（均不显著），SSR −8.1 / +3.1 / −0.7 %，efly +28 / +96 / +87 %。
+
+### 78.3 判据判定（按 §77.3，不改）
+- **R2（终局贪心，ep2000）：seed0 即 FAIL** —— 奖励不是"同向为正"而是 −6.0 %（t=−3.05）、SSR −21.3 %（t=−6.41）；
+  soj −0.33 % ✓（≥ −3 %）、efly 1.18× ✓（≤ 1.3×）、完成率/吞吐 ✓。reward 这一硬条不过。
+- R1（训练末 200 配对，3/3 同号且均值 ≥ +8）：seed1/2 未收尾，待补。
+- R3（记录）：w042_seed0 263.0 vs p2_seed0 274.6 —— 同一份先验矩阵、宽度 8.51 比 5.39 在终局贪心上还低 11.6；
+  与训练末段（w_r042 188.48 vs p2 176.23）方向相反。
+- 读法：w_r042 的"+22.8 训练末段"只在**采样口径**（α 混合在环、含教师动作）成立；撤掉教师、取 actor 自身贪心后不复现。
+  全部 8 臂里没有任何一臂在 48 种子贪心评测上显著超过 v53；最接近的是 b 臂三 seed（277.1 vs v53 三 seed 276.2，噪声内），
+  代价是飞行能耗 +28 %–96 %。
+- 结论（待 seed1/2 补齐后定稿）：按 §77.4「R1 过、R2 不过 ⇒ 只写'训练更快收敛'，不写'策略更优'」预定轨道走；
+  若 R1 也不过，退回 B 作主结果。
+
+### 78.4 下一步（待拍板，未启动）
+1. 等 seed1/2 训练完 → 重跑 `eval_terminal_2026-12-16.py`（只补 w042_seed1/2），出 §77 R1/R2 终裁。
+2. 零 API 诊断"训练高、贪心低"：对 w_r042_seed0 的 ep2000 做「带先验在环评测 vs 撤先验评测」两口径，确认增益是否只在教师在线时存在。
+3. 真实 LLM 侧要再花钱，先走 §76.4 选项 2（按 §71.7 一次只改一条 prompt → 重跑 50 活跃集闸门，~100 次调用），
+   闸门过 P2 再谈扩训；选项 3（闸门移到 α 峰后 ep1150–1200，~600 次调用）更贵、后置。
+
+## 2026-12-16 14:05（§79）w_r042 三 seed 收尾 + 终局评测补齐：R1 PASS、R2 FAIL —— 训练口径更高，贪心口径更低
+
+### 79.1 收尾
+- `w_r042_rankprior_seed1/2` 训练完成（12:22:51 / 12:23:42，各 2000 集，ckpt_ep02000.pt 已落盘）。
+- 重跑 `scripts/eval_terminal_2026-12-16.py`（幂等，只补 w042_seed1/2），汇总表刷新：
+  `reports/terminal_eval_2026-12-16/summary.csv`、`paired_vs_v53seed0.csv`；新增 `w042_paired_seeds.csv`（R1 配对）与
+  `reward_convergence.png`（`scripts/plot_terminal_2026-12-16.py`：训练收敛 / 相对 v53 差 / 终局贪心 bars / 末 200 vs 终局散点）。
+
+### 79.2 R1（训练末 200，同 seed 配对，w_r042 − v53）
+| seed | w_r042 | v53 | 差 |
+|---|---|---|---|
+| 0 | 188.48 | 165.68 | +22.80 |
+| 1 | 174.49 | 163.33 | +11.16 |
+| 2 | 186.82 | 179.17 | +7.65 |
+
+3/3 同号、均值 **+13.87**（≥ +8）⇒ **R1 PASS**。但"更快收敛"站不稳：首次达 160 的集数 w042 三 seed 为 1499/1540/1508，
+v53 为 1311/1371/925；达 150 为 778/1450/672 vs 1031/1058/752（两快一慢）。w042 中后段有低谷（滚动 50 集最低 73.9@1123、76.0@1050、87.9@1000），v53 同期最低 124.9–133.6。
+
+### 79.3 R2（终局贪心，48 配对种子，ep2000，撤教师）—— FAIL
+| 组别（3 seed 均值） | reward | SSR | soj | 完成率 | 吞吐 | efly J |
+|---|---|---|---|---|---|---|
+| v53 无 LLM | 276.20 | 1.384 | 3.718 | 0.9595 | 384.30 | 8444 |
+| w_r042 | 267.88 | 1.379 | 3.833 | 0.9588 | 383.98 | 8666 |
+| b（规则教师） | 277.10 | 1.436 | 3.832 | 0.9591 | 384.27 | 11002 |
+
+同 seed 终局配对差（w042 − v53）：−16.82 / −6.29 / −1.85 ⇒ 3/3 为负、均值 **−8.32（−3.0 %）** ⇒ **R2 FAIL**。
+分项：SSR 三 seed 均值 1.379 vs 1.384（打平，seed0 的 −21 % 被 seed2 的 +7.6 % 抵消）、soj +3.1 % 变差、能耗 1.03×、完成率/吞吐持平。
+
+### 79.4 裁决（按 §77.4）
+- R1 过、R2 不过 ⇒ **"LLM 排序先验 w_r042" 只能在训练采样口径主张（训练末 200 更高、多 seed 复现），不能写"策略更优"**；
+  终局贪心（撤教师）下三 seed 全部低于无 LLM。
+- 综合：v53 276.2≈ b 277.1 > p2 274.6 > w042 267.9。目前没有一臂在 48 种子贪心评测上显著超过无 LLM。
+- 下一步建议不变（§78.4）：①诊断"带先验在环 vs 撤先验"两口径；②真实 LLM 走 §76.4 选项 2（改 prompt→闸门重跑）。
+
+## 2026-12-16 14:45（§80）零 API 诊断：w_r042 的增益 = 先验在环 + 更平的分布，不是更好的贪心策略
+
+### 80.1 做了什么
+- `scripts/eval_diag_2026-12-16.py`（新，零 API）：协议复制 `_term_proto_<arm>` 并显式清零 α/混合键（双保险），冻结干扰机
+  v53 ep800，48 配对种子 98000–98047。
+  - **D1 采样口径（撤教师）**：ep2000 冻结 actor，`--eval-stochastic-uav`（按 actor 自身分布采样，不混先验），
+    v53 三 seed + w042 三 seed，各 48 回合。
+  - **D2 贪心轨迹**：w042_s0 与 v53_s0 在 ep800/1000/1200/1400/1600/1800/2000 的贪心评测（撤教师）。
+- 产物：`reports/terminal_eval_2026-12-16/diag_sampling.csv`、`diag_trajectory.csv`、`diag_sampling_trajectory.png`；日志 `runs/_diag_eval2.log`。
+
+### 80.2 D1（ep2000，48 种子，撤教师）
+| arm | 贪心 reward | 随机采样 reward（actor 自身） | 采样−贪心 | 贪心 SSR | 采样 SSR |
+|---|---|---|---|---|---|
+| v53_seed0 | 279.82 | 178.07 | −101.7 | 1.46 | 1.51 |
+| v53_seed1 | 276.65 | 175.74 | −100.9 | 1.35 | 1.43 |
+| v53_seed2 | 272.13 | 189.11 | −83.0 | 1.34 | 1.45 |
+| w042_seed0 | 263.00 | 198.61 | −64.4 | 1.15 | 1.31 |
+| w042_seed1 | 270.36 | 176.47 | −93.9 | 1.41 | 1.48 |
+| w042_seed2 | 270.28 | 183.26 | −87.0 | 1.57 | 1.62 |
+
+三 seed 均值：v53 贪心 276.20 / 采样 180.97；w042 贪心 267.88 / 采样 186.11。
+同 seed 采样差：+20.54 / +0.73 / −5.85（均值 +5.14，+2.8 %，只有 seed0 贡献）。
+→ 三个口径排成阶梯：**训练带先验采样 +13.9 → 撤教师随机采样 +5.1 → 撤教师贪心 −8.3**。
+且采样评测值与训练末 200（v53 165.7/163.3/179.2，w042 188.5/174.5/186.8）基本同量级、排序一致
+（seed0 w042 最高 198.6 ⇔ 训练末 200 最高 188.5）。两件事叠加：
+(i) 随机采样本身比贪心低 **83–102 分**，训练期差 +13.9 大部分是采样噪声里的差；
+(ii) w042 actor 的分布更平（采样−贪心只 −64~−94 vs v53 −83~−102），先验 15 % 混合在环时采样回报被抬得最多。
+
+### 80.3 D2（贪心轨迹，撤教师，48 种子）
+| checkpoint | 800 | 1000 | 1200 | 1400 | 1600 | 1800 | 2000 |
+|---|---|---|---|---|---|---|---|
+| v53_s0 reward | 267.56 | 270.44 | 267.83 | 275.99 | 278.12 | 277.45 | 279.82 |
+| w042_s0 reward | 258.13 | 262.82 | 259.25 | 268.06 | 266.64 | 267.56 | 263.00 |
+| v53_s0 SSR | 1.43 | 1.58 | 1.60 | 1.49 | 1.53 | 1.46 | 1.46 |
+| w042_s0 SSR | 1.35 | 1.27 | 1.20 | 1.22 | 1.29 | 1.22 | 1.15 |
+w042_s0 从 ep800（α 还没开）起贪心就低于 v53_s0（−9.4），之后一路没追上；SSR 从 1.35 掉到 1.15。
+v53_s0 贪心从 267.6 稳步爬到 279.8，飞行能耗 22.4→6.4 kJ；w042_s0 贪心 258→263 基本横盘。
+
+### 80.4 判读与下一步
+- 诊断结论：**w_r042 的"训练末段 +13.9"来自先验混合在环 + actor 分布更平，撤教师后贪心策略变差**（R2 已判）。
+  它不能作为"LLM 先验让策略更优"的证据。
+- 下一步三个选项（待拍板，均未启动）：
+  ① 论文按当前证据定稿：训练期采样指标更高（三 seed 复现）+ 终局贪心 8 臂无显著赢家（B 规则教师持平最接近）；
+  ② 零 API 试"先验当评测端 top-k 重排"：不改训练权重，只在贪心选择时对 actor 的 top-k 候选按先验重排
+    （数据现成：p2 jsonl + 48 种子场景）；
+  ③ 真实 LLM 侧按 §76.4 选项 2 改 prompt（§71.7 一次一条）重跑 50 活跃集闸门，约 100 次调用。
+
+---
+
+## 2026-12-16 16:38（§81）v77 零 API 选择性蒸馏实验：队级门控（C）vs 无条件 one-hot（B）vs 原始 MAPPO（A），seed0 200 集
+
+### 81.1 方案与预注册口径
+- 基准：v53 环境奖励/建模/MAPPO 参数（经 v55 配置派生，只改 LLM 侧开关）；不改奖励、SSR、任务队列、语义通信、飞行能耗。
+- 只蒸馏 UAV 用户选择头；`kl_regularization` 模式，纯 Actor on-policy 采样；冻结同一 DDQN 干扰机 `v53_efly_w10_2000_seed0/ckpt/ckpt_ep00800.pt`（argmax、无更新）；教师为 `prior_audition.make_stub("zone_soft")` 规则 stub（零 API）。
+- 三臂：A = 原始 MAPPO（`selective_distill=off`，beta=0）；B = 无条件 one-hot 蒸馏（`uncond`，所有合法教师样本 gate=1）；C = 队级反事实门控（`gated`）。
+  B、C 唯一差别为 gate：损失归一化统一为 `sum(gate * -log p_actor(a_teacher | obs, teacher_prefix_mask)) / #valid_teacher_rows`；beta_kl 恒定 0.3（不做 anneal / 不做 1-ep/N 衰减）；无接受样本时 aux=0。
+- 门控：episode 内 slot 0、40（1-indexed step 1、41）各 1 次；每次用同一环境快照跑两条 H=10 反事实分支（仅首步联合用户选择动作不同，后续用同一 on-policy 学生采样、同一冻结干扰机、CRN 相同 torch/np/py RNG），ΔG = Σ γ^h ·（教师分支团队奖励 − 学生分支团队奖励），γ=0.99，margin=0，ΔG>0 接受。反事实在 deepcopy 上运行，结束后恢复全局 RNG，不写训练 buffer。
+- 第一版边界：队级门控仅表示联合动作整体估计收益为正，不代表每架 UAV 独立更优；H=10 的局部收益不能外推。
+- 训练超参：seed=0；episode length=80；episodes=200（`stop_after_episodes=200`，调度仍按 max_train_episodes=2000）；beta_kl=0.3；alpha_prior=0；filter_horizon=10；filter_margin=0；filter_interval=40；teacher_refresh_interval=40；相同冻结 DDQN 检查点；全部关闭真实 LLM API。ckpt 每 10 集保存。
+- 说明：历史 v53 臂的干扰机为学习而非冻结，不能直接复用，故本轮重训 A 作公平对照。
+
+### 81.2 第 0 阶段：快速离线可行性
+- 读 `reports/action_decomp_h20_2026-12-14/per_branch.csv`：仅 4 ep × 7 step × 25 个候选 uid（700 行），**单 UAV（u0）、H=20、枚举全部候选 UE、无 zone_soft 教师标签**；chosen_is_best_rate 0/28（每点都存在更优候选），best−chosen 均值 +4.89。→ 不能作为本轮队级 H=10 zone_soft 门控的验证，只留作背景。
+- 补跑零 API pilot `scripts/v77_phase0_pilot.py`（真实 `TeamTeacherGate`，seed 20001–20008 各 8 集，slot 0/40，main gate 用 CRN + 独立复验：不同 torch seed 且平移 env rng；另做 episode 级强制教师在 slot0/40 替换）：
+  - untrained 学生：16 events，accept 0.625；accepted 均值 +6.59 / 中位 +5.64；rejected −2.64；agreement 0.047；main vs indep 符号一致率 0.50、corr 0.62、accepted 独立复验仍正 0.60；分量均值差：thr +1.23、sec −0.09、dly +1.80、sem +0.21、efly −0.0001；episode 级强制替换：奖励 −103.69 → −98.67（Δ +5.02），SSR −2.72。
+  - v53 ep2000 学生：accept 0.5625；accepted +5.72；rejected −5.20；agreement 0.047；indep corr −0.03、accepted 独立复验仍正 0.556；episode 级 Δ +1.25（SSR +1.41、efly −68）。
+  - 结论：门控对未训练/早期学生有真实但有限的筛选信号（独立复验下 ~60% 接受样本仍为正）；对已收敛的 v53 actor，教师近似中性/噪声。接受样本 ΔG>0 属筛选定义本身，不能单独作为算法有效的证据。
+- 产物：`reports/v77_phase0_2026-12-16/{summary.json,pilot_events.csv,pilot_episodes.csv}`。
+
+### 81.3 第 1 阶段：代码、单测与 smoke
+- 新代码：
+  - `src/teacher_filter.py`（新）：uid 编解码、`teacher_joint_uids`（按学生采样顺序的贪心去重 argmax，返回教师前缀掩码 (N,M)）、RNG 保存/恢复、`snapshot_env`（deepcopy 前临时摘除 planner）、`advance_env_rng`、`TeamTeacherGate`（uncond 直接 gate=1、ΔG=nan、0 sim；gated 跑双分支 H=10，首步仅替换 UE 槽位，h≥1 用 `choose_fn` 的 on-policy 采样，冻结干扰机每步 argmax，记录 ΔG 折扣/非折扣与分量差；extra_sim_steps 累计）。
+  - `src/train_mappo_sea_noLLM.py`：Buffer 新增 `has_teacher_n / gate_n / teacher_uid_n / teacher_mask_n` 与 sel_info 存储；get_training_data 返回 12 元组；`_sel_active` 默认 False，旧行为不变。
+  - `src/mappo_train_v17_LLM.py`：`PPO_agent_LLM.update` 新增 one-hot BC 分支（用**教师前缀掩码**喂 actor 计算 `-log p(a_teacher)`，不能直接复用学生掩码；仅带标签的行生效；beta=0 或全 0 gate 时 aux=0 无 NaN）；`sel_on` 时关闭旧 full-distribution prior-KL 通道；新增 diag：selective_bc_loss / effective_distill_loss / distill_grad_norm / sel_valid_samples。Runner 新增 `--selective_distill {off,uncond,gated}` 默认 off、`--filter_horizon/margin/interval/teacher_refresh_interval`；每集写 `selective_diag_<tag>.csv`（teacher_accept_rate、teacher_action_agreement、teacher_reward_gain_mean、accepted/rejected_teacher_gain_mean、selective_bc_loss、effective_distill_loss、distill_grad_norm、extra_sim_steps、wall_clock_time_s 等）与 `selective_events.jsonl`（含 obs、教师掩码、uids、agreement、ΔG、分量差）。`_on_episode_start` 把 beta 固定回 beta_kl_start。
+  - `scripts/run_v77_distill.py`（新 launcher，零真实 API，stub 为 zone_soft）；`scripts/v77_unit_tests.py`（20 项）；`scripts/eval_v77_2026-12-16.py`；`scripts/analyze_v77_2026-12-16.py`。
+- 单元测试 `runs/_v77_utest/unit_test_results.json` **20/20 PASS**：教师动作合法去重与前缀掩码；uid 编解码往返；gate 只在 step 1/41（buffer row 0/40）且字段一致；非 gate 行无标签；相同联合动作反事实 ΔG 两次复现（1.978449 完全相同）；live env 未被污染（step_counter/task_list/uav_positions/rng_state/agents 等全等）；全局 RNG 隔离；冻结 jammer 权重不变；PPO 更新前 |ratio−1|=9.54e-7；beta=0 与原始 MAPPO 逐位一致（maxdiff 0）；gate 全 1 与 uncond 一致（maxdiff 0）；gate 全 0 → 辅助损失与辅助梯度均为 0 且等价纯 PPO；无教师行 → aux=0 无 NaN；beta=0.3 且有接受样本时辅助梯度确实进入 Actor（参数相对 off 偏移 2.84e-3）；uncond bc 与独立计算的 −log p 均值一致；off 保留 legacy KL。
+- smoke（10 集）发现并修复一个公平性问题：直接调 Runner 绕过了官方 `__main__` 里的 `base.set_global_seeds(args.seed)`，导致三臂初始权重/随机流不同（ep1 奖励 A −144.8 / B −161.2 / C −141.0）。修复：`build_v77_args` 末尾调用 `M.base.set_global_seeds(int(seed))`；重跑 smoke：**ep1–10（首次 PPO 更新前）三臂 uav_episode_reward / throughput / SSR / flight energy / completion fraction 逐位完全相同**（A=B=C），且 ep10 PPO 诊断 A 与 B 几乎一致、C 有微小差异（来自辅助损失），说明反事实模拟在真实训练循环中也不泄漏 RNG。
+
+### 81.4 第 2 阶段：200 集并行训练（seed0）
+- 三臂独立目录 `runs/v77_{A,B,C}_seed0`（日志 `runs/_v77_{A,B,C}_seed0.log`），并行运行，实测每集约 2.0–2.8 s。
+- 训练期汇总（`reports/v77_selective_distill_2026-12-16/train_summary.csv`）：
+
+| arm | AUC ep1–50 | AUC ep1–100 | AUC ep1–200 | 末 50 集均值 | 末 20 集均值 | best 10-roll | 末 50 SSR | 末 50 吞吐 | 末 50 sojourn | 末 50 完成率 | 末 50 语义 | 末 50 飞行能耗 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A | −5586.6 | −10341.1 | −18443.0 | −78.28 | −76.51 | −55.91 | 1.530 | 359.3 | 7.575 | 0.895 | 0.905 | 81902 |
+| B | −5476.5 | −10970.5 | −18511.3 | −59.02 | −60.66 | −32.64 | 1.763 | 358.1 | 7.622 | 0.893 | 0.913 | 76602 |
+| C | −5392.7 | −10907.4 | −18682.8 | −58.72 | −46.20 | −23.73 | 1.654 | 357.8 | 7.686 | 0.892 | 0.915 | 74782 |
+
+- 到达滚动 10 集均值门槛的回合（仅作辅助，单 seed 噪声敏感）：−90：A 77 / B 48 / C 52；−80：A 81 / B 108 / C 153；−70：A 137 / B 108 / C 164；−60：A 144 / B 168 / C 167。→ **前期并未更快**，B/C 的优势主要在末段（末 50 集 +19.3 / +19.6）；AUC 全程基本持平甚至略差（C 最差）。
+- 成本：真实环境步 A/B 各 16000，C 24000（+8000 反事实步 = +50%）；wall-clock A 400 s / B 417 s / C 559 s（3 臂并行时，C +40%）。
+- 蒸馏统计（B/C；每 10 集更新一次，共 20 次更新；bc/有效损失/梯度仅在更新集有值）：
+
+| arm | gate 事件 | 接受 | accept rate | agreement | bc_loss 均值 | effective_distill_loss | distill_grad_norm 均值/最大 | sim steps |
+|---|---|---|---|---|---|---|---|---|
+| B | 400 | 400 | 1.000 | 0.0556 | 2.971 | 0.891 | 0.1507 / 0.1923 | 0 |
+| C | 400 | 254 | 0.635 | 0.0519 | 1.880 | 0.564 | 0.1058 / 0.1623 | 8000 |
+
+- C 臂门控（400 events）：accepted ΔG 均值 +4.97、中位 +4.22；rejected −3.16；全事件均值 +2.00，std 5.23。按 25 集分箱：accept rate 0.72 → 0.66 → 0.64 → 0.76 → 0.62 → 0.58 → 0.56 → 0.54；全部事件 ΔG 均值 2.82 → 2.37 → 2.07 → 2.84 → 2.62 → 0.82 → 1.58 → 0.90（随学生变强而衰减，和 §81.2 一致）。ΔG 分量均值（全事件）：throughput_reward +0.807、delay_reward +1.203、security_reward −0.079、semantic_penalty +0.110、flight_energy_penalty −0.00065。
+- C 的 bc/梯度比 B 小约 37%（0.564 vs 0.891；0.106 vs 0.151），因为被拒样本不再贡献损失；这使 C 的蒸馏力度弱于 B。
+
+### 81.5 撤教师固定评测（48 配对种子 98000–98047，冻结 v53 ep800 干扰机，贪心 UAV）
+- 汇总（`reports/v77_selective_distill_2026-12-16/fixed_eval_summary.csv`，mean ± SE）：
+
+| ckpt | A reward | B reward | C reward | A SSR | B SSR | C SSR | A 吞吐 | B 吞吐 | C 吞吐 |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | −1125.2±21.0 | −1447.5±14.6 | −1437.0±14.5 | 2.01 | 2.11 | 2.15 | 181.8 | 97.6 | 101.6 |
+| 50 | −775.8±21.6 | −1352.3±16.3 | −1347.1±17.8 | 2.05 | 2.16 | 2.15 | 245.0 | 116.8 | 120.4 |
+| 100 | −844.3±20.4 | −1101.0±18.6 | −1149.6±20.8 | 1.67 | 2.06 | 2.06 | 244.0 | 173.0 | 164.2 |
+| 200 | −108.2±10.6 | −431.0±15.0 | −408.7±15.0 | 1.63 | 1.91 | 1.68 | 355.5 | 303.0 | 303.6 |
+
+- ep200 配对差（同 48 种子）：C−A reward −300.5（p=5.4e−22）、B−A −322.8（p=1.6e−23）、C−B +22.3（p=0.057 不显著）。其余：C−A 吞吐 −51.9 Mb（p=6.5e−26）、完成率 −0.131（p=2.1e−25）、sojourn +4.73 s（p=4.6e−20）、飞行能耗 −11.6 kJ（p=7.3e−11）；B 与 C 的吞吐/完成率几乎相同。
+- ep200 贪心评测分量（MAPPO* CSV 均值）：delay_reward A −1.470 / B −2.366 / C −2.306；throughput_reward 1.092 / 0.897 / 0.911；security_reward 0.383 / 0.421 / 0.393；avg_episode_delay（被选中用户服务时延）0.560 / 0.449 / 0.461；end_backlog 44.6 / 97.4 / 96.7 Mb。→ B/C 贪心策略“选当前时延更低（更容易/更安全）的用户”，但留下的积压约为 A 的两倍，导致延迟奖励与完成率显著恶化。三臂均无重复分配/越界（unique=4、duplicate_ratio=0）。
+- 诊断：同一 ep200 检查点在**随机采样口径**（`--stochastic-uav`，撤教师，同 48 种子同冻结干扰机；`reports/.../diag_greedy_vs_stochastic_ep200.csv`）：
+
+| 口径 | A | B | C | C−A (p) | B−A (p) | C−B (p) |
+|---|---|---|---|---|---|---|
+| 贪心 reward | −108.2 | −431.0 | −408.7 | −300.5 (5e−22) | −322.8 (1.6e−23) | +22.3 (0.057) |
+| 随机采样 reward | −72.54 | −50.87 | −41.23 | +31.3 (4e−7) | +21.7 (1e−3) | +9.64 (0.019) |
+| 随机采样 SSR | 1.486 | 1.738 | 1.564 | +0.079 (0.013) | +0.252 (9e−9) | −0.174 (8e−7) |
+| 随机采样 sojourn | 7.58 | 7.52 | 7.40 | −0.178 (0.022) | −0.061 (0.49) | −0.117 (0.003) |
+| 随机采样飞行能耗 | 80.4k | 76.4k | 72.0k | −8.4k (6e−11) | −3.9k (8e−4) | −4.5k (3e−6) |
+
+### 81.6 判读（对应预注册三问）
+- **B>A？** 只在“采样回报”口径成立：训练末 50 集 +19.3，撤教师固定场景随机采样 ep200 +21.7（p=1.2e−3）；在预注册主判据（撤教师贪心固定评测）**不成立且严重反向**（ep200 −322.8，p=1.6e−23，4 个检查点全差）。普通 one-hot 教师蒸馏抬高了策略分布下的期望回报、但破坏了贪心策略。
+- **C>B？** 训练末 50 集 +0.30（打平）；贪心 ep200 +22.3（p=0.057，不显著），4 个检查点 C 在 100 差、其余基本重合；随机采样 ep200 +9.64（p=0.019，小显著）。→ 选择性门控相对无条件蒸馏**只有很弱的正向迹象**，不足以判定“改善知识迁移”。
+- **C>A？** 训练末 50 集 +19.6、随机采样 +31.3（p=4e−7）；但贪心主判据 −300.5（p=5e−22），4 个检查点全差，且吞吐/完成率/sojourn 明显恶化。→ **未实现“更高奖励或更快收敛”**；前期 AUC 与达阈值步数也不支持“更快收敛”。
+- 原因分析（不修改奖励、不搜参的前提下）：
+  1. 门控信号本身是真实的但很小：ΔG=+5 左右（H=10 局部窗口），约相当于整集回报的百分之几；接受率 63.5%，独立随机轨迹复验仅 ~60% 为正（§81.2），且随学生变强接受率降至 0.54、平均 ΔG 降至 ~1。H=10 的局部“选高积压/高收益用户”本质是短视规则，按它做 one-hot BC 会把 actor 的**高概率模式**推向短视选择。
+  2. 蒸馏是 actor 辅助损失而非采样混合：它直接把教师 top-1 的概率顶上去，同时 PPO 的熵仍高（ent_d ~3.0，ln25=3.22）。结果是在随机采样下分布仍足够分散、能覆盖积压用户（所以采样回报反而高、积压正常），但**贪心 argmax 会集中到短视动作**，使积压累积（end backlog ~97 vs A 45 Mb）、完成率掉到 0.75，延迟奖励大幅为负。这与 §80 的“先验在环 + 分布更平 → 撤教师贪心更差”同构，只是本轮完全没有先验混合在环，说明问题出在“把规则教师的 top-1 当目标”本身。
+  3. 门控降低了无效/负收益样本的蒸馏量（有效蒸馏损失 0.564 vs 0.891，梯度范数 0.106 vs 0.151），所以 C 的贪心退化略轻于 B（+22.3 分，p=0.057，且 C 的 sojourn 优于 B p=0.001、SSR 低于 B p=6e−5、飞行能耗低于 B p=2e−6），但远不足以弥补 300 分的差距。
+  4. 200 集仍属早期（末 50 集奖励仍在上升，A 也还在爬坡），本轮结论仅对“200 集、seed0”有效；需要多 seed 与更长训练才能说统计上稳健。
+- 结论：**v77 第一版选择性蒸馏在主判据（撤教师贪心固定评测）上失败**：C 未优于 B 或 A，贪心策略明显退化；选择门控对采样口径有弱正效应，不足以支持进入“成功”分支。不把“训练奖励变好”当作有效证据（与 §80 教训一致）。
+- 后续单变量方向（未启动，不影响本轮主实验）：
+  ① beta_kl 减小（如 0.05/0.1）或随训练退火，检验贪心退化是否由蒸馏强度过大导致；
+  ② H=20 / margin>0 更严格门控，检验是否剔除短视样本；或把门控目标换成与贪心评估一致的长期回报（整集 H=80 代价太高，可试更长折扣视野）；
+  ③ 改“评测端 top-k 重排”（§80 选项②）替代 actor 损失，避免污染贪心策略；
+  ④ 延长训练到 400–800 集看贪心是否随 actor 变尖而改善，同时补 seed1/2 做多 seed 配对；
+  ⑤ 真实 LLM API 暂不调用，待零 API 口径能站住再决定。
+- 局限：单 seed；fixed eval 协议为 v55 去 LLM（48 种子、冻结 v53 ep800、贪心）；随机采样口径仅作诊断，不作为主指标；训练 reward 与评测 reward 不在同一绝对标度下直接比较，各看各的口径与配对差。
+
+### 81.7 产物
+- 训练目录：`runs/v77_{A,B,C}_seed0/`（`MAPPO_DDQN_*.csv`、`selective_diag_*.csv`、`selective_events.jsonl`、`ckpt/`，已 gitignore）；日志 `runs/_v77_{A,B,C}_seed0.log`。
+- 评测目录：`runs/_v77eval_{A,B,C}/`（贪心）、`runs/_v77eval_stoch_{A,B,C}/`（随机采样诊断）、协议 `runs/_v77eval_proto_{A,B,C}/`。
+- 报告 `reports/v77_selective_distill_2026-12-16/`：`train_summary.csv`、`selective_summary.csv`、`teacher_events_C.csv`、`teacher_gain_stats_C.json`、`fixed_eval_summary.csv`、`fixed_eval_paired_vs_A.csv`、`evalseeds_*.csv`、`diag_greedy_vs_stochastic_ep200.csv`、`train_episodes_{A,B,C}.csv`、`configs/v77_config_{A,B,C}.json`；英文图：`fig1_train_reward.png`（A/B/C 训练奖励与 AUC）、`fig2_reward_components.png`（6 个奖励分量）、`fig3_fixed_eval.png`（4 检查点撤教师贪心曲线）、`fig3b_fixed_eval_ep200_bars.png`、`fig4_teacher_gating.png`（接受率/一致率/辅助梯度）、`fig5_teacher_gain_distribution.png`（ΔG 分布与分量）、`fig6_cost_comparison.png`（真实+模拟步数、每集耗时、总耗时）、`fig7_greedy_vs_stochastic_ep200.png`。
+- 第 0 阶段：`reports/v77_phase0_2026-12-16/`；单测：`runs/_v77_utest/unit_test_results.json`（20/20 PASS）。
