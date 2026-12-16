@@ -1,0 +1,77 @@
+[
+  {
+    "test": "0_schedule_len_mean",
+    "pass": true,
+    "detail": "len=200 mean=0.635"
+  },
+  {
+    "test": "1_random_gate_constructed",
+    "pass": true,
+    "detail": "seed=20261216 p0=0.72 p200=0.54"
+  },
+  {
+    "test": "2_random_gate_action_and_no_sim",
+    "pass": true,
+    "detail": "gate=1.0 p=0.72 sim_steps=0"
+  },
+  {
+    "test": "3_random_gate_isolated_from_env_and_global_rng",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "4a_random_gate_deterministic_and_seeded",
+    "pass": true,
+    "detail": "rate(seed11)=0.677 rate(seed12)=0.595"
+  },
+  {
+    "test": "4b_random_gate_rate_matches_schedule",
+    "pass": true,
+    "detail": "realised acceptance=0.6775 (target 0.635, 400 draws)"
+  },
+  {
+    "test": "4c_random_gate_all_zero_and_all_one",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "5a_random_mode_with_ones_equals_uncond",
+    "pass": true,
+    "detail": "maxdiff=0.00e+00"
+  },
+  {
+    "test": "5b_random_mode_with_zeros_equals_plain_ppo",
+    "pass": true,
+    "detail": "maxdiff=0.00e+00"
+  },
+  {
+    "test": "6_beta_matching_D_first_mb_grad_ratio_0635",
+    "pass": true,
+    "detail": "gn_sel(beta=.3)=0.114124 gn_sel(beta=.1905)=0.072469 ratio=0.6350"
+  },
+  {
+    "test": "7a_grad_diag_readonly_bit_identical",
+    "pass": true,
+    "detail": "maxdiff=0.00e+00"
+  },
+  {
+    "test": "7b_grad_diag_first_update_fields",
+    "pass": true,
+    "detail": "head=ue_enc gn_ppo=2.6020 gn_sel=0.1140 ratio=0.0438 cos=+0.0067 kl=0.00002 argmax_chg=1.000 top1 0.0428->0.0430 n_mb=5"
+  },
+  {
+    "test": "7c_grad_diag_head_share_positive",
+    "pass": true,
+    "detail": "sel ue_enc=0.1140 base=0.0000 cont=0.0000 other=0.0000 | ppo ue_enc=0.0402 base=0.0290 cont=2.6015"
+  },
+  {
+    "test": "7d_grad_diag_zero_gate_finite_zero_sel_grad",
+    "pass": true,
+    "detail": "gn_sel=0.00e+00 cos=+0.0000"
+  },
+  {
+    "test": "7e_grad_diag_off_mode_offline",
+    "pass": true,
+    "detail": "kl=0.00001 argmax_chg=1.000"
+  }
+]

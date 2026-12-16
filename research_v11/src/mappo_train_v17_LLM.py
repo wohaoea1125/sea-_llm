@@ -69,13 +69,13 @@ class PPO_agent_LLM(base.PPO_agent):
         teacher_uid_n = teacher_uid_n[:cnt]
         teacher_mask_n = teacher_mask_n[:cnt]
 
-        # v77 selective distillation switch ("off" | "uncond" | "gated").
+        # v77 selective distillation switch ("off" | "uncond" | "gated" | "random").
         # When on, the legacy full-distribution prior KL channel is DISABLED and
         # replaced by a one-hot behaviour-cloning loss on the validated teacher
         # joint action (see teacher_filter.py).  Default "off" = legacy path,
-        # bit-identical.
+        # bit-identical.  v78 adds "random" (arm E: private-RNG Bernoulli gate).
         sel_mode = str(getattr(self, "selective_distill", "off") or "off")
-        sel_on = sel_mode in ("uncond", "gated")
+        sel_on = sel_mode in ("uncond", "gated", "random")
 
         r_n, sigma = self._scale_rewards(r_n, done_n, cnt)
 
@@ -97,6 +97,44 @@ class PPO_agent_LLM(base.PPO_agent):
         distill_bc_vals = []
         distill_grad_vals = []
         sel_valid_total = int(has_teacher_n.sum().item()) if sel_on else 0
+
+        # ---- v78 stage-2 gradient diagnostics (default OFF, read-only) ----
+        # Never alters the optimisation (only extra autograd.grad calls with
+        # retain_graph=True and no_grad forward passes on a fixed buffer subset).
+        _gd = bool(getattr(self, "grad_diag", False))
+        _gd_rec = None
+        _gd_pre = None
+        _sid = None
+        if _gd:
+            self.grad_diag_calls = int(getattr(self, "grad_diag_calls", 0)) + 1
+            _gd_rec = {"update_call": int(self.grad_diag_calls), "cnt": int(cnt),
+                       "sel_mode": sel_mode, "beta_kl": float(getattr(self, "beta_kl", 0.0)),
+                       "n_sel_valid_rows": int(sel_valid_total), "mb": []}
+            _stride = max(1, int(cnt) // 128)
+            _sid = torch.arange(0, int(cnt), _stride, dtype=torch.long)[:128]
+            _gd_pre = []
+            with torch.no_grad():
+                for _i in range(self.N):
+                    _mo = masks_n[_sid, _i]
+                    _oo = obs_n[_sid, _i]
+                    if self.masked_actor_input:
+                        _oo = torch.cat([_oo, _mo], dim=-1)
+                    _up, _, _ = self.actor(_oo)
+                    _p0 = _up * _mo
+                    _rs0 = _p0.sum(-1, keepdim=True)
+                    _p0 = _p0 + (_rs0 < 1e-8).float() * (_mo / (_mo.sum(-1, keepdim=True) + 1e-8))
+                    _p0 = _p0 / (_p0.sum(-1, keepdim=True) + 1e-8)
+                    _lp0 = torch.log(torch.clamp(_p0, min=1e-12))
+                    _ent0 = float(-(_p0 * _lp0).sum(-1).mean().item())
+                    _top2 = torch.topk(_p0, 2, dim=-1).values
+                    _gap0 = float((_top2[:, 0] - _top2[:, 1]).mean().item())
+                    _lpa = _lp0.masked_fill(_mo <= 0, float("nan"))
+                    _rg0 = float((torch.nan_to_num(_lpa, nan=-1e9).max(-1).values
+                                  - torch.nan_to_num(_lpa, nan=1e9).min(-1).values).mean().item())
+                    _gd_pre.append({"probs": _p0.cpu(), "argmax": _p0.argmax(-1).cpu(),
+                                    "top1": float(_p0.max(-1).values.mean().item()),
+                                    "entropy": _ent0, "gap": _gap0, "logit_range": _rg0,
+                                    "logit_std": float(_lp0.std(unbiased=False).item())})
 
         for _ in range(self.K_epochs):
             for idx in BatchSampler(SubsetRandomSampler(range(cnt)), mb_size, False):
@@ -238,6 +276,50 @@ class PPO_agent_LLM(base.PPO_agent):
                         _gn = sum((gg.detach() ** 2).sum() for gg in _g if gg is not None)
                         distill_grad_vals.append(float(torch.sqrt(_gn).item())
                                                  if torch.is_tensor(_gn) else 0.0)
+                        if _gd:
+                            # Separate PPO-term gradient at the same parameters
+                            # (read-only, graph retained for the real backward).
+                            _gg_ppo = torch.autograd.grad(actor_loss, _ap, retain_graph=True,
+                                                          allow_unused=True)
+                            _names = [n for n, _pp in self.actor.named_parameters() if _pp.requires_grad]
+                            _gp = torch.cat([(torch.zeros(_pp.numel()) if gg is None
+                                              else gg.reshape(-1).detach().cpu())
+                                             for gg, _pp in zip(_gg_ppo, _ap)])
+                            _gs = torch.cat([(torch.zeros(_pp.numel()) if gg is None
+                                              else gg.reshape(-1).detach().cpu())
+                                             for gg, _pp in zip(_g, _ap)])
+                            _np = float(_gp.norm().item())
+                            _ns = float(_gs.norm().item())
+                            _mr = {"gn_ppo": _np, "gn_sel": _ns,
+                                   "ratio": _ns / max(_np, 1e-12),
+                                   "cosine": float((_gp @ _gs).item() / max(_np * _ns, 1e-12))}
+
+                            # NOTE: the policy UE head is the permutation-
+                            # invariant scorer `ue_enc` when ue_attn_head=True
+                            # (v53/v55 configs), else the dense `user_head`.
+                            def _grp(nm):
+                                if nm.startswith("ue_enc"):
+                                    return "ue_enc"
+                                if nm.startswith("user_head"):
+                                    return "user_head"
+                                if nm.startswith("base"):
+                                    return "base"
+                                if nm.startswith("continuous_head") or "logstd" in nm:
+                                    return "cont_head"
+                                return "other"
+                            for _tag in ("ue_enc", "user_head", "base", "cont_head", "other"):
+                                _sp2 = 0.0
+                                _ss2 = 0.0
+                                _off = 0
+                                for j, nm in enumerate(_names):
+                                    _ne = int(_ap[j].numel())
+                                    if _grp(nm) == _tag:
+                                        _sp2 += float((_gp[_off:_off + _ne] ** 2).sum().item())
+                                        _ss2 += float((_gs[_off:_off + _ne] ** 2).sum().item())
+                                    _off += _ne
+                                _mr[f"gn_ppo_{_tag}"] = _sp2 ** 0.5
+                                _mr[f"gn_sel_{_tag}"] = _ss2 ** 0.5
+                            _gd_rec["mb"].append(_mr)
                     distill_bc_vals.append(float(sel_bc.detach().item()))
                     actor_loss = actor_loss + sel_term
 
@@ -289,6 +371,70 @@ class PPO_agent_LLM(base.PPO_agent):
         self.last_diag["effective_distill_loss"] = float(self.beta_kl) * self.last_distill_bc
         self.last_diag["distill_grad_norm"] = _m(distill_grad_vals)
         self.last_diag["sel_valid_samples"] = int(sel_valid_total)
+
+        # ---- v78 stage-2 post-update diagnostics (only when grad_diag=True) ----
+        if _gd and _gd_pre is not None:
+            _post = []
+            with torch.no_grad():
+                for _i in range(self.N):
+                    _mo = masks_n[_sid, _i]
+                    _oo = obs_n[_sid, _i]
+                    if self.masked_actor_input:
+                        _oo = torch.cat([_oo, _mo], dim=-1)
+                    _up, _, _ = self.actor(_oo)
+                    _p1 = _up * _mo
+                    _rs1 = _p1.sum(-1, keepdim=True)
+                    _p1 = _p1 + (_rs1 < 1e-8).float() * (_mo / (_mo.sum(-1, keepdim=True) + 1e-8))
+                    _p1 = _p1 / (_p1.sum(-1, keepdim=True) + 1e-8)
+                    _lp1 = torch.log(torch.clamp(_p1, min=1e-12))
+                    _ent1 = float(-(_p1 * _lp1).sum(-1).mean().item())
+                    _top2 = torch.topk(_p1, 2, dim=-1).values
+                    _gap1 = float((_top2[:, 0] - _top2[:, 1]).mean().item())
+                    _lpa = _lp1.masked_fill(_mo <= 0, float("nan"))
+                    _rg1 = float((torch.nan_to_num(_lpa, nan=-1e9).max(-1).values
+                                  - torch.nan_to_num(_lpa, nan=1e9).min(-1).values).mean().item())
+                    _post.append({"probs": _p1.cpu(), "argmax": _p1.argmax(-1).cpu(),
+                                  "top1": float(_p1.max(-1).values.mean().item()),
+                                  "entropy": _ent1, "gap": _gap1, "logit_range": _rg1,
+                                  "logit_std": float(_lp1.std(unbiased=False).item())})
+            _kl12 = []
+            _kl21 = []
+            _chg = []
+            for _i in range(self.N):
+                _pa = _gd_pre[_i]["probs"]
+                _pb = _post[_i]["probs"]
+                _kl12.append(float((_pa * (torch.log(_pa + 1e-12) - torch.log(_pb + 1e-12)))
+                                   .sum(-1).mean().item()))
+                _kl21.append(float((_pb * (torch.log(_pb + 1e-12) - torch.log(_pa + 1e-12)))
+                                   .sum(-1).mean().item()))
+                _chg.append(float((_gd_pre[_i]["argmax"] != _post[_i]["argmax"]).float().mean().item()))
+            _gd_rec.update({
+                "kl_pre_post": float(np.mean(_kl12)),
+                "kl_post_pre": float(np.mean(_kl21)),
+                "argmax_change_frac": float(np.mean(_chg)),
+                "top1_pre": float(np.mean([g["top1"] for g in _gd_pre])),
+                "top1_post": float(np.mean([g["top1"] for g in _post])),
+                "logit_std_pre": float(np.mean([g["logit_std"] for g in _gd_pre])),
+                "logit_std_post": float(np.mean([g["logit_std"] for g in _post])),
+                "entropy_pre": float(np.mean([g["entropy"] for g in _gd_pre])),
+                "entropy_post": float(np.mean([g["entropy"] for g in _post])),
+                "prob_gap_pre": float(np.mean([g["gap"] for g in _gd_pre])),
+                "prob_gap_post": float(np.mean([g["gap"] for g in _post])),
+                "logit_range_pre": float(np.mean([g["logit_range"] for g in _gd_pre])),
+                "logit_range_post": float(np.mean([g["logit_range"] for g in _post])),
+                "per_agent_kl_pre_post": _kl12,
+                "per_agent_argmax_change": _chg,
+            })
+            if not hasattr(self, "grad_diag_records"):
+                self.grad_diag_records = []
+            self.grad_diag_records.append(_gd_rec)
+            if _gd_rec["mb"]:
+                _mbs = _gd_rec["mb"]
+                self.last_grad_diag = {k: float(np.mean([m[k] for m in _mbs])) for k in _mbs[0]}
+                self.last_grad_diag.update({k: _gd_rec[k] for k in
+                                            ("kl_pre_post", "kl_post_pre", "argmax_change_frac",
+                                             "top1_pre", "top1_post", "logit_std_pre",
+                                             "logit_std_post")})
 
 
 class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
@@ -383,26 +529,41 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
 
         # ---- v77 selective team-level teacher distillation (default off) ----
         self.sel_mode = str(getattr(args, "selective_distill", "off") or "off")
-        self._sel_active = self.sel_mode in ("uncond", "gated")
+        self._sel_active = self.sel_mode in ("uncond", "gated", "random")
         self._sel_filter = None
         self._sel_diag_path = ""
         self._sel_events_path = ""
         self._sel_ep_acc = {"events": 0, "delta_disc": [], "agreement": [],
                             "gate": [], "branch_steps": 0}
         self.agent.selective_distill = self.sel_mode
+        self.agent.grad_diag = bool(getattr(args, "grad_diag", False))
         if self._sel_active:
             import teacher_filter as _tf
             _h = int(getattr(args, "filter_horizon", 10))
             _mg = float(getattr(args, "filter_margin", 0.0))
             _iv = int(getattr(args, "filter_interval", 40))
             _gm = float(getattr(args, "gamma", 0.99))
+            _tf_kw = {}
+            if self.sel_mode == "random":
+                _sched = None
+                _sp = str(getattr(args, "random_gate_schedule", "") or "")
+                if _sp:
+                    with open(_sp, "r", encoding="utf-8") as _sf:
+                        _sched = json.load(_sf)
+                    if isinstance(_sched, dict):
+                        _sched = _sched.get("schedule", None)
+                _tf_kw = {"random_p_episode": _sched,
+                          "random_seed": int(getattr(args, "random_gate_seed", 20261216))}
             self._sel_filter = _tf.TeamTeacherGate(
                 num_users=self.env.M, num_uavs=self.env.N,
-                horizon=_h, margin=_mg, interval=_iv, gamma=_gm, mode=self.sel_mode)
+                horizon=_h, margin=_mg, interval=_iv, gamma=_gm, mode=self.sel_mode,
+                **_tf_kw)
             if not self.team_reward:
                 raise ValueError("v77 selective distillation requires team_reward=True")
             print(f"[SEL-DISTILL] mode={self.sel_mode} horizon={_h} margin={_mg} "
                   f"interval={_iv} gamma={_gm} beta_kl={float(self.agent.beta_kl):.3f} "
+                  f"random_seed={_tf_kw.get('random_seed', None)} "
+                  f"schedule_len={None if _tf_kw.get('random_p_episode') is None else len(_tf_kw['random_p_episode'])} "
                   f"gate_steps={self._sel_filter.gate_steps(args.max_episode_steps)}",
                   flush=True)
         self.uav_frozen = False
@@ -653,7 +814,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             _, _, ja = self._build_jammer_action(current_jammer_mode, js, jm)
             return ja
         ev = gf.evaluate(self.env, agent, a_dict, agents_order, priors,
-                         choose_fn=_choose, jammer_fn=_jammer)
+                         choose_fn=_choose, jammer_fn=_jammer, episode=int(episode))
         ev["episode"] = int(episode)
         ev["step"] = int(step)
         self._log_sel_event(ev, obs_dict, agents_order)
@@ -973,8 +1134,15 @@ def build_parser():
     # "gated"  : delta-G counterfactual gate decides whether a teacher sample
     #            is distilled (gate = 1[G_teacher - G_student > filter_margin])
     parser.add_argument("--selective_distill", type=str, default="off",
-                        choices=["off", "uncond", "gated"],
-                        help="v77 team-level rule-teacher one-hot distillation mode.")
+                        choices=["off", "uncond", "gated", "random"],
+                        help="v77/v78 team-level rule-teacher one-hot distillation mode.")
+    parser.add_argument("--random_gate_schedule", type=str, default="",
+                        help="v78 arm E: JSON list of per-episode acceptance probabilities "
+                             "for the private-RNG random team gate (mode=random).")
+    parser.add_argument("--random_gate_seed", type=int, default=20261216,
+                        help="Private RNG seed for the random team gate (independent of env/actor).")
+    parser.add_argument("--grad_diag", action="store_true", default=False,
+                        help="v78 stage-2 read-only gradient diagnostics per PPO update.")
     parser.add_argument("--filter_horizon", type=int, default=10,
                         help="Counterfactual rollout horizon H (slots) for the gate.")
     parser.add_argument("--filter_margin", type=float, default=0.0,

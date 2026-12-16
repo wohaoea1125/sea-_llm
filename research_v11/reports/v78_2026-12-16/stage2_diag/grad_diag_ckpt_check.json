@@ -1,0 +1,24 @@
+{
+  "A": {
+    "ep10_ckpt_vs_live_actor_maxdiff": 0.0,
+    "ep10_ckpt_vs_live_critic_maxdiff": 0.0,
+    "ep10_ckpt_vs_v77_actor_maxdiff": 1.043081283569336e-06,
+    "ep10_ckpt_vs_v77_critic_maxdiff": 8.55419784784317e-06,
+    "ep10_ckpt_episode_field": 10,
+    "n_actor_params": 115490
+  },
+  "B": {
+    "ep10_ckpt_vs_live_actor_maxdiff": 0.0,
+    "ep10_ckpt_vs_live_critic_maxdiff": 0.0,
+    "ep10_ckpt_vs_v77_actor_maxdiff": 1.0859695294129779e-06,
+    "ep10_ckpt_vs_v77_critic_maxdiff": 8.55419784784317e-06,
+    "ep10_ckpt_episode_field": 10
+  },
+  "C": {
+    "ep10_ckpt_vs_live_actor_maxdiff": 0.0,
+    "ep10_ckpt_vs_live_critic_maxdiff": 0.0,
+    "ep10_ckpt_vs_v77_actor_maxdiff": 1.0654330253601074e-06,
+    "ep10_ckpt_vs_v77_critic_maxdiff": 8.55419784784317e-06,
+    "ep10_ckpt_episode_field": 10
+  }
+}

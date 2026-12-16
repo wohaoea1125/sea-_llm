@@ -132,7 +132,8 @@ class TeamTeacherGate:
 
     def __init__(self, num_users: int, num_uavs: int, horizon: int = 10,
                  margin: float = 0.0, interval: int = 40, gamma: float = 0.99,
-                 mode: str = "gated"):
+                 mode: str = "gated", random_p_episode=None,
+                 random_seed: int = 20261216):
         self.num_users = int(num_users)
         self.num_uavs = int(num_uavs)
         self.horizon = max(1, int(horizon))
@@ -141,7 +142,25 @@ class TeamTeacherGate:
         self.gamma = float(gamma)
         self.mode = str(mode)
         self.uncond = self.mode == "uncond"
+        # v78 arm E: random team-level gate.  The gate bit is drawn from a
+        # PRIVATE numpy Generator that is never shared with the env RNG, the
+        # torch sampler or the global numpy RNG, so it cannot perturb the
+        # student sampling stream or the training environment.  Acceptance
+        # probability per episode follows an externally supplied pre-registered
+        # schedule (matched to the v77 C-arm acceptance profile).
+        self.random_mode = self.mode == "random"
+        self.random_p_episode = (None if random_p_episode is None
+                                 else np.asarray(random_p_episode, dtype=np.float64).reshape(-1))
+        self.random_seed = int(random_seed)
+        self._rng = np.random.default_rng(self.random_seed) if self.random_mode else None
         self.extra_sim_steps = 0
+
+    def random_gate_prob(self, episode) -> float:
+        if self.random_p_episode is None or self.random_p_episode.size == 0:
+            return 0.635
+        ep = int(episode if episode is not None else 1)
+        idx = min(max(ep, 1), int(self.random_p_episode.size)) - 1
+        return float(np.clip(self.random_p_episode[idx], 0.0, 1.0))
 
     def gate_steps(self, max_steps: int):
         return [s for s in range(1, int(max_steps) + 1) if (s - 1) % self.interval == 0]
@@ -185,7 +204,7 @@ class TeamTeacherGate:
     # ------------------------------------------------------------------
     def evaluate(self, env, agent, a_dict, agents_order, priors,
                  choose_fn, jammer_fn=None, student_uid_override=None,
-                 branch_seed=None, env_noise_offset=0):
+                 branch_seed=None, env_noise_offset=0, episode=None):
         """Build the teacher action, run both counterfactual branches.
 
         Parameters
@@ -217,6 +236,16 @@ class TeamTeacherGate:
             ev.update({"gate": 1.0, "delta_disc": float("nan"),
                        "delta_undisc": float("nan"), "d_comps": {},
                        "branch_steps": 0})
+            return ev
+        if self.random_mode:
+            # v78 arm E: no counterfactual rollout, gate bit is a private-RNG
+            # Bernoulli draw with the pre-registered per-episode acceptance
+            # probability (same teacher action / timing as arms B, C, F).
+            p = self.random_gate_prob(episode)
+            gate = 1.0 if float(self._rng.random()) < p else 0.0
+            ev.update({"gate": gate, "gate_prob": float(p),
+                       "delta_disc": float("nan"), "delta_undisc": float("nan"),
+                       "d_comps": {}, "branch_steps": 0})
             return ev
 
         # First-step joint actions: student = sampled action; teacher = same but UE slot replaced.

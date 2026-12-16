@@ -1,0 +1,192 @@
+{
+  "smoke_D": {
+    "episodes": 10,
+    "rewards": [
+      -142.64172204620854,
+      -92.33166101354097,
+      -132.76120541598524,
+      -9.010169023604082,
+      -128.6130365779295,
+      -38.07060913906476,
+      -149.6732144861474,
+      -85.46080856437713,
+      -163.7519173134372,
+      -167.3777154666999
+    ],
+    "reward_diff_vs_plain_A_first10_max": 7.811317284733832e-05,
+    "any_nan": true,
+    "selective_diag_rows": 10,
+    "accept_rate_overall": 1.0,
+    "extra_sim_steps_cum_last": 0,
+    "effective_distill_loss_ep10": 0.599926,
+    "distill_grad_norm_ep10": 0.089099,
+    "events": 20,
+    "events_gate1": 20,
+    "rollout_diff_vs_A_ep1_10_max": 0.0
+  },
+  "smoke_E": {
+    "episodes": 10,
+    "rewards": [
+      -142.64172204620854,
+      -92.33166101354097,
+      -132.76120541598524,
+      -9.010169023604082,
+      -128.6130365779295,
+      -38.07060913906476,
+      -149.6732144861474,
+      -85.46080856437713,
+      -163.7519173134372,
+      -167.3777154666999
+    ],
+    "reward_diff_vs_plain_A_first10_max": 7.811317284733832e-05,
+    "any_nan": true,
+    "selective_diag_rows": 10,
+    "accept_rate_overall": 0.75,
+    "extra_sim_steps_cum_last": 0,
+    "effective_distill_loss_ep10": 0.722286,
+    "distill_grad_norm_ep10": 0.109529,
+    "events": 20,
+    "events_gate1": 15,
+    "rollout_diff_vs_A_ep1_10_max": 0.0
+  },
+  "smoke_F": {
+    "episodes": 10,
+    "rewards": [
+      -142.64172204620854,
+      -92.33166101354097,
+      -132.76120541598524,
+      -9.010169023604082,
+      -128.6130365779295,
+      -38.07060913906476,
+      -149.6732144861474,
+      -85.46080856437713,
+      -163.7519173134372,
+      -167.3777154666999
+    ],
+    "reward_diff_vs_plain_A_first10_max": 7.811317284733832e-05,
+    "any_nan": true,
+    "selective_diag_rows": 10,
+    "accept_rate_overall": 0.7,
+    "extra_sim_steps_cum_last": 400,
+    "effective_distill_loss_ep10": 0.212638,
+    "distill_grad_norm_ep10": 0.028417,
+    "events": 20,
+    "events_gate1": 14,
+    "rollout_diff_vs_A_ep1_10_max": 0.0
+  },
+  "smoke_A": {
+    "episodes": 10,
+    "rewards": [
+      -142.64172204620854,
+      -92.33166101354097,
+      -132.76120541598524,
+      -9.010169023604082,
+      -128.6130365779295,
+      -38.07060913906476,
+      -149.6732144861474,
+      -85.46080856437713,
+      -163.7519173134372,
+      -167.3777154666999
+    ],
+    "reward_diff_vs_plain_A_first10_max": 7.811317284733832e-05,
+    "any_nan": true
+  },
+  "smoke_B": {
+    "episodes": 10,
+    "rewards": [
+      -142.64172204620854,
+      -92.33166101354097,
+      -132.76120541598524,
+      -9.010169023604082,
+      -128.6130365779295,
+      -38.07060913906476,
+      -149.6732144861474,
+      -85.46080856437713,
+      -163.7519173134372,
+      -167.3777154666999
+    ],
+    "reward_diff_vs_plain_A_first10_max": 7.811317284733832e-05,
+    "any_nan": true,
+    "rollout_diff_vs_A_ep1_10_max": 0.0
+  },
+  "smoke_C": {
+    "episodes": 10,
+    "rewards": [
+      -142.64172204620854,
+      -92.33166101354097,
+      -132.76120541598524,
+      -9.010169023604082,
+      -128.6130365779295,
+      -38.07060913906476,
+      -149.6732144861474,
+      -85.46080856437713,
+      -163.7519173134372,
+      -167.3777154666999
+    ],
+    "reward_diff_vs_plain_A_first10_max": 7.811317284733832e-05,
+    "any_nan": true,
+    "rollout_diff_vs_A_ep1_10_max": 0.0
+  },
+  "smoke_E_gate_seed_independence": {
+    "rewards_maxdiff_seedA_vs_seedB": 0.0,
+    "gate_sequence_differs": true,
+    "gate_seedA_first20": [
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1
+    ],
+    "gate_seedB_first20": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "regression_A": {
+    "actor_ep10_maxdiff_vs_v77": 1.043081283569336e-06,
+    "reward_ep1_10_maxdiff_vs_v77": 7.811317284733832e-05
+  },
+  "regression_B": {
+    "actor_ep10_maxdiff_vs_v77": 1.0859695294129779e-06,
+    "reward_ep1_10_maxdiff_vs_v77": 7.811317284733832e-05
+  },
+  "regression_C": {
+    "actor_ep10_maxdiff_vs_v77": 1.0654330253601074e-06,
+    "reward_ep1_10_maxdiff_vs_v77": 7.811317284733832e-05
+  },
+  "grad_diag_readonly_C_ckpt_maxdiff": 0.0,
+  "grad_diag_readonly_C_reward_maxdiff": 0.0
+}

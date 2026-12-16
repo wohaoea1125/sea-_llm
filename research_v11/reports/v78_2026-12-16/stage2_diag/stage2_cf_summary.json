@@ -1,0 +1,20 @@
+{
+  "n_events": 12,
+  "n_accepted": 9,
+  "deterministic_repro_exact": true,
+  "H10_vs_H20_gate_agreement": 1.0,
+  "H10_vs_H20_sign_agreement": 1.0,
+  "corr_H10_H20": 0.9818987799732894,
+  "policy_seed_only_gate_agreement": 0.9166666666666666,
+  "policy_seed_only_sign_agreement": 0.9166666666666666,
+  "corr_H10_seed_only": 0.8422341105510652,
+  "independent_traj_gate_agreement": 0.75,
+  "independent_traj_sign_agreement": 0.75,
+  "corr_H10_indep": 0.5659973021508561,
+  "accepted_mean_dG_H10": 6.673572272307464,
+  "accepted_mean_dG_indep": 4.483130992825222,
+  "per_uav_decomp_valid": 31,
+  "per_uav_local_negative": 9,
+  "per_uav_local_negative_frac": 0.2903225806451613,
+  "hybrid_uid_collisions": 5
+}
