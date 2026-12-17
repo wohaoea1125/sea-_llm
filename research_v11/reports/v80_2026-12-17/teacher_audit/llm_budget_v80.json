@@ -1,0 +1,32 @@
+{
+  "enabled": false,
+  "note": "Prepared only; v80 is zero-API. enabled must remain false until the next stage explicitly approves paid calls.",
+  "model": "qwen-flash",
+  "base_url_env": "V80_LLM_BASE_URL",
+  "api_key_env": "V80_LLM_API_KEY",
+  "max_calls": 1000,
+  "max_prompt_tokens_per_call": 1600,
+  "max_completion_tokens_per_call": 450,
+  "max_total_tokens": 2050000,
+  "max_estimated_cost_usd": 5.0,
+  "pricing_placeholder_usd_per_1m_tokens": {
+    "input": 0.15,
+    "output": 0.60,
+    "note": "Placeholder for budgeting only; replace with actual vendor quote before approving calls."
+  },
+  "planned_short_run": {
+    "episodes": 50,
+    "refresh_interval_slots": 40,
+    "calls_per_episode": 2,
+    "planned_calls": 100,
+    "estimated_max_input_tokens": 160000,
+    "estimated_max_output_tokens": 45000,
+    "estimated_max_cost_usd": 0.051
+  },
+  "planned_full_fdecay_run": {
+    "active_episodes": 499,
+    "calls_per_episode": 2,
+    "planned_calls": 998,
+    "estimated_max_cost_usd": 0.509
+  }
+}

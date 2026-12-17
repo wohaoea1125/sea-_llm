@@ -1,0 +1,40 @@
+{
+  "experiment": "v80 - Multi-seed Validation of Annealed Teacher Distillation",
+  "registered_at": "2026-12-17, before any v80 fixed-eval result was inspected",
+  "model_protocol": {
+    "arms": ["A", "FDecay"],
+    "training_seeds": [0, 1, 2],
+    "budget_episodes": 2000,
+    "steps_per_episode": 80,
+    "initialization": "from scratch ep1; no warm start; paired seed initialization/RNG for A and FDecay",
+    "reward_environment": "v53 reward and physics unchanged; frozen DDQN jammer v53 ep800; no jammer training",
+    "FDecay_schedule": "ep1-200 beta=0.1 gated selective one-hot; ep201-499 linear decay 0.1->0; ep500+ beta=0, teacher/BC/counterfactual skipped"
+  },
+  "scene_sets": {
+    "main": {"seeds": "98001..98048", "role": "learning-trajectory comparison, 48 paired scenes"},
+    "confirm": {"seeds": "99501..99548", "role": "new independent locked final-confirmation scenes, unused in v77/v78/v79 tuning or v80 training"}
+  },
+  "checkpoints": {
+    "main": [100, 200, 300, 400, 500, 750, 1000, 1250, 1500, 1750, 2000],
+    "confirm": [1500, 1750, 2000]
+  },
+  "evaluation_modes": {
+    "greedy": {"ue": "argmax", "continuous": "deterministic", "role": "PRIMARY"},
+    "stochastic": {"ue": "softmax T=1.0", "continuous": "stochastic", "role": "secondary"},
+    "mixed": {"ue": "softmax T=1.0", "continuous": "deterministic", "role": "tertiary"}
+  },
+  "primary_endpoint": "teacher-removed greedy reward at ep2000, computed on both main and confirm (independent training seeds as primary replication unit; scenes are paired within seed, not independent training replicates)",
+  "secondary_endpoints": [
+    "greedy late-stability mean over ep1500/1750/2000",
+    "greedy deployment learning-efficiency: episode-weighted trapezoid AUC over checkpoints 100..2000 (main)",
+    "stochastic and mixed reward at ep2000 and late checkpoints",
+    "paired physical metrics: SSR, throughput, completion, sojourn, deadline delay, flight energy, compute energy, backlog, Jain fairness, P95 user wait, max unserved time, user-level SSR, coverage",
+    "online training AUC and sustained reward-threshold interaction steps (full-history extra simulation cost separately reported)"
+  ],
+  "statistics_plan": {
+    "primary_unit": "independent training seed (n>=3)",
+    "scene_handling": "48 paired scenes aggregated to seed mean; report across-seed mean, SD, 95% t-CI (df=n-1), and per-seed sign; paired scene SE shown descriptively only, not treated as training-seed replication",
+    "no_post_hoc_switch": true,
+    "success_signal": "positive final greedy gain in majority of training seeds with consistent late performance and no severe SSR/energy trade-off"
+  }
+}

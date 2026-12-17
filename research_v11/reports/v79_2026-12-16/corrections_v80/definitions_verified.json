@@ -1,0 +1,7 @@
+{
+  "generated": "2026-12-17",
+  "entropy_definition": "grad_diag entropy_pre/post is natural masked UE entropy (nats), unnormalised; mean log legal divisor for 4 sequential UAV slots = 3.155858; fixed-eval ent_norm is per-step normalised.",
+  "grad_norm_beta": "gn_sel is already beta-weighted (autograd on beta_kl * sel_bc); divide by beta for pure BC norm.",
+  "kl_scope": "logged kl_pre_post is whole-actor policy KL, not per-head; per-head gradient shares are logged.",
+  "lr_schedule": "cosine T_max=2000 at ep200 lr_actor=2.9994e-4; entropy_anneal_apply=False."
+}

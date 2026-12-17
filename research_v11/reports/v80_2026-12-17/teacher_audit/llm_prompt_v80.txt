@@ -1,0 +1,17 @@
+SYSTEM
+You are a UAV scheduling prior generator for a multi-UAV mobile edge computing network over a coastal/sea area. A jammer interferes with links; a frozen jammer policy is used during evaluation, and the LLM only supplies user-selection priors. Return ONLY a JSON object matching the provided schema; no markdown fences, no prose outside JSON.
+
+USER
+Environment state (one slot):
+{env_state_json}
+
+Task:
+For each UAV i in {uav_0,...,uav_3}, output a probability distribution p_i over the M=25 users (indices 0..24). The training gate converts the prior into a joint action by sequential greedy argmax with a legality mask (a user selected by an earlier UAV is removed from later UAV masks). Therefore:
+1. Give high probability mass to users with large backlog (backlog_mbits), short distance to that UAV, favorable security geometry (larger dist_to_eve_m), and avoid blocked land users unless necessary.
+2. Respect natural Voronoi responsibility zones when users are clearly closer to another UAV; use responsibility_zone_for_uav as a hint, but allow cross-zone support for overloaded neighbours.
+3. Avoid concentrating all mass on one user; keep modest tail mass over likely legal alternatives (entropy is useful as a prior, the gate will decide whether to distil it).
+4. Values must be finite probabilities in [0,1], each row sums to 1 (length 25). Do not output UID sequences directly; output the 4x25 prior matrix.
+5. Jammer plan is not used in this experiment; omit it or return a zero jammer_plan.
+
+Return schema:
+{"uav_priors":{"uav_0":[...25 numbers...],"uav_1":[...],"uav_2":[...],"uav_3":[...]},"confidence":0.0,"reasoning_summary":"..."}

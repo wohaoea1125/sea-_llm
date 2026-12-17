@@ -1,0 +1,17 @@
+{
+  "amendment": "Evaluation-coverage cost amendment (registered 2026-12-17 16:28 before any v80 final-checkpoint or confirm result was inspected)",
+  "reason": "Host effective CPU throughput is ~1.5 cores; training six 2000-episode runs is ongoing. Primary endpoint, primary trajectory, scene sets and statistical plan are unchanged. Only non-primary mode checkpoints are coarsened to keep total eval CPU feasible.",
+  "unchanged": {
+    "primary_endpoint": "ep2000 teacher-removed greedy reward on main 48 (98001..98048) and new confirm 48 (99501..99548)",
+    "main_greedy_checkpoints": [100, 200, 300, 400, 500, 750, 1000, 1250, 1500, 1750, 2000],
+    "confirm_greedy_checkpoints": [1500, 1750, 2000],
+    "training_seed_unit": [0, 1, 2]
+  },
+  "reduced_non_primary": {
+    "main_stochastic_checkpoints": [500, 1000, 1500, 2000],
+    "main_mixed_checkpoints": [500, 1000, 1500, 2000],
+    "confirm_stochastic_checkpoints": [2000],
+    "confirm_mixed_checkpoints": [2000]
+  },
+  "already_running_note": "Seed0 main greedy ep100..1000 was completed before this amendment and is retained; seed0 greedy ep1250..2000 uses the unchanged 11-checkpoint primary plan."
+}
