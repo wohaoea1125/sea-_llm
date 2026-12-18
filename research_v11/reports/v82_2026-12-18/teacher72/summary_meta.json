@@ -1,0 +1,17 @@
+{
+  "n_states": 72,
+  "teachers_evaluated": [
+    "mappo_greedy",
+    "mappo_sampled",
+    "random_legal",
+    "heuristic",
+    "zone_soft"
+  ],
+  "t5_real_llm_status": "disabled_no_owner_authorization",
+  "api_calls": 0,
+  "budget_enabled": false,
+  "gate_stream": "deploy seed=920000+state_idx*97 offset=71+state_idx%13 H=10; orig seed=770000+state_idx*97 offset=0 H=10",
+  "verify_streams": "840000+state_idx*131+r*7919, offset=251+137*r+(state_idx%19), r=0,1,2, H=10",
+  "h20_paired": "same seeds/offsets as verify and deploy gate, run to H=20",
+  "elapsed_sec": 259.29
+}

@@ -1,6 +1,6 @@
 # v81 第一阶段：动作头分解与 seed2 诊断
 
-数据：`stage1_actionhead_raw.csv`（1728 行）、`stage1_actionhead_summary.csv`（192 行）、`stage1_cross_seed_summary.csv`、`stage1_F_minus_A_by_seed.csv`、`stage1_F_minus_A_cross_seed.csv`、`stage1_seed2_contrast.csv`；图在 `figures/`。
+数据：`stage1_actionhead_raw.csv`（**1536 行** = 2 arms × 3 seeds × 8 ckpts × 4 modes × 8 scenes）、`stage1_actionhead_summary.csv`（192 行）、`stage1_cross_seed_summary.csv`、`stage1_F_minus_A_by_seed.csv`、`stage1_F_minus_A_cross_seed.csv`、`stage1_seed2_contrast.csv`；图在 `figures/`。**v82 更正：原写 1728 行有误，已核对原始 CSV 为 1536 行。**
 
 ## 1. 方法
 
@@ -24,7 +24,7 @@
 | stochastic | 179.53 ± 1.51 | 172.10 ± 7.43 | −7.43 [−25.25, +10.39] | 1/3 |
 
 - 四种动作头组合下 FDecay ep2000 均值都略低于 A；greedy 下 2/3 seed 为正但均值仍负，且跨 seed 方差大（配对 SD 19.01，95% CI 跨 0）。
-- 动作头分解：从 greedy 切到 continuous stochastic（`greedy`→`greedy_contstoch`）reward 下降约 28（A）/27（F）；切到 UE stochastic + cont deterministic（`mixed`）下降约 69（A）/66（F）；两者都随机（`stochastic`）下降约 102（A）/101（F）。**连续头随机性是奖励下降的主要来源**（约 65–70 分），UE 随机性额外贡献约 30–40 分；F vs A 的差异并未集中在某一个头，四种组合均小幅为负。
+- 动作头分解（保持另一动作头固定）：固定连续头为 deterministic 时，UE 随机化（`greedy`→`mixed`）使 reward 下降约 **A 69.04 / FDecay 65.82 分（66–69 分）**；固定 UE 为 greedy 时，连续动作随机化（`greedy`→`greedy_contstoch`）下降约 **A 28.15 / FDecay 26.82 分（27–28 分）**；两者同时随机（`greedy`→`stochastic`）下降约 A 101.63 / FDecay 101.48 分。**UE 随机化是奖励下降的主要来源（66–69 分），连续动作随机化额外贡献约 27–28 分**（v82 更正：原报告将两者写反）。F vs A 的差异并未集中在某一个头，四种组合均小幅为负。
 - ep2000 greedy 物理量：A vs F：SSR 1.334 vs 1.326（配对 −0.008）、完成率 0.959 vs 0.959、deadline delay 0.609 vs 0.629 s（配对 +0.020 s，3/3 变差）、飞行能耗 10035 vs 9017 J（配对 −1018 J）、计算能耗 11900 vs 11529 J；Jain 0.969 vs 0.969，P95 等待 8.84 vs 8.83，同 UID 连续长度 1.001 vs 1.001（greedy 下均几乎每步切换 UID）。
 
 ## 3. 早期：greedy 性能显著落后
@@ -52,7 +52,7 @@ greedy ep2000 每 seed reward：
 
 ## 6. 产物
 
-- `stage1_actionhead_raw.csv`：逐 (arm, seed, ckpt, mode, scene) 原始行（1728 行）。
+- `stage1_actionhead_raw.csv`：逐 (arm, seed, ckpt, mode, scene) 原始行（**1536 行**）。
 - `stage1_actionhead_summary.csv`：每行含场景均值和场景间 SD。
 - `stage1_cross_seed_summary.csv`：跨 seed mean/SD/95% CI（t 临界值 df=2）。
 - `stage1_F_minus_A_by_seed.csv` / `stage1_F_minus_A_cross_seed.csv`：同 seed 配对差与跨 seed 汇总。

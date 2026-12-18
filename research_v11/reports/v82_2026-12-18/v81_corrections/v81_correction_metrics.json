@@ -1,0 +1,366 @@
+{
+  "stage1": {
+    "raw_rows": 1536,
+    "summary_rows": 192,
+    "arms": [
+      "A",
+      "FDecay"
+    ],
+    "train_seeds": [
+      0,
+      1,
+      2
+    ],
+    "ckpts": [
+      100,
+      200,
+      300,
+      500,
+      750,
+      1500,
+      1750,
+      2000
+    ],
+    "scenes": [
+      97001,
+      97002,
+      97003,
+      97004,
+      97005,
+      97006,
+      97007,
+      97008
+    ],
+    "modes": [
+      "greedy",
+      "greedy_contstoch",
+      "mixed",
+      "stochastic"
+    ],
+    "expected_rows": 1536,
+    "ep2000_action_head_drops": {
+      "UE_randomization_holding_continuous_det__greedy_minus_mixed": {
+        "A": 69.04181465421104,
+        "FDecay": 65.8168465347861
+      },
+      "continuous_randomization_holding_UE_greedy__greedy_minus_greedy_contstoch": {
+        "A": 28.150072043001586,
+        "FDecay": 26.81645670374246
+      },
+      "joint_randomization__greedy_minus_stochastic": {
+        "A": 101.63156938752729,
+        "FDecay": 101.47906305075114
+      }
+    }
+  },
+  "stage2": {
+    "binary_confusion": {
+      "TP": 117,
+      "TN": 44,
+      "FP": 51,
+      "FN": 76,
+      "N": 288,
+      "binary_mismatch_rate": 0.4409722222222222,
+      "binary_mismatch_count": 127,
+      "correct_binary_rate": 0.5590277777777778
+    },
+    "strict_sign_mismatch": {
+      "count": 114,
+      "rate": 0.3958333333333333,
+      "n_nonzero": 288
+    },
+    "definitions": {
+      "original_gate_net_gain": "mean(gate_orig_bit * deploy_delta_greedy_mean); gate bit from independent original-protocol gate stream, deploy return evaluated on 3 independent deploy CRN pairs",
+      "deploygate_oracle_net_gain": "mean(max(deploy_delta_greedy_mean, 0)); uses the SAME 3 deploy review pairs to decide accept and to evaluate -> in-sample oracle with selection bias",
+      "deploygate_realizable_1pair_net_gain_fold_mean": "for each fold k in 0..2: accept iff delta_k>0, evaluate as mean of the other 2 deploy pairs; averaged over 3 folds -> honest estimate of a single-pair DeployGate"
+    },
+    "net_gains": {
+      "original_gate": 1.233396495779091,
+      "deploygate_1pair_honest_fold_mean": 1.910571998787565,
+      "deploygate_oracle_insample": 2.944322350091804,
+      "oracle_minus_honest": 1.0337503513042392,
+      "honest_minus_original": 0.6771755030084738
+    },
+    "fold_details": [
+      {
+        "fold": 0,
+        "accept_rate": 0.59375,
+        "net_gain_deploy_metric": 1.8901967430909177
+      },
+      {
+        "fold": 1,
+        "accept_rate": 0.65625,
+        "net_gain_deploy_metric": 1.848066124688989
+      },
+      {
+        "fold": 2,
+        "accept_rate": 0.6041666666666666,
+        "net_gain_deploy_metric": 1.9934531285827883
+      }
+    ],
+    "per_seed": [
+      {
+        "train_seed": 0,
+        "original_gate_net_gain": 1.606810918983874,
+        "deploygate_1pair_honest_net_gain_fold_mean": 1.7481011666666664,
+        "deploygate_oracle_insample_net_gain": 2.8430876475849964,
+        "original_gate_accept_rate": 0.6666666666666666,
+        "deploygate_insample_accept_rate": 0.6354166666666666,
+        "p_acc_nonpos": 0.19791666666666666,
+        "p_rej_pos": 0.16666666666666666
+      },
+      {
+        "train_seed": 1,
+        "original_gate_net_gain": 1.035291004535131,
+        "deploygate_1pair_honest_net_gain_fold_mean": 2.219936894097222,
+        "deploygate_oracle_insample_net_gain": 3.1847895030678397,
+        "original_gate_accept_rate": 0.5729166666666666,
+        "deploygate_insample_accept_rate": 0.7083333333333334,
+        "p_acc_nonpos": 0.16666666666666666,
+        "p_rej_pos": 0.3020833333333333
+      },
+      {
+        "train_seed": 2,
+        "original_gate_net_gain": 1.0580875638182685,
+        "deploygate_1pair_honest_net_gain_fold_mean": 1.7636779760102375,
+        "deploygate_oracle_insample_net_gain": 2.805089899622576,
+        "original_gate_accept_rate": 0.5104166666666666,
+        "deploygate_insample_accept_rate": 0.6666666666666666,
+        "p_acc_nonpos": 0.16666666666666666,
+        "p_rej_pos": 0.3229166666666667
+      }
+    ],
+    "h20_v81_confounded": {
+      "n_states": 36,
+      "h10_deploy_delta_mean": 2.7259690791993396,
+      "h10_positive_rate": 0.7777777777777778,
+      "h20_deploy_delta_mean": 0.9869770643937782,
+      "h20_positive_rate": 0.5,
+      "sign_agreement": 0.6111111111111112,
+      "pearson_corr": 0.2782922438636665,
+      "h20_minus_h10_mean": -1.7389920148055606,
+      "h20_minus_h10_std": 8.342705394434374,
+      "note": "v81 H20 used an independent stream (h20_seed=860000+...) and compares against H10 3-stream mean, so horizon and random-stream effects are confounded; v82 matched-stream H10/H20 rerun separates them."
+    }
+  },
+  "deploygate_ep500_physical_mean": {
+    "reward": {
+      "A": 243.7283,
+      "FDecay": 171.3859,
+      "DeployGate": 206.7069
+    },
+    "ssr": {
+      "A": 1.4249,
+      "FDecay": 1.5555,
+      "DeployGate": 1.552
+    },
+    "thr": {
+      "A": 383.8254,
+      "FDecay": 375.0416,
+      "DeployGate": 378.6713
+    },
+    "delay": {
+      "A": 0.6283,
+      "FDecay": 0.5895,
+      "DeployGate": 0.6108
+    },
+    "sim": {
+      "A": 0.9263,
+      "FDecay": 0.9346,
+      "DeployGate": 0.9331
+    },
+    "efly": {
+      "A": 39218.8174,
+      "FDecay": 33476.787,
+      "DeployGate": 33324.0834
+    },
+    "ecomp": {
+      "A": 11422.2447,
+      "FDecay": 11649.2255,
+      "DeployGate": 11450.5565
+    },
+    "end_backlog": {
+      "A": 15.9987,
+      "FDecay": 24.9613,
+      "DeployGate": 21.4547
+    },
+    "compl": {
+      "A": 0.9578,
+      "FDecay": 0.9336,
+      "DeployGate": 0.9431
+    },
+    "soj": {
+      "A": 3.9574,
+      "FDecay": 5.1889,
+      "DeployGate": 4.6972
+    },
+    "jain": {
+      "A": 0.9426,
+      "FDecay": 0.772,
+      "DeployGate": 0.8494
+    },
+    "p95_user_wait_steps": {
+      "A": 9.3021,
+      "FDecay": 11.7955,
+      "DeployGate": 11.051
+    },
+    "mean_user_wait_steps": {
+      "A": 5.9423,
+      "FDecay": 5.8852,
+      "DeployGate": 5.9044
+    },
+    "max_unserved_steps": {
+      "A": 11.5347,
+      "FDecay": 15.1319,
+      "DeployGate": 14.0694
+    },
+    "user_ssr_mean": {
+      "A": 0.3345,
+      "FDecay": 0.3483,
+      "DeployGate": 0.3542
+    },
+    "unserved_frac": {
+      "A": 0.0,
+      "FDecay": 0.0,
+      "DeployGate": 0.0
+    },
+    "low_served_frac": {
+      "A": 0.0,
+      "FDecay": 0.0,
+      "DeployGate": 0.0
+    }
+  },
+  "deploygate_ep500_train_components_mean": {
+    "train_seed": {
+      "A": 1.0,
+      "FDecay": 1.0,
+      "DeployGate": 1.0
+    },
+    "train_reward": {
+      "A": 64.9676,
+      "FDecay": 91.3767,
+      "DeployGate": 89.2766
+    },
+    "train_ssr": {
+      "A": 1.4987,
+      "FDecay": 1.6,
+      "DeployGate": 1.5434
+    },
+    "train_delay": {
+      "A": 0.611,
+      "FDecay": 0.6054,
+      "DeployGate": 0.6159
+    },
+    "train_thr": {
+      "A": 373.1539,
+      "FDecay": 374.2549,
+      "DeployGate": 374.2081
+    },
+    "train_compl": {
+      "A": 0.9303,
+      "FDecay": 0.9316,
+      "DeployGate": 0.9329
+    },
+    "train_end_backlog": {
+      "A": 26.4805,
+      "FDecay": 26.0377,
+      "DeployGate": 25.5641
+    },
+    "train_efly": {
+      "A": 63505.8319,
+      "FDecay": 57399.0395,
+      "DeployGate": 56879.8582
+    },
+    "train_ecomp": {
+      "A": 11730.5909,
+      "FDecay": 11985.7018,
+      "DeployGate": 11704.7131
+    },
+    "avg_delay_reward": {
+      "A": -0.9321,
+      "FDecay": -0.9114,
+      "DeployGate": -0.9053
+    },
+    "avg_throughput_reward": {
+      "A": 1.2343,
+      "FDecay": 1.2416,
+      "DeployGate": 1.2429
+    },
+    "avg_semantic_penalty": {
+      "A": -0.2195,
+      "FDecay": -0.202,
+      "DeployGate": -0.2093
+    },
+    "avg_security_reward": {
+      "A": 0.3278,
+      "FDecay": 0.3449,
+      "DeployGate": 0.3366
+    },
+    "avg_processed_reward": {
+      "A": 1.2343,
+      "FDecay": 1.2416,
+      "DeployGate": 1.2429
+    },
+    "avg_semantic_floor_penalty": {
+      "A": -0.2195,
+      "FDecay": -0.202,
+      "DeployGate": -0.2093
+    }
+  },
+  "deploygate_ue_grad_mean": [
+    {
+      "arm": "DeployGate",
+      "window": "ep1_200",
+      "ue_local_ratio": 0.8521,
+      "ue_local_cos": -0.01623,
+      "gn_sel_ue_enc": 0.03601,
+      "gn_ppo_ue_enc": 0.04324,
+      "beta_kl": 0.1
+    },
+    {
+      "arm": "DeployGate",
+      "window": "ep1_500",
+      "ue_local_ratio": 0.49639,
+      "ue_local_cos": -0.00529,
+      "gn_sel_ue_enc": 0.02701,
+      "gn_ppo_ue_enc": 0.0743,
+      "beta_kl": 0.069
+    },
+    {
+      "arm": "DeployGate",
+      "window": "ep201_500",
+      "ue_local_ratio": 0.25926,
+      "ue_local_cos": 0.002,
+      "gn_sel_ue_enc": 0.021,
+      "gn_ppo_ue_enc": 0.09501,
+      "beta_kl": 0.04833
+    },
+    {
+      "arm": "FDecay",
+      "window": "ep1_200",
+      "ue_local_ratio": 0.83348,
+      "ue_local_cos": 0.01313,
+      "gn_sel_ue_enc": 0.03481,
+      "gn_ppo_ue_enc": 0.04241,
+      "beta_kl": 0.1
+    },
+    {
+      "arm": "FDecay",
+      "window": "ep1_500",
+      "ue_local_ratio": 0.51267,
+      "ue_local_cos": 0.0053,
+      "gn_sel_ue_enc": 0.02814,
+      "gn_ppo_ue_enc": 0.07358,
+      "beta_kl": 0.069
+    },
+    {
+      "arm": "FDecay",
+      "window": "ep201_500",
+      "ue_local_ratio": 0.2988,
+      "ue_local_cos": 8e-05,
+      "gn_sel_ue_enc": 0.0237,
+      "gn_ppo_ue_enc": 0.09436,
+      "beta_kl": 0.04833
+    }
+  ]
+}
