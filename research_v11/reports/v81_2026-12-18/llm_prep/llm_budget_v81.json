@@ -1,0 +1,44 @@
+{
+  "version": "v81",
+  "enabled": false,
+  "authorization_required": true,
+  "model": "qwen-flash",
+  "pinned_model": "qwen-flash-2025-07-28",
+  "provider": "Alibaba Cloud Model Studio (DashScope)",
+  "region_for_quote": "Beijing (CNY) / international (USD)",
+  "base_url_env": "V81_LLM_BASE_URL",
+  "api_key_env": "V81_LLM_API_KEY",
+  "prompt_path": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v81_2026-12-18\\llm_prep\\llm_prompt_v81.txt",
+  "schema_path": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v81_2026-12-18\\llm_prep\\llm_response_schema_v81.json",
+  "temperature": 0.0,
+  "top_p": 1.0,
+  "response_format_json_object": true,
+  "max_completion_tokens_per_call": 320,
+  "max_prompt_tokens_per_call": 2050,
+  "measured_prompt_tokens_max": 1947,
+  "max_calls_initial": 72,
+  "max_retries_per_state": 1,
+  "max_calls_total": 144,
+  "max_total_tokens": 341280,
+  "max_estimated_cost_cny": 0.1134,
+  "max_estimated_cost_usd": 0.033192,
+  "pricing": {
+    "CNY": {
+      "input_per_million": 0.15,
+      "output_per_million": 1.5
+    },
+    "USD": {
+      "input_per_million": 0.05,
+      "output_per_million": 0.4
+    }
+  },
+  "pricing_source": {
+    "url_cny": "https://help.aliyun.com/zh/model-studio/qwen-flash",
+    "url_usd": "https://www.alibabacloud.com/help/zh/model-studio/model-pricing",
+    "retrieved": "2026-12-18",
+    "note": "qwen-flash list price, <=128k CNY / <=256k USD; no cache/batch discount assumed"
+  },
+  "planned_initial_cost_cny_upper": 0.0567,
+  "planned_initial_cost_usd_upper": 0.016596,
+  "timeout_s": 30.0
+}

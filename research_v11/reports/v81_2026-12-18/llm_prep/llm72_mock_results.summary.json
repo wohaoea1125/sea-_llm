@@ -1,0 +1,18 @@
+{
+  "n_states": 72,
+  "mock": true,
+  "api_called_real": false,
+  "n_calls": 72,
+  "ok_rate": 1.0,
+  "fallback_rate": 0.0,
+  "legality_rate_mean": 1.0,
+  "internal_uid_conflict_rate_mean": 0.0,
+  "uid_agreement_zone_soft_mean": 1.0,
+  "uid_agreement_greedy_mean": 0.13194444444444445,
+  "latency_ms_mean": 0.03172222222222619,
+  "prompt_tokens_sum_est": 140063,
+  "completion_tokens_sum_est": 2578,
+  "cost_cny_est": 0.024876449999999994,
+  "cost_usd_est": 0.008034350000000004,
+  "note": "MOCK dry run: no real API call; rows only test parser/interface."
+}

@@ -79,7 +79,7 @@ class PPO_agent_LLM(base.PPO_agent):
         # withdrawal window), the BC term is skipped completely -- no teacher
         # rows are consumed, no extra backward graph is built.  For v77/v78 all
         # arms had beta>0 when mode != off, so this is bit-identical there.
-        sel_on = (sel_mode in ("uncond", "gated", "random")
+        sel_on = (sel_mode in ("uncond", "gated", "random", "deploy_gated")
                   and float(getattr(self, "beta_kl", 0.0) or 0.0) > 0.0)
 
         r_n, sigma = self._scale_rewards(r_n, done_n, cnt)
@@ -569,7 +569,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
 
         # ---- v77 selective team-level teacher distillation (default off) ----
         self.sel_mode = str(getattr(args, "selective_distill", "off") or "off")
-        self._sel_active = self.sel_mode in ("uncond", "gated", "random")
+        self._sel_active = self.sel_mode in ("uncond", "gated", "random", "deploy_gated")
         self._sel_filter = None
         self._sel_diag_path = ""
         self._sel_events_path = ""
@@ -670,6 +670,7 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             self.jammer_frozen = True
             print(f"[JAMMER] frozen (argmax, no updates) from {_jc}")
         self._setup_logging()
+        self._restore_full_state_rng()
 
     def _setup_logging(self):
         # Reuse the original headers/writer, then rename the output files to LLM-tagged names.
@@ -939,8 +940,21 @@ class Runner_MAPPO_UAV_LLM(base.Runner_MAPPO_UAV):
             jm = env_copy.get_jammer_macro_plan()
             _, _, ja = self._build_jammer_action(current_jammer_mode, js, jm)
             return ja
-        ev = gf.evaluate(self.env, agent, a_dict, agents_order, priors,
-                         choose_fn=_choose, jammer_fn=_jammer, episode=int(episode))
+        if self.sel_mode == "deploy_gated":
+            # v81 DeployGate: gate compares deployment-consistent branches:
+            # student greedy joint UID + det continuous vs teacher joint UID
+            # + det continuous under teacher prefix; continuation = student
+            # greedy deterministic in both branches.  Live training action
+            # remains the on-policy sampled a_dict stored in the PPO buffer.
+            def _choose_deploy(obs, agents_now):
+                return agent.choose_action(obs, agents_now, prior_n_dict=None,
+                                           evaluate=True, current_step=int(global_step))
+            ev = gf.evaluate_deploy(self.env, agent, obs_dict, a_dict, agents_order, priors,
+                                    choose_fn=_choose_deploy, jammer_fn=_jammer,
+                                    episode=int(episode))
+        else:
+            ev = gf.evaluate(self.env, agent, a_dict, agents_order, priors,
+                             choose_fn=_choose, jammer_fn=_jammer, episode=int(episode))
         ev["episode"] = int(episode)
         ev["step"] = int(step)
         self._log_sel_event(ev, obs_dict, agents_order)
@@ -1260,8 +1274,8 @@ def build_parser():
     # "gated"  : delta-G counterfactual gate decides whether a teacher sample
     #            is distilled (gate = 1[G_teacher - G_student > filter_margin])
     parser.add_argument("--selective_distill", type=str, default="off",
-                        choices=["off", "uncond", "gated", "random"],
-                        help="v77/v78 team-level rule-teacher one-hot distillation mode.")
+                        choices=["off", "uncond", "gated", "random", "deploy_gated"],
+                        help="v77/v78/v81 team-level rule-teacher one-hot distillation mode.")
     parser.add_argument("--random_gate_schedule", type=str, default="",
                         help="v78 arm E: JSON list of per-episode acceptance probabilities "
                              "for the private-RNG random team gate (mode=random).")
@@ -1316,6 +1330,9 @@ def build_parser():
                         help=">0: restore the reward-scaling EMA ret_std from the arm's own log.")
     parser.add_argument("--warm_start_restore_optimizer", action="store_true",
                         help="Restore optimizer states when the ckpt contains them (full-state ckpts).")
+    parser.add_argument("--warm_start_restore_full_state", action="store_true",
+                        help="v81 strict full-state resume: restore optimizer, scheduler, "
+                             "reward-scaling EMA and torch/numpy/python/env RNG streams.")
     parser.add_argument("--save_full_state", action="store_true",
                         help="Also save optimizer/scheduler/RNG/EMA state in checkpoints.")
     parser.add_argument("--ckpt_milestones", type=str, default="",

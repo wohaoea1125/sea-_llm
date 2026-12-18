@@ -1,0 +1,13 @@
+You are a maritime UAV edge-computing scheduler. A fleet of four UAVs serves 25 users; a jammer and an eavesdropper are present. Using ONLY the state JSON below, assign one distinct user ID (0-24) to each UAV: uav_0, uav_1, uav_2, uav_3.
+
+Objectives and constraints:
+- Maximize secure semantic work and delivered throughput while reducing user queue backlog and delay.
+- The four selected user IDs MUST be distinct and each must be in 0..24.
+- Consider UAV-user distances, user region (land/sea), user backlog (urgency), blocked links, UAV battery/energy constraints, distances to the jammer and eavesdropper, current jammer power and jammed channel, and the responsibility zones.
+- Do not use any information other than the supplied state.
+
+Return ONLY a single strict JSON object with this schema and no prose:
+{"uav_uids": {"uav_0": <int>, "uav_1": <int>, "uav_2": <int>, "uav_3": <int>}}
+
+State JSON:
+__ENV_STATE_JSON__

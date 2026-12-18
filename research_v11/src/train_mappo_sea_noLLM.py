@@ -666,6 +666,7 @@ class Runner_MAPPO_UAV:
         print(f"[TARGET] Jammer action_dim={self.jammer_agent.get_action_dim()}")
 
         self._setup_logging()
+        self._restore_full_state_rng()
 
     def _load_and_freeze_uav(self, checkpoint_path):
         """Load a deterministic UAV opponent and prevent accidental PPO updates."""
@@ -710,26 +711,80 @@ class Runner_MAPPO_UAV:
         self.agent.actor.load_state_dict(payload["actor"], strict=True)
         if "critic" in payload:
             self.agent.critic.load_state_dict(payload["critic"], strict=True)
-        if "optimizer_actor" in payload and "optimizer_critic" in payload and \
-                bool(getattr(self.args, "warm_start_restore_optimizer", False)):
-            try:
-                self.agent.optimizer_actor.load_state_dict(payload["optimizer_actor"])
-                self.agent.optimizer_critic.load_state_dict(payload["optimizer_critic"])
-            except Exception as _e:
-                print(f"[WARM-START] optimizer restore skipped: {_e}")
-        rs = float(getattr(self.args, "warm_start_ret_std", 0.0) or 0.0)
-        if rs > 0.0:
-            self.agent.ret_std = rs
-            self.agent.reward_sigma = max(rs, 1.0)
-        steps = int(getattr(self.args, "warm_start_scheduler_steps", 0) or 0)
-        for _ in range(max(0, steps)):
-            self.agent.scheduler_actor.step()
-            self.agent.scheduler_critic.step()
-        print(f"[WARM-START] loaded actor/critic from {path} "
-              f"(ckpt_episode={payload.get('episode')}, ret_std={getattr(self.agent, 'ret_std', None)}, "
-              f"scheduler_steps={steps}, full_state={'optimizer_actor' in payload}, "
-              f"restore_opt={bool(getattr(self.args, 'warm_start_restore_optimizer', False))})",
-              flush=True)
+        full_restore = bool(getattr(self.args, "warm_start_restore_full_state", False))
+        if full_restore:
+            # v81 strict full-state resume (optimizer + LR scheduler + reward
+            # scaling EMA + RNG streams).  Refuse to silently fall back.
+            need = ("optimizer_actor", "optimizer_critic",
+                    "scheduler_actor", "scheduler_critic")
+            missing = [k for k in need if k not in payload]
+            if missing or not bool(payload.get("full_state", False)):
+                raise ValueError(
+                    f"--warm_start_restore_full_state requires a full-state ckpt; "
+                    f"missing={missing}, full_state={payload.get('full_state', False)}")
+            self.agent.optimizer_actor.load_state_dict(payload["optimizer_actor"])
+            self.agent.optimizer_critic.load_state_dict(payload["optimizer_critic"])
+            self.agent.scheduler_actor.load_state_dict(payload["scheduler_actor"])
+            self.agent.scheduler_critic.load_state_dict(payload["scheduler_critic"])
+            self.agent.ret_std = float(payload.get("ret_std", 0.0) or 0.0)
+            self.agent.reward_sigma = float(payload.get("reward_sigma", max(self.agent.ret_std, 1.0)))
+            self._full_state_rng_payload = payload
+            print(f"[WARM-START][FULL] restored optimizer/scheduler/EMA from {path} "
+                  f"(ckpt_episode={payload.get('episode')}, ret_std={self.agent.ret_std}, "
+                  f"reward_sigma={self.agent.reward_sigma}, "
+                  f"scheduler_actor_last_epoch={payload['scheduler_actor'].get('last_epoch')})",
+                  flush=True)
+        else:
+            if "optimizer_actor" in payload and "optimizer_critic" in payload and \
+                    bool(getattr(self.args, "warm_start_restore_optimizer", False)):
+                try:
+                    self.agent.optimizer_actor.load_state_dict(payload["optimizer_actor"])
+                    self.agent.optimizer_critic.load_state_dict(payload["optimizer_critic"])
+                except Exception as _e:
+                    print(f"[WARM-START] optimizer restore skipped: {_e}")
+            rs = float(getattr(self.args, "warm_start_ret_std", 0.0) or 0.0)
+            if rs > 0.0:
+                self.agent.ret_std = rs
+                self.agent.reward_sigma = max(rs, 1.0)
+            steps = int(getattr(self.args, "warm_start_scheduler_steps", 0) or 0)
+            for _ in range(max(0, steps)):
+                self.agent.scheduler_actor.step()
+                self.agent.scheduler_critic.step()
+            print(f"[WARM-START] loaded actor/critic from {path} "
+                  f"(ckpt_episode={payload.get('episode')}, ret_std={getattr(self.agent, 'ret_std', None)}, "
+                  f"scheduler_steps={steps}, full_state={'optimizer_actor' in payload}, "
+                  f"restore_opt={bool(getattr(self.args, 'warm_start_restore_optimizer', False))})",
+                  flush=True)
+
+    def _restore_full_state_rng(self):
+        """Restore torch/numpy/python/CUDA/env RNG streams captured by a full-state ckpt.
+
+        Called at the end of Runner construction (after all network / opponent
+        initialisations that may consume RNG) so that the resumed trajectory is
+        the same as an uninterrupted run.
+        """
+        payload = getattr(self, "_full_state_rng_payload", None)
+        if not payload:
+            return
+        try:
+            if "rng_torch" in payload:
+                torch.set_rng_state(payload["rng_torch"])
+            if torch.cuda.is_available() and "rng_cuda" in payload:
+                torch.cuda.set_rng_state_all(payload["rng_cuda"])
+            if "rng_numpy" in payload:
+                np.random.set_state(payload["rng_numpy"])
+            if "rng_python" in payload:
+                random.setstate(payload["rng_python"])
+            if "rng_env" in payload:
+                _er = getattr(getattr(self, "env", None), "rng", None)
+                if _er is not None and hasattr(_er, "bit_generator"):
+                    _er.bit_generator.state = payload["rng_env"]
+            print("[WARM-START][FULL] restored torch/numpy/python/env RNG streams",
+                  flush=True)
+        except Exception as _e:
+            raise RuntimeError(f"full-state RNG restore failed: {_e}") from _e
+        finally:
+            self._full_state_rng_payload = None
 
     def get_training_stage(self, episode):
         """Return an explicit one-sided or joint-training protocol."""

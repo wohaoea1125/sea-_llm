@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "v81_uav_joint_uid_suggestion",
+  "type": "object",
+  "required": ["uav_uids"],
+  "properties": {
+    "uav_uids": {
+      "type": "object",
+      "required": ["uav_0", "uav_1", "uav_2", "uav_3"],
+      "properties": {
+        "uav_0": {"type": "integer", "minimum": 0, "maximum": 24},
+        "uav_1": {"type": "integer", "minimum": 0, "maximum": 24},
+        "uav_2": {"type": "integer", "minimum": 0, "maximum": 24},
+        "uav_3": {"type": "integer", "minimum": 0, "maximum": 24}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,28 @@
+{
+  "strict_resume": {
+    "ckpt": "D:\\LLM_MAPPO-main\\research_v11\\runs\\v80_A_seed0\\ckpt\\ckpt_ep00500.pt",
+    "weights_restored": true,
+    "optimizer_restored": true,
+    "scheduler_restored": true,
+    "ema_restored": true,
+    "rng_torch_restored": true,
+    "rng_numpy_restored": true,
+    "rng_env_restored": true,
+    "scheduler_last_epoch": 50,
+    "ret_std": 5.644001407228506,
+    "all_passed": true
+  },
+  "deploygate_equivalence": {
+    "student_uids_match": true,
+    "teacher_uids_match": true,
+    "delta_gate_production": 10.89061873399121,
+    "delta_gate_reference": 10.89061873399121,
+    "delta_abs_diff": 0.0,
+    "branch_steps": 20,
+    "gate_expected": 1,
+    "gate_production": 1,
+    "all_passed": true
+  },
+  "default_mode_off": true,
+  "all_passed": true
+}

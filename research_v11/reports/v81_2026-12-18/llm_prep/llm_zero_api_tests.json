@@ -1,0 +1,129 @@
+{
+  "n_tests": 19,
+  "n_passed": 19,
+  "all_passed": true,
+  "api_called_real": false,
+  "tests": [
+    {
+      "name": "parser_valid",
+      "passed": true,
+      "detail": "ok"
+    },
+    {
+      "name": "parser_fenced",
+      "passed": true,
+      "detail": "ok"
+    },
+    {
+      "name": "parser_rejects_duplicate",
+      "passed": true,
+      "detail": "duplicate UIDs: [1, 1, 3, 4]"
+    },
+    {
+      "name": "parser_rejects_range",
+      "passed": true,
+      "detail": "uav_3 out of range [0,24]"
+    },
+    {
+      "name": "parser_rejects_type",
+      "passed": true,
+      "detail": "uav_0 must be integer"
+    },
+    {
+      "name": "parser_rejects_prose",
+      "passed": true,
+      "detail": "invalid json: Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "name": "parser_rejects_extra_keys",
+      "passed": true,
+      "detail": "top-level schema must contain only uav_uids"
+    },
+    {
+      "name": "disabled_returns_fallback",
+      "passed": true,
+      "detail": "API disabled (zero-API protocol; explicit authorization required)"
+    },
+    {
+      "name": "mock_retry_success",
+      "passed": true,
+      "detail": "attempts=2 calls=2"
+    },
+    {
+      "name": "mock_72_state_parse",
+      "passed": true,
+      "detail": "ok=72"
+    },
+    {
+      "name": "mock_72_calls",
+      "passed": true,
+      "detail": "calls=72"
+    },
+    {
+      "name": "budget_calls_guard",
+      "passed": true,
+      "detail": "max_calls_total budget exceeded"
+    },
+    {
+      "name": "info_has_uav_positions",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "name": "info_has_user_positions",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "name": "info_has_task_queue_and_urgency",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "name": "info_has_legal_links",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "name": "info_has_jamming_risk",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "name": "info_has_secrecy_context",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "name": "info_has_energy_constraint",
+      "passed": true,
+      "detail": "True"
+    }
+  ],
+  "selection_counts": {
+    "arm": {
+      "A": 36,
+      "FDecay": 36
+    },
+    "train_seed": {
+      "0": 24,
+      "1": 24,
+      "2": 24
+    },
+    "ckpt_ep": {
+      "100": 24,
+      "200": 24,
+      "400": 24
+    },
+    "gate_step": {
+      "1": 36,
+      "41": 36
+    },
+    "scene_seed": {
+      "93001": 18,
+      "93003": 18,
+      "93006": 18,
+      "93008": 18
+    }
+  }
+}

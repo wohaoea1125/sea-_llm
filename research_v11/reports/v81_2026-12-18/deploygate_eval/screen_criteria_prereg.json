@@ -1,0 +1,31 @@
+{
+  "version": "v81",
+  "created_before_deploygate_eval": true,
+  "date": "2026-12-18",
+  "eval_scene_set": "main 98001..98048 (48 paired scenes, identical to v80 main)",
+  "eval_mode": "greedy (UE argmax + continuous deterministic), teacher removed",
+  "ckpts": [100, 200, 300, 400, 500],
+  "criteria": {
+    "c1_learning_efficiency_gap_closed": {
+      "definition": "mean over 3 seeds of trapezoid AUC(ep100..500 greedy reward) for DeployGate >= mean_FDecay + 0.5*(mean_A - mean_FDecay)",
+      "requirement": "DeployGate closes at least half of the FDecay-to-A AUC gap"
+    },
+    "c2_seed_consistency": {
+      "definition": "paired (DeployGate - FDecay) ep100..500 greedy AUC > 0 within a training seed",
+      "requirement": "at least 2 of 3 training seeds positive"
+    },
+    "c3_ep500_mean": {
+      "definition": "mean over 3 seeds of ep500 greedy main48 reward",
+      "requirement": "DeployGate mean > FDecay mean"
+    },
+    "c4_no_severe_physical_degradation": {
+      "definition": "mean over 3 seeds at ep500 greedy",
+      "requirement": "SSR >= FDecay_mean - 0.05 AND deadline delay <= FDecay_mean + 0.02 s (A values reported for context)"
+    },
+    "c5_no_extra_gate_sim_budget": {
+      "definition": "cumulative extra_sim_steps in selective_diag over ep1..500",
+      "requirement": "<= FDecay v80 prefix extra_sim_steps * 1.01"
+    }
+  },
+  "decision_rule": "resume to ep2000 only if ALL criteria pass; otherwise stop candidate and report failure reasons"
+}

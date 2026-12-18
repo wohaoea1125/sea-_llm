@@ -127,6 +127,33 @@ def advance_env_rng(env, k: int) -> None:
         rng.random(int(k))
 
 
+def deployment_action_from_uids(agent, obs_dict, agents_order, uids, num_users):
+    """v81 deployment-consistent action for a given joint UID tuple.
+
+    The UID is fixed by the teacher/candidate; the continuous action is the
+    student actor's deterministic deployment output (tanh(mean)) computed under
+    this candidate's OWN sequential legal prefix (earlier candidate UIDs masked).
+    The latent continuous z is deterministic, so no RNG is consumed.
+    """
+    M = int(num_users)
+    out = {}
+    selected = set()
+    with torch.no_grad():
+        for i, aid in enumerate(agents_order):
+            uid = int(uids[i])
+            mask = torch.ones(M, dtype=torch.float32)
+            for su in selected:
+                mask[su] = 0.0
+            obs = torch.tensor(np.asarray(obs_dict[aid], dtype=np.float32)).reshape(1, -1)
+            obs_in = torch.cat([obs, mask.unsqueeze(0)], dim=-1) if getattr(agent, "masked_actor_input", True) else obs
+            _, am, _ = agent.actor(obs_in)
+            ca = torch.tanh(am).squeeze(0).detach().cpu().numpy().astype(np.float32)
+            out[aid] = np.concatenate(
+                [np.array([encode_uid(uid, M)], dtype=np.float32), ca]).astype(np.float32)
+            selected.add(uid)
+    return out
+
+
 class TeamTeacherGate:
     """Team-level counterfactual gate (one instance per training runner)."""
 
@@ -167,6 +194,72 @@ class TeamTeacherGate:
 
     def should_gate(self, step: int) -> bool:
         return (int(step) - 1) % self.interval == 0
+
+    def evaluate_deploy(self, env, agent, obs_dict, a_dict, agents_order, priors,
+                        choose_fn, jammer_fn=None, branch_seed=None,
+                        env_noise_offset=0, episode=None):
+        """v81 DeployGate: deployment-consistent counterfactual gate.
+
+        gate = 1[ G_teacher_deploy - G_student_greedy_deploy > margin ].
+        First step:
+          * student branch: student greedy joint UID + deterministic continuous
+            (``agent.choose_action(evaluate=True)``);
+          * teacher branch: teacher joint UID + deterministic continuous from
+            the student actor under the TEACHER's own legal prefix.
+        Continuation (h >= 1): same teacher-free student greedy deterministic
+        policy in both branches.  The live training action/buffer is untouched
+        (caller still samples on-policy); only the gate evaluation is deploy-like.
+        """
+        M = self.num_users
+        t_uids, t_masks = teacher_joint_uids(priors, agents_order, M)
+        s_action, _, _ = agent.choose_action(
+            obs_dict, agents_order, prior_n_dict=None, evaluate=True, current_step=0)
+        s_uids = [decode_uid(float(np.asarray(s_action[aid]).reshape(-1)[0]), M)
+                  for aid in agents_order]
+        first_student = {a: np.array(s_action[a], dtype=np.float32, copy=True)
+                         for a in agents_order}
+        first_teacher = deployment_action_from_uids(
+            agent, obs_dict, agents_order, t_uids, M)
+
+        ev = {
+            "student_uids": [int(u) for u in s_uids],
+            "teacher_uids": [int(u) for u in t_uids],
+            "teacher_masks": t_masks,
+            "agreement": float(np.mean([int(a == b) for a, b in zip(s_uids, t_uids)])),
+            "deploy_mode": True,
+        }
+        snap = snapshot_env(env)
+        if int(env_noise_offset) > 0:
+            advance_env_rng(snap, int(env_noise_offset))
+        saved = save_global_rng_state()
+        try:
+            if branch_seed is not None:
+                torch.manual_seed(int(branch_seed))
+            else:
+                restore_global_rng_state(saved)
+            b_s = self._run_branch(snap, agents_order, first_student, choose_fn, jammer_fn)
+            if branch_seed is not None:
+                torch.manual_seed(int(branch_seed))
+            else:
+                restore_global_rng_state(saved)
+            b_t = self._run_branch(snap, agents_order, first_teacher, choose_fn, jammer_fn)
+        finally:
+            restore_global_rng_state(saved)
+
+        delta_disc = float(b_t["disc"] - b_s["disc"])
+        delta_undisc = float(b_t["undisc"] - b_s["undisc"])
+        d_comps = {k: float(b_t["comps"][k] - b_s["comps"][k]) for k in COMP_INFO_KEYS}
+        ev.update({
+            "gate": 1.0 if delta_disc > self.margin else 0.0,
+            "delta_disc": delta_disc,
+            "delta_undisc": delta_undisc,
+            "d_comps": d_comps,
+            "branch_steps": int(b_t["steps"] + b_s["steps"]),
+            "teacher_return_disc": float(b_t["disc"]),
+            "student_return_disc": float(b_s["disc"]),
+        })
+        self.extra_sim_steps += int(b_t["steps"] + b_s["steps"])
+        return ev
 
     # ------------------------------------------------------------------
     def _run_branch(self, snap, agents_order, first_acts, choose_fn, jammer_fn):
