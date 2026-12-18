@@ -1,0 +1,31 @@
+You are designing a reusable, interpretable scheduling-score policy for a maritime UAV edge-computing system (4 UAVs, 25 users, one jammer and one eavesdropper). You will NOT choose user IDs directly. You must output feature weights and optionally a few bounded state-dependent weight adjustments. A deterministic linear-assignment solver will maximize the total score over four distinct legal users.
+
+System objectives (unchanged v53): maximize secure semantic work and delivered throughput, reduce user backlog and deadline delay, respect UAV energy/battery constraints and legal action constraints. Each step assigns exactly one distinct user ID (0..24) to each UAV (uav_0..uav_3); the user's backlog, distance, region (land/sea), blocked-link flag, distance to jammer/eavesdropper, and UAV battery are observable. The jammer may be active on one UAV channel; `jammer_power_ratio` is 0 or 0.75 in observed states.
+
+Observable features S[i,u] (all already normalized to a common bounded scale; weights operate on these normalized values, never on raw units):
+- backlog_norm: clip(user backlog_mbits / 10.0, 0, 1). Unit Mbits; larger means more queued work/urgency.
+- urgency_norm: (25 - urgency_rank) / 24, in [0,1]; 1 = largest backlog (most urgent). Derived strictly from observable backlog ranking.
+- closeness_norm: 1 - clip(dist_to_uav_m / 800.0, 0, 1), in [0,1]; 1 = closest UAV-user pair; proxies low flight delay/energy.
+- ssr_proxy_norm: clip(ssr_proxy_mbps / 10.0, 0, 1), in [0,1]; deterministic geometry-only secrecy-capacity proxy computed from the same observable distances/positions and Eve position, ignoring fading/jammer. This is NOT the hidden exact SSR.
+- eve_safety_norm: clip(dist_to_eve_m / 800.0, 0, 1); 1 = farthest from eavesdropper (better secrecy geometry).
+- jammer_safety_norm: clip(dist_to_jammer_m / 800.0, 0, 1); 1 = farthest from jammer.
+- unblocked_norm: 1 if not (land and link_blocked), else 0; blocked land links are impaired.
+- sea_flag: 1 if user region is sea else 0.
+- zone_bonus: 1 if user is in this UAV's responsibility zone else 0 (zones are disjoint and cover all 25 users).
+- battery_norm: UAV battery_pct / 100; row-constant per UAV, does not change user ranking within a row.
+
+Joint assignment: maximize sum_{i=0..3} S(i, u_i) over distinct legal users u_i in 0..24 using linear_sum_assignment. Scores are additive; this is exact for the score matrix, not necessarily for the non-additive environment.
+
+Score definition:
+S(i,u) = sum_f weights[f] * feature_f(i,u) + sum_r active_rule_r(i,u) adjustments, with state-dependent rules optional.
+A rule is: {"when": {"steps_left_lte": <int 0..80>} and/or {"jammer_power_gt": <float 0..1>}, "adjust": {feature_name: delta in [-0.5, 0.5]}}. Conditions are ANDed; at most 3 rules; unknown keys/operators are forbidden.
+
+Development diagnostics from an earlier direct-UID LLM teacher on 72 dev states: direct UID selection achieved raw mean delta reward about 2.00, below heuristic 2.57 and random legal 2.48; it mildly favored close users and did not consistently exploit Eve/jammer/secrecy features; teacher value was strongest at early student checkpoints and near zero/negative at ep400. Therefore prefer a robust, interpretable scoring policy rather than only picking nearest or largest-backlog users, and consider whether state-dependent rules over early/late steps or jammer-active states help.
+
+Return ONLY one strict JSON object (no prose, no markdown) with this schema:
+{
+  "weights": { "backlog_norm": number, "urgency_norm": number, "closeness_norm": number, "ssr_proxy_norm": number, "eve_safety_norm": number, "jammer_safety_norm": number, "unblocked_norm": number, "sea_flag": number, "zone_bonus": number, "battery_norm": number },
+  "rules": [ { "when": { "steps_left_lte": int } , "adjust": { "urgency_norm": number } } ],
+  "rationale": "short explanation"
+}
+All weights must be within [-2, 2]. Include all 10 weight keys. `rules` may be [] or up to 3 valid rules.

@@ -1,0 +1,25 @@
+{
+  "weights": {
+    "backlog_norm": 0.3,
+    "urgency_norm": 0.1,
+    "closeness_norm": 0.25,
+    "ssr_proxy_norm": 0.15,
+    "eve_safety_norm": 0.08,
+    "jammer_safety_norm": 0.04,
+    "unblocked_norm": 0.06,
+    "sea_flag": 0.0,
+    "zone_bonus": 0.02,
+    "battery_norm": 0.0
+  },
+  "rules": [
+    {
+      "when": {
+        "steps_left_lte": 40
+      },
+      "adjust": {
+        "urgency_norm": 0.05
+      }
+    }
+  ],
+  "rationale": "mock validation only; not a real LLM output"
+}

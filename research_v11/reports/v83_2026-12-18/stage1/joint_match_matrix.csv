@@ -1,0 +1,7 @@
+,mappo_greedy,mappo_sampled,random_legal,heuristic,zone_soft,real_llm
+mappo_greedy,1.0,0.0,0.0,0.041666666666666664,0.0,0.0
+mappo_sampled,0.0,1.0,0.0,0.0,0.0,0.0
+random_legal,0.0,0.0,1.0,0.0,0.0,0.0
+heuristic,0.041666666666666664,0.0,0.0,1.0,0.0,0.0
+zone_soft,0.0,0.0,0.0,0.0,1.0,0.0
+real_llm,0.0,0.0,0.0,0.0,0.0,1.0

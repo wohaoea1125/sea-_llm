@@ -1,0 +1,29 @@
+{
+  "n_candidates": 16,
+  "n_tune_states": 36,
+  "tune_scenes": [
+    93001,
+    93003
+  ],
+  "heldout_scenes": [
+    93006,
+    93008
+  ],
+  "eval_stream": "verify r=0: seed 840000+state_idx*131, offset 251+(state_idx%19), H=10",
+  "budget": "16 candidates x 36 tune states x 1 CRN pair (H=10); baseline greedy branch reused across candidates",
+  "selected_cand_idx": 3,
+  "selected_weights": {
+    "backlog_norm": 0.5,
+    "urgency_norm": 0.2,
+    "closeness_norm": 0.1,
+    "ssr_proxy_norm": 0.0,
+    "eve_safety_norm": 0.0,
+    "jammer_safety_norm": 0.0,
+    "unblocked_norm": 0.0,
+    "sea_flag": 0.05,
+    "zone_bonus": 0.05,
+    "battery_norm": 0.0
+  },
+  "selected_tune_mean_delta_g": 4.249351885852492,
+  "tie_break": "mean_delta_g desc, positive_state_rate desc, cand_idx asc"
+}

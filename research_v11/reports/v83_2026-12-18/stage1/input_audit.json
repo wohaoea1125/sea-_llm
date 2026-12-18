@@ -1,0 +1,50 @@
+{
+  "n_states": 72,
+  "issues": [],
+  "n_users_per_state": 25,
+  "n_uavs_per_state": 4,
+  "legal_uids_all_0_24": true,
+  "urgency_rank_is_permutation_1_25": true,
+  "zones_disjoint_union_25": true,
+  "jammer_power_values": [
+    0.0,
+    0.75
+  ],
+  "jammed_channels": [
+    0,
+    1,
+    3
+  ],
+  "steps_present": [
+    0,
+    40
+  ],
+  "episode_len": [
+    80
+  ],
+  "battery_pct_values": [
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    100
+  ],
+  "backlog_min_max_mbits": [
+    0.1,
+    9.11
+  ],
+  "distance_min_max_m": [
+    6,
+    786
+  ],
+  "sea_user_fraction": 0.48,
+  "blocked_user_fraction": 0.18,
+  "precision_note": "LLM prompt uses x/y rounded 2 decimals, distances rounded to integer metres, backlog 2 decimals, battery integer percent; rules use continuous env_state. Units: backlog Mbits, distances m, battery %, jammer power_ratio dimensionless 0-1."
+}

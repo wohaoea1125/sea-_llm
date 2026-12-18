@@ -1,0 +1,11 @@
+{
+  "n_llm_unique_best_any": 10,
+  "n_llm_unique_high_gt0": 9,
+  "rate_llm_unique_high_over_72": 0.125,
+  "mean_delta_g_on_unique_high": 6.481308333443871,
+  "mean_gain_vs_best_other_on_unique_high": 2.1776860330069914,
+  "mean_llm_minus_best_other_all72": -3.5766310141786155,
+  "median_llm_minus_best_other_all72": -3.6644941625259504,
+  "n_states_llm_minus_best_other_gt0": 10,
+  "note": "Post-hoc oracle diagnostic: best_other is max of T1-T4 verification mean on the same 72 dev states; not deployable."
+}

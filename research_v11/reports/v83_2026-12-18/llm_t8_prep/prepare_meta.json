@@ -1,0 +1,9 @@
+{
+  "mock_all_valid": true,
+  "n_states": 72,
+  "mock_not_real": true,
+  "schema_validated": true,
+  "budget_enabled": false,
+  "real_api_calls": 0,
+  "prompt_tokens_estimate": 729.3000000000001
+}
