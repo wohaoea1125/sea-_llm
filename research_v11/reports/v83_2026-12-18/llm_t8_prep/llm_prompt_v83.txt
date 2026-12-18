@@ -4,15 +4,15 @@ System objectives (unchanged v53): maximize secure semantic work and delivered t
 
 Observable features S[i,u] (all already normalized to a common bounded scale; weights operate on these normalized values, never on raw units):
 - backlog_norm: clip(user backlog_mbits / 10.0, 0, 1). Unit Mbits; larger means more queued work/urgency.
-- urgency_norm: (25 - urgency_rank) / 24, in [0,1]; 1 = largest backlog (most urgent). Derived strictly from observable backlog ranking.
+- urgency_norm: (25 - urgency_rank) / 24, in [0,1]; 1 = largest backlog (most urgent). It is the rank-normalized version of backlog_mbits: on the 72 dev states backlog and urgency have Spearman rank correlation 0.998 and identical priority ordering. Do not treat it as an independent signal; weights on backlog_norm and urgency_norm jointly shape one monotone backlog preference.
 - closeness_norm: 1 - clip(dist_to_uav_m / 800.0, 0, 1), in [0,1]; 1 = closest UAV-user pair; proxies low flight delay/energy.
-- ssr_proxy_norm: clip(ssr_proxy_mbps / 10.0, 0, 1), in [0,1]; deterministic geometry-only secrecy-capacity proxy computed from the same observable distances/positions and Eve position, ignoring fading/jammer. This is NOT the hidden exact SSR.
+- ssr_proxy_norm: clip(ssr_proxy_mbps / 10.0, 0, 1), in [0,1]; deterministic geometry-only secrecy-capacity proxy computed from the same observable distances/positions and Eve position; it models path loss/two-ray geometry but ignores fading and jammer, and clips at 10 Mbps. It is NOT the hidden exact SSR or reward.
 - eve_safety_norm: clip(dist_to_eve_m / 800.0, 0, 1); 1 = farthest from eavesdropper (better secrecy geometry).
 - jammer_safety_norm: clip(dist_to_jammer_m / 800.0, 0, 1); 1 = farthest from jammer.
 - unblocked_norm: 1 if not (land and link_blocked), else 0; blocked land links are impaired.
 - sea_flag: 1 if user region is sea else 0.
-- zone_bonus: 1 if user is in this UAV's responsibility zone else 0 (zones are disjoint and cover all 25 users).
-- battery_norm: UAV battery_pct / 100; row-constant per UAV, does not change user ranking within a row.
+- zone_bonus: 1 if user is in this UAV's responsibility zone else 0. Zones are disjoint and cover all 25 users, but this is ONLY a SOFT score bonus: all 25 users are legal for every UAV and zone membership is NOT a hard constraint.
+- battery_norm: UAV battery_pct / 100. It is a row-constant per UAV. Because every UAV must be assigned exactly one user, it adds the same constant to every entry in a UAV's row and therefore has ZERO effect on the assignment result; set it to 0 (it is included only for schema completeness).
 
 Joint assignment: maximize sum_{i=0..3} S(i, u_i) over distinct legal users u_i in 0..24 using linear_sum_assignment. Scores are additive; this is exact for the score matrix, not necessarily for the non-additive environment.
 

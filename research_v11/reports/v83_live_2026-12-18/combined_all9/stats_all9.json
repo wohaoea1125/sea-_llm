@@ -1,0 +1,344 @@
+{
+  "raw_t8_llm_score_minus_t6_human_score": {
+    "mean": 0.5114954884378942,
+    "ci95_low": -0.29366413709258704,
+    "ci95_high": 1.3464689661083151,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.06358385677859035,
+      1.0494930567026322
+    ],
+    "positive_pair_rate": 0.4861111111111111,
+    "win_states": 35,
+    "loss_states": 26
+  },
+  "raw_t8_llm_score_minus_t7_search_score": {
+    "mean": 0.42655539829712147,
+    "ci95_low": -0.3936001151768743,
+    "ci95_high": 1.183486016919057,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.24442327756170526,
+      1.0905665305727856
+    ],
+    "positive_pair_rate": 0.5555555555555556,
+    "win_states": 40,
+    "loss_states": 31
+  },
+  "raw_t8_llm_score_minus_real_llm": {
+    "mean": 1.6525527810759568,
+    "ci95_low": 0.9112809728855346,
+    "ci95_high": 2.3973587672718475,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.1736313839397374,
+      2.1600339247558926
+    ],
+    "positive_pair_rate": 0.6666666666666666,
+    "win_states": 48,
+    "loss_states": 24
+  },
+  "raw_t8_llm_score_minus_random_legal": {
+    "mean": 1.1673355488483512,
+    "ci95_low": 0.2997384203823851,
+    "ci95_high": 1.9910785704255611,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.2374435913963039,
+      2.0938217139624173
+    ],
+    "positive_pair_rate": 0.5833333333333334,
+    "win_states": 42,
+    "loss_states": 30
+  },
+  "raw_t8_llm_score_minus_mappo_sampled": {
+    "mean": 1.41018704679495,
+    "ci95_low": 0.6650180407413843,
+    "ci95_high": 2.0188508837473647,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.594691273959727,
+      2.1134638857929264
+    ],
+    "positive_pair_rate": 0.6805555555555556,
+    "win_states": 49,
+    "loss_states": 23
+  },
+  "raw_t8_llm_score_minus_heuristic": {
+    "mean": 1.0802951080400243,
+    "ci95_low": 0.44182883604411616,
+    "ci95_high": 1.740429068631557,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.5100360331234435,
+      1.6114505641974843
+    ],
+    "positive_pair_rate": 0.6388888888888888,
+    "win_states": 46,
+    "loss_states": 26
+  },
+  "raw_t8_llm_score_minus_zone_soft": {
+    "mean": 1.186354363482871,
+    "ci95_low": 0.39036814844480255,
+    "ci95_high": 2.039006126548889,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.4897315317570317,
+      1.9392994594178683
+    ],
+    "positive_pair_rate": 0.5694444444444444,
+    "win_states": 41,
+    "loss_states": 31
+  },
+  "raw_t8_llm_score_minus_mappo_greedy": {
+    "mean": 3.651349911759571,
+    "ci95_low": 2.29900570945829,
+    "ci95_high": 4.9672560459375665,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      2.713107699551058,
+      4.402511919767109
+    ],
+    "positive_pair_rate": 0.8194444444444444,
+    "win_states": 59,
+    "loss_states": 13
+  },
+  "raw_t8_llm_score_minus_t8_static": {
+    "mean": 0.0,
+    "ci95_low": 0.0,
+    "ci95_high": 0.0,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.0,
+      0.0
+    ],
+    "positive_pair_rate": 0.0,
+    "win_states": 0,
+    "loss_states": 0
+  },
+  "raw_t6_human_score_minus_t7_search_score": {
+    "mean": -0.08494009014077264,
+    "ci95_low": -0.9608656972994,
+    "ci95_high": 0.7725969014012143,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.837109015352272,
+      0.8439233174056885
+    ],
+    "positive_pair_rate": 0.5277777777777778,
+    "win_states": 38,
+    "loss_states": 33
+  },
+  "raw_t7_search_score_minus_t6_human_score": {
+    "mean": 0.08494009014077264,
+    "ci95_low": -0.7693641734321921,
+    "ci95_high": 0.9197524281006013,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.8855883830573877,
+      0.8475968180621982
+    ],
+    "positive_pair_rate": 0.4583333333333333,
+    "win_states": 33,
+    "loss_states": 38
+  },
+  "gate_net_t8_llm_score_minus_t6_human_score": {
+    "mean": 0.5421259324775242,
+    "ci95_low": -0.1149885046449469,
+    "ci95_high": 1.2356281024603504,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.12191960863393916,
+      1.0334018904422893
+    ],
+    "positive_pair_rate": 0.3611111111111111,
+    "win_states": 26,
+    "loss_states": 18
+  },
+  "gate_net_t8_llm_score_minus_t7_search_score": {
+    "mean": 0.4040187811256328,
+    "ci95_low": -0.2762572554621513,
+    "ci95_high": 1.0520077370105398,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.2069486102476109,
+      1.0261329028094206
+    ],
+    "positive_pair_rate": 0.4305555555555556,
+    "win_states": 31,
+    "loss_states": 27
+  },
+  "gate_net_t8_llm_score_minus_real_llm": {
+    "mean": 1.4367557127868096,
+    "ci95_low": 0.9653519395871191,
+    "ci95_high": 1.9117934617399222,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.1661750358593257,
+      1.7189651601473621
+    ],
+    "positive_pair_rate": 0.5138888888888888,
+    "win_states": 37,
+    "loss_states": 20
+  },
+  "gate_net_t8_llm_score_minus_random_legal": {
+    "mean": 0.8081542375358978,
+    "ci95_low": 0.0408367362689196,
+    "ci95_high": 1.5838589604166187,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.11454218581507263,
+      1.7058993124104345
+    ],
+    "positive_pair_rate": 0.4166666666666667,
+    "win_states": 30,
+    "loss_states": 28
+  },
+  "gate_net_t8_llm_score_minus_mappo_sampled": {
+    "mean": 1.1388250100788428,
+    "ci95_low": 0.5621633809210104,
+    "ci95_high": 1.707961870278155,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.6192783741706203,
+      1.6293995414601514
+    ],
+    "positive_pair_rate": 0.4722222222222222,
+    "win_states": 34,
+    "loss_states": 21
+  },
+  "gate_net_t8_llm_score_minus_heuristic": {
+    "mean": 1.1204670007971513,
+    "ci95_low": 0.4220503899172349,
+    "ci95_high": 1.7996907855457602,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.19220683186752444,
+      1.9017150285727926
+    ],
+    "positive_pair_rate": 0.4583333333333333,
+    "win_states": 33,
+    "loss_states": 23
+  },
+  "gate_net_t8_llm_score_minus_zone_soft": {
+    "mean": 1.2073950727199327,
+    "ci95_low": 0.36759237095751673,
+    "ci95_high": 2.1051304178691788,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.630779091406827,
+      1.7960761394596696
+    ],
+    "positive_pair_rate": 0.5138888888888888,
+    "win_states": 37,
+    "loss_states": 19
+  },
+  "gate_net_t8_llm_score_minus_mappo_greedy": {
+    "mean": 3.3337347559109856,
+    "ci95_low": 2.0977756568797115,
+    "ci95_high": 4.44206364743583,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      2.637695424884768,
+      3.940581808160374
+    ],
+    "positive_pair_rate": 0.5833333333333334,
+    "win_states": 42,
+    "loss_states": 8
+  },
+  "gate_net_t8_llm_score_minus_t8_static": {
+    "mean": 0.0,
+    "ci95_low": 0.0,
+    "ci95_high": 0.0,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      0.0,
+      0.0
+    ],
+    "positive_pair_rate": 0.0,
+    "win_states": 0,
+    "loss_states": 0
+  },
+  "gate_net_t6_human_score_minus_t7_search_score": {
+    "mean": -0.13810715135189133,
+    "ci95_low": -0.694399588303232,
+    "ci95_high": 0.430624891778191,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.6843483892205463,
+      0.43922199544464485
+    ],
+    "positive_pair_rate": 0.375,
+    "win_states": 27,
+    "loss_states": 30
+  },
+  "gate_net_t7_search_score_minus_t6_human_score": {
+    "mean": 0.13810715135189133,
+    "ci95_low": -0.4474719747959671,
+    "ci95_high": 0.692561697404975,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -0.4544659903892991,
+      0.6980714409585899
+    ],
+    "positive_pair_rate": 0.4166666666666667,
+    "win_states": 30,
+    "loss_states": 27
+  },
+  "_meta": {
+    "source_t8_result": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v83_live_2026-12-18\\t8_real_result.json",
+    "policy_sha256": "319f736354991aceba8a5efac21533865ec77783a43a2ba5bf3d5980d446bc65",
+    "t8_api_calls": 1,
+    "t8_cost_cny": 0.00061035,
+    "rule_activation": {
+      "n_states": 72,
+      "steps_left_values": [
+        40,
+        80
+      ],
+      "jammer_power_values": [
+        0.0,
+        0.75
+      ],
+      "rule1_fires_states": 0,
+      "rule2_fires_states": 0,
+      "any_rule_active_states": 0,
+      "t8_vs_t8_static_uids_identical_states": 72,
+      "note": "Rule 2 uses strict >0.75 while observed jammer power is exactly 0.75, so inactive; rule 1 needs steps_left<=20 while dev states have steps_left 80 or 40, so inactive. T8 == T8-static on all 72 dev states."
+    },
+    "unique_oracle": {
+      "n_states": 72,
+      "n_t8_strict_best": 9,
+      "n_t8_unique_positive": 9,
+      "rate_t8_unique_positive_over_72": 0.125,
+      "mean_t8_delta_g_on_unique_positive": 3.984351535168863,
+      "mean_gain_vs_best_nonllm_on_unique_positive": 0.9361531367728089,
+      "mean_t8_minus_best_nonllm_all72": -2.5110338538043293,
+      "median_t8_minus_best_nonllm_all72": -1.8728487614669267,
+      "n_states_t8_better_than_best_nonllm": 9,
+      "note": "Post-hoc oracle diagnostic over T1/T2/T3/T4/T6/T7 on the same 72 dev states; not deployable performance."
+    }
+  }
+}

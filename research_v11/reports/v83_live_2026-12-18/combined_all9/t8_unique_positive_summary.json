@@ -1,0 +1,12 @@
+{
+  "n_states": 72,
+  "n_t8_strict_best": 9,
+  "n_t8_unique_positive": 9,
+  "rate_t8_unique_positive_over_72": 0.125,
+  "mean_t8_delta_g_on_unique_positive": 3.984351535168863,
+  "mean_gain_vs_best_nonllm_on_unique_positive": 0.9361531367728089,
+  "mean_t8_minus_best_nonllm_all72": -2.5110338538043293,
+  "median_t8_minus_best_nonllm_all72": -1.8728487614669267,
+  "n_states_t8_better_than_best_nonllm": 9,
+  "note": "Post-hoc oracle diagnostic over T1/T2/T3/T4/T6/T7 on the same 72 dev states; not deployable performance."
+}

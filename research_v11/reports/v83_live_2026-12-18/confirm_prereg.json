@@ -1,0 +1,55 @@
+{
+  "recorded_at_utc+8": "2026-12-18T17:10:08+08:00",
+  "stage": "v83-Live independent confirmation (zero new API)",
+  "status": "written before independent confirmation evaluation; T8 policy already frozen from dev evaluation, not modified",
+  "candidate_teachers": [
+    "T8_real_llm_score_frozen",
+    "T6_human_score",
+    "T7_search_score",
+    "T2_random_legal",
+    "T1_mappo_sampled",
+    "T0_mappo_greedy"
+  ],
+  "independent_state_set": {
+    "student_runs": "v81_DeployGate_seed0/1/2 (independent runs not used in v82/v83 dev 72-state selection)",
+    "checkpoints": [
+      100,
+      200,
+      400
+    ],
+    "new_scene_seeds": [
+      97001,
+      97003,
+      97006,
+      97008,
+      97011,
+      97013,
+      97016,
+      97018
+    ],
+    "gate_steps": "alternating 1,41 (4 each); 72 states total",
+    "state_idx_range": [
+      6001,
+      6072
+    ],
+    "early_checkpoints_note": "ep0/10/50 checkpoints were not saved by existing training runs; no new training is started during confirmation; ep100/200/400 are used."
+  },
+  "primary_metric": "DeployGate net delta-G per request (deployment-consistent, H=10, same CRN/3-pair protocol)",
+  "minimal_meaningful_gain": 0.25,
+  "primary_go_criteria": {
+    "comparator": "strongest non-LLM teacher among T6, T7, T2, T1 by mean DeployGate net delta-G on confirmation set",
+    "point_estimate_gain_min": 0.25,
+    "paired_95ci_lower_bound_min": 0.0,
+    "student_run_positive_rule": "positive paired difference (T8 minus strongest control) in at least 2 of 3 student runs"
+  },
+  "alternative_go_criteria_if_gain_near": "If T8 point estimate is >= strongest non-LLM control and < +0.25 gain, may enter short MAPPO training only if BOTH (a) SSR mean >= strongest non-LLM + 0.02 M-suts/s and (b) P10 >= strongest non-LLM + 0.50 and worst-state not worse than strongest non-LLM by > 1.0.",
+  "physical_and_safety_guardrails": {
+    "legality_rate": 1.0,
+    "delta_ssr_vs_T0_min": -0.01,
+    "delta_delay_vs_T0_max_s": 0.025,
+    "delta_end_backlog_vs_T0_max_mb": -0.5,
+    "delta_ecomp_vs_T0_max_j": 60.0,
+    "negative_tail_p10_min": -1.0
+  },
+  "post_confirmation_action": "If GO: submit 200-episode MAPPO short-training plan (A Vanilla, C T6+DeployGate, D T7+DeployGate, E T8+DeployGate; then Random+DG and T8 unconditional distillation) with wall-clock estimate; do NOT start training without reporting plan. If NO-GO: pause long training, no repeated LLM calls or prompt search."
+}

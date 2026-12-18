@@ -1,0 +1,20 @@
+{
+  "t7_search_score_minus_t6_human_score_r1_2_tune": {
+    "mean": 0.6307153611111113,
+    "ci95_low": -0.743497101388889,
+    "ci95_high": 1.9377529829861107,
+    "n_clusters": 18
+  },
+  "t8_llm_score_minus_t6_human_score_r1_2_tune": {
+    "mean": 0.05678156944444441,
+    "ci95_low": -0.940850428125,
+    "ci95_high": 1.175280067361111,
+    "n_clusters": 18
+  },
+  "t8_llm_score_minus_t7_search_score_r1_2_tune": {
+    "mean": -0.5739337916666669,
+    "ci95_low": -1.6702901576388889,
+    "ci95_high": 0.5832858364583321,
+    "n_clusters": 18
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "n_states": 72,
+  "steps_left_values": [
+    40,
+    80
+  ],
+  "step_values": [
+    0,
+    40
+  ],
+  "jammer_power_values": [
+    0.0,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "rule1_fires_states": 0,
+  "rule2_fires_states": 9,
+  "any_rule_active_states": 9,
+  "t8_vs_t8_static_uids_identical_states": 70
+}

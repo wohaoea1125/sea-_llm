@@ -1,0 +1,35 @@
+{
+  "strongest_non_llm_control": "t6_human_score",
+  "t8_gate_net": 3.0986912567083253,
+  "strongest_control_gate_net": 3.0373105919115235,
+  "gain_vs_strongest": 0.06138066479680182,
+  "paired_gate_ci95": [
+    -0.6016317006155716,
+    0.5877580994435131
+  ],
+  "student_run_boot_ci95": [
+    -0.5708162464666006,
+    0.5896082747935905
+  ],
+  "per_student_run_t8_minus_strongest": {
+    "0": 0.1653499660634168,
+    "1": 0.5896082747935907,
+    "2": -0.5708162464666007
+  },
+  "positive_student_runs": 2,
+  "guardrails": {
+    "legality_rate_ok": true,
+    "delta_ssr_vs_T0_ok": false,
+    "delta_delay_vs_T0_ok": true,
+    "delta_end_backlog_vs_T0_ok": true,
+    "delta_ecomp_vs_T0_ok": true,
+    "p10_ok": true
+  },
+  "guardrails_all_ok": false,
+  "primary_go": false,
+  "alternative_go": false,
+  "ssr_advantage_vs_strongest": -0.01284094172149443,
+  "p10_advantage_vs_strongest": 0.5077687492261834,
+  "worst_state_gap_strongest_minus_t8": 0.8691956726073746,
+  "decision": "NO-GO"
+}

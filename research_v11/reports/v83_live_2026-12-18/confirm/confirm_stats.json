@@ -1,0 +1,170 @@
+{
+  "raw_t8_llm_score_minus_mappo_greedy": {
+    "mean": 3.6846153168094316,
+    "ci95_low": 1.9999113971325515,
+    "ci95_high": 5.513584902965212,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      3.368424317798067,
+      4.275824662948562
+    ],
+    "positive_pair_rate": 0.6805555555555556,
+    "win_states": 49,
+    "loss_states": 23
+  },
+  "raw_t8_llm_score_minus_mappo_sampled": {
+    "mean": 2.598703184167835,
+    "ci95_low": 1.3989481809678261,
+    "ci95_high": 3.8347062093567765,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      2.4841733986110195,
+      2.666649845184323
+    ],
+    "positive_pair_rate": 0.7083333333333334,
+    "win_states": 51,
+    "loss_states": 21
+  },
+  "raw_t8_llm_score_minus_random_legal": {
+    "mean": 1.2919746833055752,
+    "ci95_low": 0.739107606322472,
+    "ci95_high": 1.9190504172481428,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      0.6203544181820608,
+      1.9762923189891768
+    ],
+    "positive_pair_rate": 0.625,
+    "win_states": 45,
+    "loss_states": 27
+  },
+  "raw_t8_llm_score_minus_t6_human_score": {
+    "mean": 0.4247412034545862,
+    "ci95_low": -0.025243038167415865,
+    "ci95_high": 0.7856683725166095,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      0.23640838018291246,
+      0.7753189987317423
+    ],
+    "positive_pair_rate": 0.4027777777777778,
+    "win_states": 29,
+    "loss_states": 27
+  },
+  "raw_t8_llm_score_minus_t7_search_score": {
+    "mean": 0.8668479916868025,
+    "ci95_low": -0.14517897010006528,
+    "ci95_high": 1.783861768031095,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      0.12864320874198557,
+      1.3723171787964354
+    ],
+    "positive_pair_rate": 0.6666666666666666,
+    "win_states": 48,
+    "loss_states": 24
+  },
+  "raw_t8_llm_score_minus_t8_static": {
+    "mean": -0.004441945151014182,
+    "ci95_low": -0.011380479242979337,
+    "ci95_high": 0.0,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      -0.010407801137947731,
+      0.0
+    ],
+    "positive_pair_rate": 0.0,
+    "win_states": 0,
+    "loss_states": 2
+  },
+  "gate_net_t8_llm_score_minus_mappo_greedy": {
+    "mean": 3.0986912567083253,
+    "ci95_low": 1.0220978337899556,
+    "ci95_high": 5.294099076412504,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      2.294976355730693,
+      3.838676361803392
+    ],
+    "positive_pair_rate": 0.5,
+    "win_states": 36,
+    "loss_states": 15
+  },
+  "gate_net_t8_llm_score_minus_mappo_sampled": {
+    "mean": 1.4073511121427988,
+    "ci95_low": 0.2766552877071838,
+    "ci95_high": 2.6094700497575474,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      1.0927562302153238,
+      1.9517796166589427
+    ],
+    "positive_pair_rate": 0.5,
+    "win_states": 36,
+    "loss_states": 23
+  },
+  "gate_net_t8_llm_score_minus_random_legal": {
+    "mean": 0.645960052308022,
+    "ci95_low": -0.31798382207128245,
+    "ci95_high": 1.6349407454608396,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      -0.5412891236779688,
+      1.5803350835600678
+    ],
+    "positive_pair_rate": 0.4722222222222222,
+    "win_states": 34,
+    "loss_states": 22
+  },
+  "gate_net_t8_llm_score_minus_t6_human_score": {
+    "mean": 0.06138066479680234,
+    "ci95_low": -0.6016317006155716,
+    "ci95_high": 0.5877580994435131,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      -0.5708162464666006,
+      0.5896082747935905
+    ],
+    "positive_pair_rate": 0.3055555555555556,
+    "win_states": 22,
+    "loss_states": 21
+  },
+  "gate_net_t8_llm_score_minus_t7_search_score": {
+    "mean": 0.2891663233291671,
+    "ci95_low": -0.5147028101047677,
+    "ci95_high": 1.0834231097944709,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      -0.3688835965444685,
+      0.905344016725626
+    ],
+    "positive_pair_rate": 0.4861111111111111,
+    "win_states": 35,
+    "loss_states": 23
+  },
+  "gate_net_t8_llm_score_minus_t8_static": {
+    "mean": 0.02489658206745858,
+    "ci95_low": -0.002918034315094816,
+    "ci95_high": 0.07760778051747055,
+    "n_clusters": 9,
+    "cluster": "train_seed+ckpt_ep",
+    "student_run_boot_ci": [
+      -0.002918034315094816,
+      0.07760778051747055
+    ],
+    "positive_pair_rate": 0.013888888888888888,
+    "win_states": 1,
+    "loss_states": 1
+  }
+}

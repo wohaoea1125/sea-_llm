@@ -1,0 +1,105 @@
+{
+  "real": true,
+  "mock": false,
+  "authorized_run": "v83_live_2026-12-18_owner_authorized_T8",
+  "frozen": true,
+  "ok": true,
+  "frozen_at_utc+8": "2026-12-18T17:04:41+08:00",
+  "model_requested": "qwen-flash-2025-07-28",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "n_api_calls": 1,
+  "max_calls": 3,
+  "prompt_sha256": "f133665a95dee1eee141ec45b50807332a2c43962085462117bc36d930259847",
+  "schema_sha256": "0bd67536d6bdeb680a1064fa6e85fc712b1e23d5988cf37f9a3534a950dd764e",
+  "prompt_chars": 4601,
+  "estimated_prompt_tokens_local": 1191,
+  "total_prompt_tokens_actual": 1209,
+  "total_completion_tokens_actual": 286,
+  "total_cost_cny": 0.00061035,
+  "total_cost_usd": 0.00017485,
+  "attempts": [
+    {
+      "attempt": 1,
+      "request_start_time_utc+8": "2026-12-18T17:04:36+08:00",
+      "model_requested": "qwen-flash-2025-07-28",
+      "model_actual": "qwen-flash-2025-07-28",
+      "response_time_utc+8": "2026-12-18T17:04:41+08:00",
+      "latency_ms": 5112.0,
+      "prompt_tokens": 1209,
+      "completion_tokens": 286,
+      "cost_cny": 0.00061035,
+      "cost_usd": 0.00017485,
+      "raw_response": "{\n  \"weights\": {\n    \"backlog_norm\": 1.2,\n    \"urgency_norm\": 1.1,\n    \"closeness_norm\": 0.8,\n    \"ssr_proxy_norm\": 1.5,\n    \"eve_safety_norm\": 1.3,\n    \"jammer_safety_norm\": 1.4,\n    \"unblocked_norm\": 0.6,\n    \"sea_flag\": 0.3,\n    \"zone_bonus\": 0.2,\n    \"battery_norm\": 0.0\n  },\n  \"rules\": [\n    {\n      \"when\": {\n        \"steps_left_lte\": 20\n      },\n      \"adjust\": {\n        \"urgency_norm\": 0.3\n      }\n    },\n    {\n      \"when\": {\n        \"jammer_power_gt\": 0.75\n      },\n      \"adjust\": {\n        \"jammer_safety_norm\": 0.4\n      }\n    }\n  ],\n  \"rationale\": \"Prioritizes high backlog and urgency early, with strong emphasis on secrecy (SSR proxy, Eve/jammer safety). Closeness and unblocked links support efficiency. Zone bonus encourages spatial fairness. Late-stage urgency boost prevents backlog accumulation. Jammer-active state increases jammer safety weight to avoid interference. Battery has no effect on assignment.\"\n}",
+      "parse_validation_reason": "ok",
+      "parsed_policy": {
+        "weights": {
+          "backlog_norm": 1.2,
+          "urgency_norm": 1.1,
+          "closeness_norm": 0.8,
+          "ssr_proxy_norm": 1.5,
+          "eve_safety_norm": 1.3,
+          "jammer_safety_norm": 1.4,
+          "unblocked_norm": 0.6,
+          "sea_flag": 0.3,
+          "zone_bonus": 0.2,
+          "battery_norm": 0.0
+        },
+        "rules": [
+          {
+            "when": {
+              "steps_left_lte": 20
+            },
+            "adjust": {
+              "urgency_norm": 0.3
+            }
+          },
+          {
+            "when": {
+              "jammer_power_gt": 0.75
+            },
+            "adjust": {
+              "jammer_safety_norm": 0.4
+            }
+          }
+        ],
+        "rationale": "Prioritizes high backlog and urgency early, with strong emphasis on secrecy (SSR proxy, Eve/jammer safety). Closeness and unblocked links support efficiency. Zone bonus encourages spatial fairness. Late-stage urgency boost prevents backlog accumulation. Jammer-active state increases jammer safety weight to avoid interference. Battery has no effect on assignment."
+      }
+    }
+  ],
+  "final_raw_response": "{\n  \"weights\": {\n    \"backlog_norm\": 1.2,\n    \"urgency_norm\": 1.1,\n    \"closeness_norm\": 0.8,\n    \"ssr_proxy_norm\": 1.5,\n    \"eve_safety_norm\": 1.3,\n    \"jammer_safety_norm\": 1.4,\n    \"unblocked_norm\": 0.6,\n    \"sea_flag\": 0.3,\n    \"zone_bonus\": 0.2,\n    \"battery_norm\": 0.0\n  },\n  \"rules\": [\n    {\n      \"when\": {\n        \"steps_left_lte\": 20\n      },\n      \"adjust\": {\n        \"urgency_norm\": 0.3\n      }\n    },\n    {\n      \"when\": {\n        \"jammer_power_gt\": 0.75\n      },\n      \"adjust\": {\n        \"jammer_safety_norm\": 0.4\n      }\n    }\n  ],\n  \"rationale\": \"Prioritizes high backlog and urgency early, with strong emphasis on secrecy (SSR proxy, Eve/jammer safety). Closeness and unblocked links support efficiency. Zone bonus encourages spatial fairness. Late-stage urgency boost prevents backlog accumulation. Jammer-active state increases jammer safety weight to avoid interference. Battery has no effect on assignment.\"\n}",
+  "policy": {
+    "weights": {
+      "backlog_norm": 1.2,
+      "urgency_norm": 1.1,
+      "closeness_norm": 0.8,
+      "ssr_proxy_norm": 1.5,
+      "eve_safety_norm": 1.3,
+      "jammer_safety_norm": 1.4,
+      "unblocked_norm": 0.6,
+      "sea_flag": 0.3,
+      "zone_bonus": 0.2,
+      "battery_norm": 0.0
+    },
+    "rules": [
+      {
+        "when": {
+          "steps_left_lte": 20
+        },
+        "adjust": {
+          "urgency_norm": 0.3
+        }
+      },
+      {
+        "when": {
+          "jammer_power_gt": 0.75
+        },
+        "adjust": {
+          "jammer_safety_norm": 0.4
+        }
+      }
+    ],
+    "rationale": "Prioritizes high backlog and urgency early, with strong emphasis on secrecy (SSR proxy, Eve/jammer safety). Closeness and unblocked links support efficiency. Zone bonus encourages spatial fairness. Late-stage urgency boost prevents backlog accumulation. Jammer-active state increases jammer safety weight to avoid interference. Battery has no effect on assignment."
+  },
+  "policy_canonical_sha256": "319f736354991aceba8a5efac21533865ec77783a43a2ba5bf3d5980d446bc65",
+  "note": "Authored/authorized one-shot T8 generation. Frozen immediately upon first schema/whitelist-valid policy; no reward-based retry or reselection."
+}

@@ -1,0 +1,25 @@
+{
+  "enabled": true,
+  "owner_authorized": true,
+  "authorized_run": "v83_live_2026-12-18_owner_authorized_T8",
+  "model": "qwen-flash-2025-07-28",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "planned_requests": 1,
+  "max_requests_with_parse_retries": 3,
+  "max_prompt_tokens_per_call": 6000,
+  "max_completion_tokens_per_call": 600,
+  "max_cost_cny": 0.01,
+  "max_cost_usd": 0.003,
+  "pricing_cny_per_million_input_output": [
+    0.15,
+    1.5
+  ],
+  "pricing_usd_per_million_input_output": [
+    0.05,
+    0.4
+  ],
+  "api_key_source": "D:/LLM_MAPPO-main/.env LLM_API_KEY (runtime only; never stored)",
+  "estimated_prompt_tokens_local": 1191,
+  "prompt_sha256": "f133665a95dee1eee141ec45b50807332a2c43962085462117bc36d930259847",
+  "schema_sha256": "0bd67536d6bdeb680a1064fa6e85fc712b1e23d5988cf37f9a3534a950dd764e"
+}

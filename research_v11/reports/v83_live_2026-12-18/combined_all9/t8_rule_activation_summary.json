@@ -1,0 +1,16 @@
+{
+  "n_states": 72,
+  "steps_left_values": [
+    40,
+    80
+  ],
+  "jammer_power_values": [
+    0.0,
+    0.75
+  ],
+  "rule1_fires_states": 0,
+  "rule2_fires_states": 0,
+  "any_rule_active_states": 0,
+  "t8_vs_t8_static_uids_identical_states": 72,
+  "note": "Rule 2 uses strict >0.75 while observed jammer power is exactly 0.75, so inactive; rule 1 needs steps_left<=20 while dev states have steps_left 80 or 40, so inactive. T8 == T8-static on all 72 dev states."
+}

@@ -100,6 +100,7 @@ def main() -> int:
         ("real_llm", "heuristic"), ("real_llm", "zone_soft"), ("real_llm", "random_legal"),
         ("real_llm", "mappo_sampled"), ("real_llm", "mappo_greedy"),
         ("t6_human_score", "t7_search_score"),
+        ("t7_search_score", "t6_human_score"),
         ("t6_human_score", "heuristic"), ("t6_human_score", "zone_soft"), ("t6_human_score", "random_legal"),
         ("t6_human_score", "mappo_sampled"), ("t6_human_score", "real_llm"), ("t6_human_score", "mappo_greedy"),
         ("t7_search_score", "heuristic"), ("t7_search_score", "zone_soft"), ("t7_search_score", "random_legal"),
