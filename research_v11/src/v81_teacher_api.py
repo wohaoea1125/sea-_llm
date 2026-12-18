@@ -171,7 +171,13 @@ class V81LLMTeacher:
                 )
                 if self.budget.get("response_format_json_object", True):
                     kwargs["response_format"] = {"type": "json_object"}
-                resp = self.client.chat.completions.create(**kwargs)
+                try:
+                    resp = self.client.chat.completions.create(**kwargs)
+                except Exception as e:
+                    # Count the attempted call conservatively for the budget guard.
+                    self.calls += 1
+                    last_raw = f"API_ERROR: {type(e).__name__}: {str(e)[:200]}"
+                    continue
                 content = resp.choices[0].message.content or ""
                 usage = resp.usage
             self.calls += 1

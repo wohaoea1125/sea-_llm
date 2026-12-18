@@ -1,0 +1,217 @@
+{
+  "raw_real_llm_minus_heuristic": {
+    "mean": -0.5722576730359324,
+    "ci95_low": -1.492554195874393,
+    "ci95_high": 0.3666503284769012,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -1.2597758428387824,
+      0.2175800715657298
+    ],
+    "positive_pair_rate": 0.5
+  },
+  "raw_real_llm_minus_zone_soft": {
+    "mean": -0.4661984175930859,
+    "ci95_low": -1.328082136660725,
+    "ci95_high": 0.4239161316389341,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -1.212219890998538,
+      0.3133223167949968
+    ],
+    "positive_pair_rate": 0.3611111111111111
+  },
+  "raw_real_llm_minus_random_legal": {
+    "mean": -0.4852172322276054,
+    "ci95_low": -1.5426555152012857,
+    "ci95_high": 0.5767746087142688,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -1.5549966129311181,
+      0.7168850929191115
+    ],
+    "positive_pair_rate": 0.4166666666666667
+  },
+  "raw_real_llm_minus_mappo_sampled": {
+    "mean": -0.24236573428100694,
+    "ci95_low": -0.9934994769000697,
+    "ci95_high": 0.5667051529298727,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      -1.1433478794243008,
+      0.6064076937280033
+    ],
+    "positive_pair_rate": 0.4861111111111111
+  },
+  "raw_real_llm_minus_mappo_greedy": {
+    "mean": 1.9987971306836145,
+    "ci95_low": 0.7116394681533286,
+    "ci95_high": 3.314692865752093,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.020740474805476,
+      2.9729629609490322
+    ],
+    "positive_pair_rate": 0.5972222222222222
+  },
+  "raw_mappo_sampled_minus_mappo_greedy": {
+    "mean": 2.241162864964622,
+    "ci95_low": 1.0583568486462736,
+    "ci95_high": 3.362011415134958,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.9986397517684356,
+      2.448999435497814
+    ],
+    "positive_pair_rate": 0.625
+  },
+  "raw_random_legal_minus_mappo_greedy": {
+    "mean": 2.4840143629112195,
+    "ci95_low": 1.2707119369519886,
+    "ci95_high": 3.8075658440901172,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.8093202344539239,
+      3.20056447326374
+    ],
+    "positive_pair_rate": 0.6666666666666666
+  },
+  "raw_heuristic_minus_mappo_greedy": {
+    "mean": 2.5710548037195466,
+    "ci95_low": 1.268934434050902,
+    "ci95_high": 4.028773445137016,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.5336528902528843,
+      3.632196725380186
+    ],
+    "positive_pair_rate": 0.6805555555555556
+  },
+  "raw_zone_soft_minus_mappo_greedy": {
+    "mean": 2.4649955482766988,
+    "ci95_low": 1.2966695184857364,
+    "ci95_high": 3.6442004658951066,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep",
+    "model_run_boot_ci": [
+      1.9805525826132113,
+      3.047428919727169
+    ],
+    "positive_pair_rate": 0.75
+  },
+  "gate_net_real_llm_minus_heuristic": {
+    "mean": -0.31628871198965824,
+    "ci95_low": -1.134484503909522,
+    "ci95_high": 0.4550608319968966,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_real_llm_minus_zone_soft": {
+    "mean": -0.22936064006687676,
+    "ci95_low": -1.1456694917613415,
+    "ci95_high": 0.6820859164186827,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_real_llm_minus_random_legal": {
+    "mean": -0.6286014752509117,
+    "ci95_low": -1.4823795910915607,
+    "ci95_high": 0.15002374974112295,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_real_llm_minus_mappo_sampled": {
+    "mean": -0.2979307027079668,
+    "ci95_low": -0.8947819669194486,
+    "ci95_high": 0.21577428745566876,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_mappo_sampled_minus_mappo_greedy": {
+    "mean": 2.1949097458321427,
+    "ci95_low": 1.1857544918263718,
+    "ci95_high": 3.243032076857855,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_random_legal_minus_mappo_greedy": {
+    "mean": 2.525580518375088,
+    "ci95_low": 1.3047096002001506,
+    "ci95_high": 3.7962021371562726,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_heuristic_minus_mappo_greedy": {
+    "mean": 2.2132677551138342,
+    "ci95_low": 0.916356493504088,
+    "ci95_high": 3.6291858933293053,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_net_zone_soft_minus_mappo_greedy": {
+    "mean": 2.126339683191052,
+    "ci95_low": 0.9210042316230157,
+    "ci95_high": 3.334619485452813,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_orig_real_llm_minus_heuristic": {
+    "mean": -0.17499834070121925,
+    "ci95_low": -1.154243206896033,
+    "ci95_high": 0.790305163297204,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_orig_real_llm_minus_zone_soft": {
+    "mean": 0.16506818946126228,
+    "ci95_low": -0.9572550928984019,
+    "ci95_high": 1.3021966426973812,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_orig_real_llm_minus_random_legal": {
+    "mean": -0.0779237767481944,
+    "ci95_low": -0.8818023660346103,
+    "ci95_high": 0.7245219255393262,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "gate_orig_real_llm_minus_mappo_sampled": {
+    "mean": 1.6111977675506932,
+    "ci95_low": 0.6597416836455194,
+    "ci95_high": 2.6371703715708286,
+    "n_clusters": 18,
+    "cluster": "arm+train_seed+ckpt_ep"
+  },
+  "api": {
+    "n_states": 72,
+    "n_final_ok": 72,
+    "final_ok_rate": 1.0,
+    "n_first_attempt_ok": 68,
+    "first_attempt_ok_rate": 0.9444444444444444,
+    "n_calls_total": 76,
+    "n_api_errors": 4,
+    "n_parse_failures": 0,
+    "cost_cny_total": 0.039936749999986,
+    "cost_usd_total": 0.012989150000000001,
+    "prompt_tokens_total": 233935,
+    "completion_tokens_total": 3231,
+    "latency_ms_mean": 972.6157916666665,
+    "latency_ms_median": 739.5054000000023,
+    "latency_ms_p95": 2478.3708900000015,
+    "model_actuals": [
+      "qwen-flash-2025-07-28"
+    ],
+    "first_attempt_error_types": {
+      "RateLimitError": 4
+    }
+  }
+}

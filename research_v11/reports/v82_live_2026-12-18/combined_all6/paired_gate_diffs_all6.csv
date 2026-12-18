@@ -1,0 +1,9 @@
+kind,a,b,mean,ci95_low,ci95_high,n_clusters,cluster
+gate_net,real_llm,heuristic,-0.31628871198965824,-1.134484503909522,0.4550608319968966,18,arm+train_seed+ckpt_ep
+gate_net,real_llm,zone_soft,-0.22936064006687676,-1.1456694917613415,0.6820859164186827,18,arm+train_seed+ckpt_ep
+gate_net,real_llm,random_legal,-0.6286014752509117,-1.4823795910915607,0.15002374974112295,18,arm+train_seed+ckpt_ep
+gate_net,real_llm,mappo_sampled,-0.2979307027079668,-0.8947819669194486,0.21577428745566876,18,arm+train_seed+ckpt_ep
+gate_net,mappo_sampled,mappo_greedy,2.1949097458321427,1.1857544918263718,3.243032076857855,18,arm+train_seed+ckpt_ep
+gate_net,random_legal,mappo_greedy,2.525580518375088,1.3047096002001506,3.7962021371562726,18,arm+train_seed+ckpt_ep
+gate_net,heuristic,mappo_greedy,2.2132677551138342,0.916356493504088,3.6291858933293053,18,arm+train_seed+ckpt_ep
+gate_net,zone_soft,mappo_greedy,2.126339683191052,0.9210042316230157,3.334619485452813,18,arm+train_seed+ckpt_ep

@@ -1,0 +1,5 @@
+kind,a,b,mean,ci95_low,ci95_high,n_clusters,cluster
+gate_orig,real_llm,heuristic,-0.17499834070121925,-1.154243206896033,0.790305163297204,18,arm+train_seed+ckpt_ep
+gate_orig,real_llm,zone_soft,0.16506818946126228,-0.9572550928984019,1.3021966426973812,18,arm+train_seed+ckpt_ep
+gate_orig,real_llm,random_legal,-0.0779237767481944,-0.8818023660346103,0.7245219255393262,18,arm+train_seed+ckpt_ep
+gate_orig,real_llm,mappo_sampled,1.6111977675506932,0.6597416836455194,2.6371703715708286,18,arm+train_seed+ckpt_ep

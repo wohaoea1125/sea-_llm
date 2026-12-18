@@ -1,0 +1,23 @@
+{
+  "n_states": 72,
+  "n_final_ok": 72,
+  "final_ok_rate": 1.0,
+  "n_first_attempt_ok": 68,
+  "first_attempt_ok_rate": 0.9444444444444444,
+  "n_calls_total": 76,
+  "n_api_errors": 4,
+  "n_parse_failures": 0,
+  "cost_cny_total": 0.039936749999986,
+  "cost_usd_total": 0.012989150000000001,
+  "prompt_tokens_total": 233935,
+  "completion_tokens_total": 3231,
+  "latency_ms_mean": 972.6157916666665,
+  "latency_ms_median": 739.5054000000023,
+  "latency_ms_p95": 2478.3708900000015,
+  "model_actuals": [
+    "qwen-flash-2025-07-28"
+  ],
+  "first_attempt_error_types": {
+    "RateLimitError": 4
+  }
+}

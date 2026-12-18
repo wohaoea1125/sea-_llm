@@ -1,0 +1,16 @@
+{
+  "n_states": 72,
+  "n_ok": 72,
+  "ok_rate": 1.0,
+  "fallback_rate": 0.0,
+  "total_attempts": 76,
+  "prompt_tokens_total": 233935,
+  "completion_tokens_total": 3231,
+  "cost_cny_est_total": 0.03993674999999999,
+  "cost_usd_est_total": 0.012989150000000005,
+  "model_actuals": [
+    "qwen-flash-2025-07-28"
+  ],
+  "base_url_used": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "mock": false
+}
