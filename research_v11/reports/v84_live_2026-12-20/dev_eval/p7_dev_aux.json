@@ -1,0 +1,3363 @@
+{
+  "n_states": 72,
+  "rule_condition_trigger_states": 0,
+  "rule_condition_trigger_examples": [],
+  "uid_changed_vs_no_interaction_states": 5,
+  "uid_changed_vs_no_rule_states": 0,
+  "uid_changed_vs_static_states": 5,
+  "steps_left_values": [
+    40.0,
+    80.0
+  ],
+  "jammer_power_values": [
+    0.0,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "gen_ms_per_state": {
+    "p7_llm_physics": 25.728480683432686,
+    "p7_no_interaction": 25.731801986694336,
+    "p7_no_rule": 25.394734409120346,
+    "p7_static": 25.354954931471084
+  },
+  "feature_selected_percentile_mean": {
+    "backlog_norm": 0.4719444444444445,
+    "service_cost_norm": 0.30694444444444446,
+    "unblocked_norm": 1.0,
+    "sea_flag": 1.0,
+    "zone_bonus": 0.9101388888888889,
+    "battery_norm": NaN,
+    "legal_link_q_norm": 0.8690277777777777,
+    "eve_link_q_norm": 0.1326388888888889,
+    "secrecy_margin_norm": 0.9804166666666667,
+    "jammed_secrecy_capacity_norm": 0.9720833333333333,
+    "est_processed_norm": 0.5077777777777778,
+    "est_compute_energy_norm": 0.5502777777777779
+  },
+  "selection_mean": {
+    "sel_mean_dist_ue_uav_m": 196.05555555555554,
+    "sel_sea_fraction": 1.0,
+    "sel_blocked_fraction": 0.2222222222222222,
+    "jammer_power_ratio": 0.3229166666666667,
+    "jammer_current_channel_jammed": 1.2638888888888888,
+    "n_jammed_uavs": 0.5,
+    "n_legal_users": 25.0
+  },
+  "rule_triggers_by_state": [
+    {
+      "state_idx": 6001,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6002,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6003,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6004,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6005,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6006,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6007,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6008,
+      "train_seed": 0,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.75,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6009,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6010,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 1,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 1
+    },
+    {
+      "state_idx": 6011,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6012,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6013,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6014,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6015,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6016,
+      "train_seed": 0,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6017,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6018,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6019,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6020,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6021,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6022,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6023,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6024,
+      "train_seed": 0,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6025,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6026,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 1,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 1
+    },
+    {
+      "state_idx": 6027,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6028,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6029,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6030,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6031,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6032,
+      "train_seed": 1,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.75,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6033,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6034,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 1,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 1
+    },
+    {
+      "state_idx": 6035,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6036,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6037,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6038,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6039,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6040,
+      "train_seed": 1,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6041,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6042,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6043,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6044,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6045,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6046,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6047,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6048,
+      "train_seed": 1,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6049,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6050,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6051,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6052,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6053,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6054,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 1,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 1
+    },
+    {
+      "state_idx": 6055,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6056,
+      "train_seed": 2,
+      "ckpt_ep": 100,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.75,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 1,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 1
+    },
+    {
+      "state_idx": 6057,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6058,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6059,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6060,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6061,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6062,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6063,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6064,
+      "train_seed": 2,
+      "ckpt_ep": 200,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6065,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6066,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6067,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6068,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6069,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6070,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 1.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6071,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 80.0,
+      "jammer_power_ratio": 0.0,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 80.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    },
+    {
+      "state_idx": 6072,
+      "train_seed": 2,
+      "ckpt_ep": 400,
+      "steps_left": 40.0,
+      "jammer_power_ratio": 0.5,
+      "rule_triggered": false,
+      "detail": [
+        {
+          "condition": "steps_left_lte",
+          "threshold": 20.0,
+          "steps_left": 40.0,
+          "triggered": false
+        }
+      ],
+      "uid_changed_no_interaction": 0,
+      "uid_changed_no_rule": 0,
+      "uid_changed_static": 0
+    }
+  ],
+  "uids_by_state": [
+    {
+      "state_idx": 6001,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6002,
+      "full_uids": [
+        21,
+        19,
+        18,
+        14
+      ],
+      "no_interaction_uids": [
+        21,
+        19,
+        18,
+        14
+      ],
+      "no_rule_uids": [
+        21,
+        19,
+        18,
+        14
+      ],
+      "static_uids": [
+        21,
+        19,
+        18,
+        14
+      ]
+    },
+    {
+      "state_idx": 6003,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6004,
+      "full_uids": [
+        24,
+        21,
+        20,
+        16
+      ],
+      "no_interaction_uids": [
+        24,
+        21,
+        20,
+        16
+      ],
+      "no_rule_uids": [
+        24,
+        21,
+        20,
+        16
+      ],
+      "static_uids": [
+        24,
+        21,
+        20,
+        16
+      ]
+    },
+    {
+      "state_idx": 6005,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6006,
+      "full_uids": [
+        19,
+        21,
+        18,
+        20
+      ],
+      "no_interaction_uids": [
+        19,
+        21,
+        18,
+        20
+      ],
+      "no_rule_uids": [
+        19,
+        21,
+        18,
+        20
+      ],
+      "static_uids": [
+        19,
+        21,
+        18,
+        20
+      ]
+    },
+    {
+      "state_idx": 6007,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6008,
+      "full_uids": [
+        23,
+        14,
+        19,
+        22
+      ],
+      "no_interaction_uids": [
+        23,
+        14,
+        19,
+        22
+      ],
+      "no_rule_uids": [
+        23,
+        14,
+        19,
+        22
+      ],
+      "static_uids": [
+        23,
+        14,
+        19,
+        22
+      ]
+    },
+    {
+      "state_idx": 6009,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6010,
+      "full_uids": [
+        13,
+        20,
+        16,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        21
+      ],
+      "no_rule_uids": [
+        13,
+        20,
+        16,
+        21
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        21
+      ]
+    },
+    {
+      "state_idx": 6011,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6012,
+      "full_uids": [
+        16,
+        24,
+        20,
+        18
+      ],
+      "no_interaction_uids": [
+        16,
+        24,
+        20,
+        18
+      ],
+      "no_rule_uids": [
+        16,
+        24,
+        20,
+        18
+      ],
+      "static_uids": [
+        16,
+        24,
+        20,
+        18
+      ]
+    },
+    {
+      "state_idx": 6013,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6014,
+      "full_uids": [
+        21,
+        22,
+        19,
+        14
+      ],
+      "no_interaction_uids": [
+        21,
+        22,
+        19,
+        14
+      ],
+      "no_rule_uids": [
+        21,
+        22,
+        19,
+        14
+      ],
+      "static_uids": [
+        21,
+        22,
+        19,
+        14
+      ]
+    },
+    {
+      "state_idx": 6015,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6016,
+      "full_uids": [
+        23,
+        15,
+        14,
+        16
+      ],
+      "no_interaction_uids": [
+        23,
+        15,
+        14,
+        16
+      ],
+      "no_rule_uids": [
+        23,
+        15,
+        14,
+        16
+      ],
+      "static_uids": [
+        23,
+        15,
+        14,
+        16
+      ]
+    },
+    {
+      "state_idx": 6017,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6018,
+      "full_uids": [
+        22,
+        18,
+        15,
+        21
+      ],
+      "no_interaction_uids": [
+        22,
+        18,
+        15,
+        21
+      ],
+      "no_rule_uids": [
+        22,
+        18,
+        15,
+        21
+      ],
+      "static_uids": [
+        22,
+        18,
+        15,
+        21
+      ]
+    },
+    {
+      "state_idx": 6019,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6020,
+      "full_uids": [
+        16,
+        24,
+        23,
+        20
+      ],
+      "no_interaction_uids": [
+        16,
+        24,
+        23,
+        20
+      ],
+      "no_rule_uids": [
+        16,
+        24,
+        23,
+        20
+      ],
+      "static_uids": [
+        16,
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "state_idx": 6021,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6022,
+      "full_uids": [
+        19,
+        20,
+        21,
+        13
+      ],
+      "no_interaction_uids": [
+        19,
+        20,
+        21,
+        13
+      ],
+      "no_rule_uids": [
+        19,
+        20,
+        21,
+        13
+      ],
+      "static_uids": [
+        19,
+        20,
+        21,
+        13
+      ]
+    },
+    {
+      "state_idx": 6023,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6024,
+      "full_uids": [
+        23,
+        15,
+        19,
+        22
+      ],
+      "no_interaction_uids": [
+        23,
+        15,
+        19,
+        22
+      ],
+      "no_rule_uids": [
+        23,
+        15,
+        19,
+        22
+      ],
+      "static_uids": [
+        23,
+        15,
+        19,
+        22
+      ]
+    },
+    {
+      "state_idx": 6025,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6026,
+      "full_uids": [
+        15,
+        16,
+        19,
+        21
+      ],
+      "no_interaction_uids": [
+        15,
+        16,
+        19,
+        18
+      ],
+      "no_rule_uids": [
+        15,
+        16,
+        19,
+        21
+      ],
+      "static_uids": [
+        15,
+        16,
+        19,
+        18
+      ]
+    },
+    {
+      "state_idx": 6027,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6028,
+      "full_uids": [
+        20,
+        18,
+        24,
+        16
+      ],
+      "no_interaction_uids": [
+        20,
+        18,
+        24,
+        16
+      ],
+      "no_rule_uids": [
+        20,
+        18,
+        24,
+        16
+      ],
+      "static_uids": [
+        20,
+        18,
+        24,
+        16
+      ]
+    },
+    {
+      "state_idx": 6029,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6030,
+      "full_uids": [
+        18,
+        21,
+        19,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        21,
+        19,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        21,
+        19,
+        13
+      ],
+      "static_uids": [
+        18,
+        21,
+        19,
+        13
+      ]
+    },
+    {
+      "state_idx": 6031,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6032,
+      "full_uids": [
+        23,
+        15,
+        14,
+        22
+      ],
+      "no_interaction_uids": [
+        23,
+        15,
+        14,
+        22
+      ],
+      "no_rule_uids": [
+        23,
+        15,
+        14,
+        22
+      ],
+      "static_uids": [
+        23,
+        15,
+        14,
+        22
+      ]
+    },
+    {
+      "state_idx": 6033,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6034,
+      "full_uids": [
+        22,
+        23,
+        18,
+        16
+      ],
+      "no_interaction_uids": [
+        22,
+        23,
+        18,
+        15
+      ],
+      "no_rule_uids": [
+        22,
+        23,
+        18,
+        16
+      ],
+      "static_uids": [
+        22,
+        23,
+        18,
+        15
+      ]
+    },
+    {
+      "state_idx": 6035,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6036,
+      "full_uids": [
+        16,
+        20,
+        24,
+        18
+      ],
+      "no_interaction_uids": [
+        16,
+        20,
+        24,
+        18
+      ],
+      "no_rule_uids": [
+        16,
+        20,
+        24,
+        18
+      ],
+      "static_uids": [
+        16,
+        20,
+        24,
+        18
+      ]
+    },
+    {
+      "state_idx": 6037,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6038,
+      "full_uids": [
+        15,
+        14,
+        21,
+        18
+      ],
+      "no_interaction_uids": [
+        15,
+        14,
+        21,
+        18
+      ],
+      "no_rule_uids": [
+        15,
+        14,
+        21,
+        18
+      ],
+      "static_uids": [
+        15,
+        14,
+        21,
+        18
+      ]
+    },
+    {
+      "state_idx": 6039,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6040,
+      "full_uids": [
+        16,
+        15,
+        23,
+        19
+      ],
+      "no_interaction_uids": [
+        16,
+        15,
+        23,
+        19
+      ],
+      "no_rule_uids": [
+        16,
+        15,
+        23,
+        19
+      ],
+      "static_uids": [
+        16,
+        15,
+        23,
+        19
+      ]
+    },
+    {
+      "state_idx": 6041,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6042,
+      "full_uids": [
+        16,
+        22,
+        18,
+        15
+      ],
+      "no_interaction_uids": [
+        16,
+        22,
+        18,
+        15
+      ],
+      "no_rule_uids": [
+        16,
+        22,
+        18,
+        15
+      ],
+      "static_uids": [
+        16,
+        22,
+        18,
+        15
+      ]
+    },
+    {
+      "state_idx": 6043,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6044,
+      "full_uids": [
+        24,
+        20,
+        23,
+        16
+      ],
+      "no_interaction_uids": [
+        24,
+        20,
+        23,
+        16
+      ],
+      "no_rule_uids": [
+        24,
+        20,
+        23,
+        16
+      ],
+      "static_uids": [
+        24,
+        20,
+        23,
+        16
+      ]
+    },
+    {
+      "state_idx": 6045,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6046,
+      "full_uids": [
+        18,
+        22,
+        19,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        22,
+        19,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        22,
+        19,
+        13
+      ],
+      "static_uids": [
+        18,
+        22,
+        19,
+        13
+      ]
+    },
+    {
+      "state_idx": 6047,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6048,
+      "full_uids": [
+        23,
+        15,
+        18,
+        21
+      ],
+      "no_interaction_uids": [
+        23,
+        15,
+        18,
+        21
+      ],
+      "no_rule_uids": [
+        23,
+        15,
+        18,
+        21
+      ],
+      "static_uids": [
+        23,
+        15,
+        18,
+        21
+      ]
+    },
+    {
+      "state_idx": 6049,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6050,
+      "full_uids": [
+        18,
+        22,
+        19,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        22,
+        19,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        22,
+        19,
+        21
+      ],
+      "static_uids": [
+        18,
+        22,
+        19,
+        21
+      ]
+    },
+    {
+      "state_idx": 6051,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6052,
+      "full_uids": [
+        18,
+        16,
+        20,
+        24
+      ],
+      "no_interaction_uids": [
+        18,
+        16,
+        20,
+        24
+      ],
+      "no_rule_uids": [
+        18,
+        16,
+        20,
+        24
+      ],
+      "static_uids": [
+        18,
+        16,
+        20,
+        24
+      ]
+    },
+    {
+      "state_idx": 6053,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6054,
+      "full_uids": [
+        15,
+        19,
+        21,
+        18
+      ],
+      "no_interaction_uids": [
+        20,
+        19,
+        21,
+        18
+      ],
+      "no_rule_uids": [
+        15,
+        19,
+        21,
+        18
+      ],
+      "static_uids": [
+        20,
+        19,
+        21,
+        18
+      ]
+    },
+    {
+      "state_idx": 6055,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6056,
+      "full_uids": [
+        19,
+        14,
+        13,
+        17
+      ],
+      "no_interaction_uids": [
+        19,
+        13,
+        15,
+        17
+      ],
+      "no_rule_uids": [
+        19,
+        14,
+        13,
+        17
+      ],
+      "static_uids": [
+        19,
+        13,
+        15,
+        17
+      ]
+    },
+    {
+      "state_idx": 6057,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6058,
+      "full_uids": [
+        18,
+        20,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        20,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6059,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6060,
+      "full_uids": [
+        18,
+        20,
+        19,
+        16
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        19,
+        16
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        19,
+        16
+      ],
+      "static_uids": [
+        18,
+        20,
+        19,
+        16
+      ]
+    },
+    {
+      "state_idx": 6061,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6062,
+      "full_uids": [
+        13,
+        20,
+        19,
+        21
+      ],
+      "no_interaction_uids": [
+        13,
+        20,
+        19,
+        21
+      ],
+      "no_rule_uids": [
+        13,
+        20,
+        19,
+        21
+      ],
+      "static_uids": [
+        13,
+        20,
+        19,
+        21
+      ]
+    },
+    {
+      "state_idx": 6063,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6064,
+      "full_uids": [
+        15,
+        18,
+        19,
+        23
+      ],
+      "no_interaction_uids": [
+        15,
+        18,
+        19,
+        23
+      ],
+      "no_rule_uids": [
+        15,
+        18,
+        19,
+        23
+      ],
+      "static_uids": [
+        15,
+        18,
+        19,
+        23
+      ]
+    },
+    {
+      "state_idx": 6065,
+      "full_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_interaction_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "no_rule_uids": [
+        18,
+        15,
+        16,
+        13
+      ],
+      "static_uids": [
+        18,
+        15,
+        16,
+        13
+      ]
+    },
+    {
+      "state_idx": 6066,
+      "full_uids": [
+        16,
+        23,
+        15,
+        21
+      ],
+      "no_interaction_uids": [
+        16,
+        23,
+        15,
+        21
+      ],
+      "no_rule_uids": [
+        16,
+        23,
+        15,
+        21
+      ],
+      "static_uids": [
+        16,
+        23,
+        15,
+        21
+      ]
+    },
+    {
+      "state_idx": 6067,
+      "full_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        24,
+        21
+      ],
+      "static_uids": [
+        18,
+        20,
+        24,
+        21
+      ]
+    },
+    {
+      "state_idx": 6068,
+      "full_uids": [
+        18,
+        20,
+        23,
+        16
+      ],
+      "no_interaction_uids": [
+        18,
+        20,
+        23,
+        16
+      ],
+      "no_rule_uids": [
+        18,
+        20,
+        23,
+        16
+      ],
+      "static_uids": [
+        18,
+        20,
+        23,
+        16
+      ]
+    },
+    {
+      "state_idx": 6069,
+      "full_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_interaction_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "no_rule_uids": [
+        21,
+        18,
+        16,
+        24
+      ],
+      "static_uids": [
+        21,
+        18,
+        16,
+        24
+      ]
+    },
+    {
+      "state_idx": 6070,
+      "full_uids": [
+        13,
+        18,
+        19,
+        21
+      ],
+      "no_interaction_uids": [
+        13,
+        18,
+        19,
+        21
+      ],
+      "no_rule_uids": [
+        13,
+        18,
+        19,
+        21
+      ],
+      "static_uids": [
+        13,
+        18,
+        19,
+        21
+      ]
+    },
+    {
+      "state_idx": 6071,
+      "full_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_interaction_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "no_rule_uids": [
+        24,
+        17,
+        14,
+        19
+      ],
+      "static_uids": [
+        24,
+        17,
+        14,
+        19
+      ]
+    },
+    {
+      "state_idx": 6072,
+      "full_uids": [
+        15,
+        17,
+        19,
+        23
+      ],
+      "no_interaction_uids": [
+        15,
+        17,
+        19,
+        23
+      ],
+      "no_rule_uids": [
+        15,
+        17,
+        19,
+        23
+      ],
+      "static_uids": [
+        15,
+        17,
+        19,
+        23
+      ]
+    }
+  ]
+}

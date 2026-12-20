@@ -1,0 +1,45 @@
+{
+  "frozen": true,
+  "real": true,
+  "mock": false,
+  "frozen_at_utc+8": "2026-12-20T20:43:09+08:00",
+  "model_requested": "qwen-flash-2025-07-28",
+  "prompt_sha256": "c2c43b726c99c0d8044c1b0389835b287247c9aa4e0ba65a11ea371cbd83dfab",
+  "schema_file": "llm_response_schema_v84_hotfix1.json",
+  "schema_sha256": "2a296f25d3c244caf903eaa4697f97cab9e3ec10ae011b5479c3660c9cb1476c",
+  "policy_canonical_sha256": "eed848c50beeb59b774ddb1f7cd76f02d75625a343e5b6dd39d22e90484f9e5d",
+  "policy": {
+    "weights": {
+      "backlog_norm": 0.8,
+      "service_cost_norm": -0.4,
+      "unblocked_norm": 0.3,
+      "sea_flag": 0.05,
+      "zone_bonus": 0.1,
+      "battery_norm": 0.0,
+      "legal_link_q_norm": 0.6,
+      "eve_link_q_norm": -0.5,
+      "secrecy_margin_norm": 0.9,
+      "jammed_secrecy_capacity_norm": 0.8,
+      "est_processed_norm": 0.7,
+      "est_compute_energy_norm": -0.3
+    },
+    "interactions": [
+      {
+        "a": "backlog_norm",
+        "b": "secrecy_margin_norm",
+        "weight": 0.2
+      }
+    ],
+    "rules": [
+      {
+        "when": {
+          "steps_left_lte": 20
+        },
+        "weight_adjust": {
+          "secrecy_margin_norm": 0.1
+        }
+      }
+    ],
+    "rationale": "The policy prioritizes high secrecy margin and jammed-channel secrecy capacity to ensure semantic security, especially under interference. High backlog is rewarded but moderated by a positive interaction with secrecy margin, preventing overloading of high-risk users. Low Eve link quality (negative weight) penalizes users with strong eavesdropping potential. Service cost and compute energy are penalized to avoid excessive energy use and poor service efficiency. Zone bonus encourages local responsibility without hard constraints. A late-stage rule boosts secrecy margin when few steps remain, favoring long-term security. The physical hypothesis balances urgency, link quality, and true secrecy risk using deterministic large-scale models, avoiding geometric proxies that poorly correlate with actual semantic secrecy."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "created_at": "2026-12-20T20:45:32+0800",
+  "n_states": 72,
+  "n_baselines": [
+    "t6_human_score",
+    "t7_search_score",
+    "t8_llm_score",
+    "p5_human_physics",
+    "p6_search_physics"
+  ],
+  "variants": [
+    "p7_llm_physics",
+    "p7_no_interaction",
+    "p7_no_rule",
+    "p7_static"
+  ],
+  "H": 10,
+  "n_verify_streams": 3,
+  "protocol": "identical to v84_controls_eval.py: 3 CRN verify streams + 1 DeployGate stream; fixed greedy-prefix off/k approximation identical for P5/P6/P7",
+  "dev_reference_target_gate": 3.299,
+  "elapsed_sec": 66.2
+}

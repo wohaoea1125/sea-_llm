@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "weights",
+    "interactions",
+    "rules",
+    "rationale"
+  ],
+  "properties": {
+    "weights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backlog_norm",
+        "service_cost_norm",
+        "unblocked_norm",
+        "sea_flag",
+        "zone_bonus",
+        "battery_norm",
+        "legal_link_q_norm",
+        "eve_link_q_norm",
+        "secrecy_margin_norm",
+        "jammed_secrecy_capacity_norm",
+        "est_processed_norm",
+        "est_compute_energy_norm"
+      ],
+      "properties": {
+        "backlog_norm": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "service_cost_norm": {
+          "type": "number",
+          "minimum": -0.6,
+          "maximum": 0.2
+        },
+        "unblocked_norm": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.4
+        },
+        "sea_flag": {
+          "type": "number",
+          "minimum": -0.1,
+          "maximum": 0.1
+        },
+        "zone_bonus": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.1
+        },
+        "battery_norm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0,
+          "const": 0
+        },
+        "legal_link_q_norm": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.8
+        },
+        "eve_link_q_norm": {
+          "type": "number",
+          "minimum": -0.6,
+          "maximum": 0.0
+        },
+        "secrecy_margin_norm": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.9
+        },
+        "jammed_secrecy_capacity_norm": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.9
+        },
+        "est_processed_norm": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.8
+        },
+        "est_compute_energy_norm": {
+          "type": "number",
+          "minimum": -0.4,
+          "maximum": 0.0
+        }
+      }
+    },
+    "interactions": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "a",
+          "b",
+          "weight"
+        ],
+        "properties": {
+          "a": {
+            "type": "string",
+            "enum": [
+              "backlog_norm",
+              "service_cost_norm",
+              "unblocked_norm",
+              "sea_flag",
+              "zone_bonus",
+              "battery_norm",
+              "legal_link_q_norm",
+              "eve_link_q_norm",
+              "secrecy_margin_norm",
+              "jammed_secrecy_capacity_norm",
+              "est_processed_norm",
+              "est_compute_energy_norm"
+            ]
+          },
+          "b": {
+            "type": "string",
+            "enum": [
+              "backlog_norm",
+              "service_cost_norm",
+              "unblocked_norm",
+              "sea_flag",
+              "zone_bonus",
+              "battery_norm",
+              "legal_link_q_norm",
+              "eve_link_q_norm",
+              "secrecy_margin_norm",
+              "jammed_secrecy_capacity_norm",
+              "est_processed_norm",
+              "est_compute_energy_norm"
+            ]
+          },
+          "weight": {
+            "type": "number",
+            "minimum": -0.3,
+            "maximum": 0.3
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "a": {
+                "const": "backlog_norm"
+              },
+              "b": {
+                "const": "jammed_secrecy_capacity_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "jammed_secrecy_capacity_norm"
+              },
+              "b": {
+                "const": "backlog_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "backlog_norm"
+              },
+              "b": {
+                "const": "secrecy_margin_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "secrecy_margin_norm"
+              },
+              "b": {
+                "const": "backlog_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "backlog_norm"
+              },
+              "b": {
+                "const": "legal_link_q_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "legal_link_q_norm"
+              },
+              "b": {
+                "const": "backlog_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "backlog_norm"
+              },
+              "b": {
+                "const": "service_cost_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "service_cost_norm"
+              },
+              "b": {
+                "const": "backlog_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "secrecy_margin_norm"
+              },
+              "b": {
+                "const": "jammed_secrecy_capacity_norm"
+              }
+            }
+          },
+          {
+            "properties": {
+              "a": {
+                "const": "jammed_secrecy_capacity_norm"
+              },
+              "b": {
+                "const": "secrecy_margin_norm"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "when",
+          "weight_adjust"
+        ],
+        "properties": {
+          "when": {
+            "type": "object",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "steps_left_lte"
+                ],
+                "properties": {
+                  "steps_left_lte": {
+                    "type": "integer",
+                    "enum": [
+                      20
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "jammer_power_gt"
+                ],
+                "properties": {
+                  "jammer_power_gt": {
+                    "type": "number",
+                    "enum": [
+                      0.75
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "weight_adjust": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "maxProperties": 1,
+            "properties": {
+              "backlog_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "service_cost_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "unblocked_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "sea_flag": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "zone_bonus": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "legal_link_q_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "eve_link_q_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "secrecy_margin_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "jammed_secrecy_capacity_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "est_processed_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              },
+              "est_compute_energy_norm": {
+                "type": "number",
+                "minimum": -0.2,
+                "maximum": 0.2
+              }
+            }
+          }
+        }
+      }
+    },
+    "rationale": {
+      "type": "string",
+      "maxLength": 1200
+    }
+  }
+}

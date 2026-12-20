@@ -1,57 +1,194 @@
-# v84-Live — Real Physics-Aware LLM Teacher P7（2026-12-20）
+# v84-Live — Schema Hotfix & Resume：真实 P7 物理感知 LLM 教师、独立确认与 NO-GO 决策（2026-12-20）
 
-> **状态：HALTED — P7 真实调用已执行 3 次，全部因预冻结 JSON Schema 自身缺陷被严格校验拒绝；按 Plan A 授权“含重试最多 3 次请求、3 次失败即停止、不额外调用”，未冻结任何 P7 策略，未进入 P7 开发评估、新独立确认或 v85 训练。**
+> **状态：已完成。** JSON Schema 缺陷已修复并通过 21/21 零 API 正反例与端到端测试；修复后以 `qwen-flash-2025-07-28` **1 次请求**成功生成并立即冻结真实 P7；完成开发集评估、低成本消融、全新场景/随机流独立确认。**正式结论：NO-GO；探索性训练条件亦不满足（P7−P6 门控差 −0.885 < −0.25 允许界限）；按预注册协议不启动 v85 MAPPO 训练，不再调用 LLM，不重搜权重。**
 >
-> 本次未发生 reward-based 重试、未更换模型、未修改冻结 prompt/schema、未做逐状态在线调用。
+> 原 HALTED 记录完整保留在 `HALTED_README_initial.md`、`p7_real_result.json`、旧 `llm_response_schema_v84.json`、`llm_budget_runtime_p7.json` 与 commit `b2e2cf4`；此前 3 份真实响应仅用于校验器回归测试，从未冻结、未评估奖励、未被选作后续实验策略。
 
 ## 0. 核心结论
 
-1. **调用前公平性核对已完成**（见 `pre_call_audit.md`）：P7 已收紧到与冻结 P6 相同的表达域（≤1 交互、≤1 规则、相同权重范围与允许条件），P5/P6 冻结策略仍通过校验且 `battery_norm` 权重强制为 0；固定 greedy 前缀 `off/k` 近似已在 prompt 与代码注释中明确并对 P5/P6/P7 一致。
-2. **真实 API 调用按授权执行**：`qwen-flash-2025-07-28`，共 **3 次** HTTP 请求（正常 1 次 + 严格校验失败重试 2 次），累计 prompt **5199 tokens**、completion **1135 tokens**、费用 **¥0.00248235**（远低于 ¥0.01 上限）。模型返回版本均为 `qwen-flash-2025-07-28`。
-3. **3 次均未通过 strict schema 校验，但原因是预冻结 schema 的 bug，不是模型输出不合法**：`rules.items.properties.when` 在父层设置了 `additionalProperties: false`，但允许的属性（`steps_left_lte` / `jammer_power_gt`）只写在 `oneOf` 分支里；JSON Schema 2020-12 中父层 `additionalProperties` 不认识子 schema 属性，因此任何合法规则条件都被拒绝（`Additional properties are not allowed ('steps_left_lte' was unexpected)` / `'jammer_power_gt'`）。
-4. **事后仅做静态白名单诊断（未看奖励、未冻结、未用于任何评估）**：3 份原始响应经 `validate_p7_policy`（P6 域白名单）均可通过：
-   - Attempt 1：interaction `backlog_norm × jammed_secrecy_capacity_norm = +0.15`；rule `steps_left_lte=20 → secrecy_margin_norm +0.1`。
-   - Attempt 2：interaction `backlog_norm × secrecy_margin_norm = +0.2`；rule `jammer_power_gt=0.75 → jammed_secrecy_capacity_norm +0.15`。
-   - Attempt 3：interaction `backlog_norm × secrecy_margin_norm = +0.2`；rule `steps_left_lte=20 → secrecy_margin_norm +0.1`。
-   **尽管静态白名单成立，3 次调用均未通过调用时预注册的严格 schema 校验，按协议不做事后救回、不在 3 次中挑选有利输出、不重新解释为合法冻结策略。**
-5. 因此按授权边界：**P7 未冻结 → 无 P7 开发评估 → 无新独立确认 → 不触发 v85 训练探针**；同时也不触发“P7 正式失败后转向动作维度”的结论，因为本轮失败是基础设施/schema 校验缺陷导致的无效试验，不是教师质量失败。
+1. **真实 P7 成功生成并冻结**：修复 schema 后仅 **1 次**真实请求即通过严格 schema + P6 域白名单校验，立即冻结。`frozen_at=2026-12-20T20:43:09+08:00`，策略 canonical SHA256 `eed848c50beeb59b774ddb1f7cd76f02d75625a343e5b6dd39d22e90484f9e5d`；prompt 1733 / completion 381 tokens，延迟 4321.9 ms，费用 **¥0.00083145**；与上一轮实际费用合计 **¥0.00331380** < ¥0.01。
+2. **P7 冻结策略**：base 权重 backlog 0.8、service_cost −0.4、unblocked 0.3、sea 0.05、zone 0.1、battery 0、legal_link_q 0.6、eve_link_q −0.5、secrecy_margin 0.9、jammed_secrecy_capacity 0.8、est_processed 0.7、est_compute_energy −0.3；interaction `backlog_norm × secrecy_margin_norm = +0.2`；rule `steps_left ≤ 20 → secrecy_margin +0.1`。
+3. **开发集（72 个已复用 v84 开发状态，非盲测）**：P7 raw **2.289**、DeployGate **1.914**（未达参考目标 3.299），低于 P6（3.508 / 3.049）、T6（3.260 / 3.037）、T8（3.685 / 3.099），仅高于 P5（2.001 / 1.729）。P7 的 ΔSSR +0.019、门控 SSR 净变化 +0.101、计算能耗 +30.5 J、飞行能耗 +8.4 J、deadline delay +0.011 s、末端积压 −0.926 Mb。
+4. **低难度消融**：开发集交互项贡献 +0.215 raw/gate（2.289→2.074，1.914→1.699）；开发状态 steps_left 仅 40/80，规则**0 次触发**。独立确认集 steps_left 含 20/5，规则在 36/72 状态触发，但只改变 1/72 状态的 UID，且关闭规则后 raw/gate 反而略升 0.057（P7 no-rule raw 2.550 / gate 2.204 vs full 2.493 / 2.147）；交互项在确认集 raw 仍 +0.160 [0.002,0.360]，但 gate +0.145 CI 跨 0。
+5. **全新独立确认（72 新状态：新场景 99101–99118、steps 1/41/61/76、state_idx 7001–7072、全新 CRN/DeployGate 随机流）**：P7 DeployGate **2.147** vs 最强公平非 LLM 对照冻结 P6 **3.032**，主差值 **−0.885**（95% CI [−1.605, −0.200]），**0/3 学生运行同向**；P7 raw 2.493 vs P6 3.485；P7 相对贪心 ΔSSR +0.063（安全护栏通过）、门控 SSR 净变化 +0.075、P10 −1.855（未过 −1.0）、最差 −6.003。相对 P6，P7 在开发/确认两集 gate 均差约 −1.1 / −0.9，**无教师质量优势**。
+6. **正式 GO 失败项**：主点估计 ≥+0.25、配对 CI 下界 ≥0、≥2/3 学生运行同向、P7 的跨状态 P10 ≥−1.0。**通过项**：ΔSSR vs T0 ≥−0.01（+0.063）、P7−P6 ΔSSR 非劣性（+0.066）、最差状态不比 P6 差 >1.0、合法率 1.0、delay ≤0.025、末端积压 ≤−0.5、计算能耗 ≤60 J。
+7. **探索性训练分支不允许**：虽然 P7 门控相对贪心收益为正且 CI 支持（2.147，CI [1.283, 3.072]）、SSR/尾部/护栏均满足探索性条件，但相对 P6 门控点估计 −0.885 < 预注册允许差异界限 **−0.25**，故不满足探索性探针条件。**正式 NO-GO 保留，不启动 v85。**
 
-## 1. 调用前修正（零 API）
+## 1. Schema Hotfix1 与零 API 测试
 
-- 修复旧 v84 README 第 14 行恒等式符号：`gate_diff = raw_diff − opportunity_loss_diff + avoided_loss_diff`，并在 `experiment_log.md §90` 同步修正；确认 `0.425 − 0.246 + (−0.118) = +0.061`。
-- 在旧 v84 README §2.4 表补 `Random legal 2` 行（数据源 `stage2_ssr/uid_audit_candidate_summary.csv`）：均值 ΔG `−0.143`、均值 ΔSSR `−0.105`、流级 joint 正率 `0.281`、状态 joint 正率 `0.500`、状态正收益 `0.500`、状态正 SSR `0.375`、平均改变 UID 数 `3.94`、生成时间 `0.598 ms/状态`、`states_with_both_positive_any_stream=0.375`、`positive_ssr_rate_stream=0.375`。
-- `src/v84_physical_teacher.py`：新增 `_finite`；`feature_tensor_v84` 必需字段缺失显式报错；`offk_list` 必填校验；`_validated_policy` 强制 `battery_norm` 权重为 0；新增 `P6_WEIGHT_BOUNDS` 与 `validate_p7_policy`（P6 同域：12 权重范围、≤1 交互、≤1 规则、rule 仅两个允许条件、禁止调整 battery）。smoke test 通过（P5/P6 兼容）。
-- 已保存冻结文件：`llm_p7_prep/llm_prompt_v84.txt`（6620 chars，本地估算 1695 tokens）、`llm_response_schema_v84.json`、`llm_budget_v84.json`；运行时预算/哈希/授权信息写入 `llm_budget_runtime_p7.json`。API Key 仅从 `D:\LLM_MAPPO-main\.env` 运行时读取，未写入任何产物。
+### 1.1 修复内容
 
-## 2. 真实 P7 调用结果
+- 旧 schema 缺陷：`rules.items.properties.when` 在父层写 `additionalProperties: false`，而 `steps_left_lte` / `jammer_power_gt` 只定义在 `oneOf` 分支中，JSON Schema 2020-12 下任何合法条件都被判为额外属性。
+- 新 schema `llm_p7_prep/llm_response_schema_v84_hotfix1.json`：将 `additionalProperties: false` 移入每个 `oneOf` 合法条件分支，并在分支内保留 `type: object`、`required`、属性类型与 enum 阈值；其余 P6 域约束逐字保持：
+  - 12 特征权重范围不变（battery `const 0`、min=max=0）；≤1 交互、5 组允许 pair、权重 [−0.3,0.3]；≤1 规则、条件仅 `steps_left_lte=20` 或 `jammer_power_gt=0.75`、单特征调整 ±0.2 且排除 battery；rationale ≤1200。
+- 新 schema SHA256：`2a296f25d3c244caf903eaa4697f97cab9e3ec10ae011b5479c3660c9cb1476c`；旧 schema 未修改，旧缺陷已用最小样例复现。
+- 未放宽任何策略约束、未关闭严格校验或白名单；P5/P6 冻结策略与固定 greedy-prefix `off/k` 近似、联合分配器均未改动。
 
-| Attempt | 触发重试原因（调用时严格校验） | Prompt tok | Completion tok | 费用 (¥) | 延迟 (ms) | 实际模型 | 返回时间 (UTC+8) |
-|---|---|---:|---:|---:|---:|---|---|
-| 1 | `additionalProperties` 拒绝 `steps_left_lte` | 1733 | 358 | 0.00079695 | 7686.59 | qwen-flash-2025-07-28 | 2026-12-20T16:15:43+08:00 |
-| 2 | `additionalProperties` 拒绝 `jammer_power_gt` | 1733 | 418 | 0.00088695 | 3088.71 | qwen-flash-2025-07-28 | 2026-12-20T16:15:47+08:00 |
-| 3 | `additionalProperties` 拒绝 `steps_left_lte` | 1733 | 359 | 0.00079845 | 2780.43 | qwen-flash-2025-07-28 | 2026-12-20T16:15:50+08:00 |
-| **合计** | 3 次均 strict-schema fail | **5199** | **1135** | **0.00248235** | — | — | — |
+### 1.2 正反例与端到端测试（`schema_hotfix1_test_report.json`，21/21 通过）
 
-- 单价假设：输入 ¥0.15/M、输出 ¥1.5/M；实际费用按 usage 计算；预算守卫每次调用前检查“累计实际 + 单次保守上界 ¥0.0021 ≤ ¥0.01”。
-- 完整原始响应（已 scrub 密钥）、校验原因、tokens、延迟、费用、模型版本、prompt/schema SHA256 均保存在 `p7_real_result.json`；未冻结策略，`policy=null`，`frozen=false`，`ok=false`。
+- 旧 schema 复现 `additionalProperties` 拒绝合法 steps 规则；新 schema 通过合法 `steps_left_lte=20`、合法 `jammer_power_gt=0.75`、合法无规则/无交互策略。
+- 17 项拒绝测试全部通过：额外顶层字段、when 内额外字段、错误类型（字符串 "20"）、非法阈值（30 / 0.5）、非法运算符、超范围权重、多交互、多规则、未知权重特征、battery 非零权重、battery 规则调整、未知交互 pair、规则 delta 0.3、交互权重 0.5。
+- 前 3 份真实 API 响应仅作为固定 schema 回归输入：3/3 均通过修复后 schema + 白名单；**未冻结、未评估奖励、未选作实验策略**。
+- 独立构造 Mock JSON 响应完整贯通：严格 schema → P6 白名单 → 序列化 → canonical SHA256 → 真实缓存状态（state_idx 6001）特征/评分矩阵 (4×25) → 合法联合 UID `[18,15,16,13]`（合法率 1.0、内部冲突 0）→ 连续动作头。`mock_not_real_llm=true`，测试报告见 `schema_hotfix1_test_report.json`。
 
-## 3. Schema 缺陷与流程教训
+### 1.3 真实调用与预算
 
-- 缺陷位置：`llm_response_schema_v84.json` → `properties.rules.items.properties.when`。父对象有 `"additionalProperties": false`，但无同级 `"properties"`；两个合法键只存在于 `oneOf` 的两个分支中。
-- 正确写法（仅供下一次新授权使用，**未修改本次冻结文件**）：在每个 `oneOf` 分支内分别写 `"additionalProperties": false`（并保留 `required`），或在父层列出两键但用 `oneOf` 约束取值；同时用一条合法示例和一条非法示例对 schema 做正反自测。
-- 流程教训：调用前 smoke test 覆盖了 `validate_p7_policy`，但没有用 `jsonschema` 对合法示例做端到端正向验证，导致 schema 语法通过但语义过严未被发现。
-- 3 份输出均显示模型实际理解了 prompt 的 P6 域约束（权重范围、1 交互、1 规则、battery=0、允许条件均命中），但按协议不能事后改变校验规则来“救回”其中任何一份。
+| 项目 | 值 |
+|---|---|
+| 模型请求/实际返回 | `qwen-flash-2025-07-28` / `qwen-flash-2025-07-28` |
+| 本次授权 | Schema Hotfix & Resume，正常 1 次，含重试最多 3 次，本次新增费用上限 ¥0.00751765 |
+| 本次实际请求 | 1 次成功，无重试 |
+| prompt / completion tokens | 1733 / 381 |
+| 延迟 | 4321.91 ms |
+| 本次费用 | ¥0.00083145 |
+| 累计费用（含上一轮 ¥0.00248235） | **¥0.00331380** ≤ ¥0.01 |
+| 价格核对 | 2026-12-20 核对阿里云 Model Studio qwen-flash 公开价：输入 ¥0.15/M、输出 ¥1.5/M（按非 Batch 保守口径，与上一轮一致）；逐次调用前预算守卫按单次保守上界 ¥0.0021 检查 |
+| 冻结 | `p7_hotfix1_policy_frozen.json`；canonical SHA256 `eed848c50beeb59b774ddb1f7cd76f02d75625a343e5b6dd39d22e90484f9e5d` |
 
-## 4. 授权与后续边界
+## 2. 真实 P7 开发集评估
 
-- Plan A 授权已按上限执行完毕：3 次请求全部消耗、总费用 ¥0.00248 < ¥0.01；**不再发起第 4 次调用**，不切换到 qwen-plus 或其他模型。
-- 未进入任何奖励评估或状态级反事实计算；未使用旧 72 开发/确认状态；未启动 v84-Live 独立确认；未启动 v85 训练。
-- 若用户希望继续获得真实 P7：需要新的明确授权，使用修正后的 schema（新建文件并记录新 SHA256）执行一次新调用；该新调用不应被视为本轮旧授权的“重试”。在获得新授权前，本轮研究成果停留在“调用前审计 + 真实 API 失败记录 + schema 缺陷定位”。
+协议与 v84 P5/P6 完全一致：同一 72 个缓存开发状态、3 条 CRN 验证流、1 条 DeployGate 流、H=10、同一固定 greedy-prefix `off/k` 近似；主门控只用原 DeployGate，不启用 RS Gate、不增 H、不搜阈值。P7 变体：full、no_interaction、no_rule、static。
+
+### 2.1 原始候选（raw，72 状态均值）
+
+| 教师 | Raw ΔG | 中位 | 正收益率 | 正确跨状态 P10 | 最差 | ΔSSR (M-suts/s) | ΔThr (Mb) | ΔDelay (s) | ΔEfly (J) | ΔEcomp (J) | ΔEndBacklog (Mb) | UID 与贪心一致率 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| T6 人工评分 | 3.260 | 2.385 | 0.708 | −2.879 | −7.253 | −0.014 | 1.507 | 0.019 | 6.834 | 46.300 | −1.507 | 0.167 |
+| T7 搜索评分 | 2.818 | 1.596 | 0.653 | −3.248 | −5.874 | −0.061 | 1.579 | 0.022 | 0.661 | 43.797 | −1.596 | 0.205 |
+| T8 旧 LLM | 3.685 | 2.367 | 0.681 | −1.952 | −8.122 | −0.027 | 1.803 | 0.023 | 6.629 | 54.401 | −1.797 | 0.062 |
+| P5 人工物理 | 2.001 | 1.202 | 0.611 | −2.363 | −6.089 | +0.017 | 0.850 | 0.009 | 7.567 | 29.587 | −0.864 | 0.135 |
+| P6 搜索物理 | 3.508 | 1.454 | 0.750 | −1.807 | −6.010 | −0.011 | 1.661 | 0.021 | 5.124 | 51.030 | −1.673 | 0.073 |
+| **P7 真实 LLM 物理** | **2.289** | 1.485 | 0.653 | −2.086 | −6.089 | **+0.019** | 0.913 | 0.011 | 8.428 | 30.527 | −0.926 | 0.135 |
+| P7 no-interaction | 2.074 | 1.290 | 0.625 | −2.363 | −6.089 | +0.018 | 0.852 | 0.010 | 8.074 | 28.544 | −0.866 | 0.132 |
+| P7 no-rule | 2.289 | 1.485 | 0.653 | −2.086 | −6.089 | +0.019 | 0.913 | 0.011 | 8.428 | 30.527 | −0.926 | 0.135 |
+| P7 static | 2.074 | 1.290 | 0.625 | −2.363 | −6.089 | +0.018 | 0.852 | 0.010 | 8.074 | 28.544 | −0.866 | 0.132 |
+
+### 2.2 DeployGate 净收益与门控分解
+
+| 教师 | Gate 净收益 | 接受率 | 误收率 | 误拒率 | 接受均值 | 接受负收益率 | 机会损失 | 避免负损失 | 每请求门控 SSR 净变化 (M-suts/s) | dG 偏差 | dG MAE | 相关性 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| T6 | 3.037 | 0.667 | 0.139 | 0.181 | 4.556 | 0.208 | — | — | — | +0.364 | 4.639 | 0.568 |
+| T7 | 2.810 | 0.708 | 0.181 | 0.125 | 3.966 | 0.255 | — | — | — | +0.151 | 3.848 | 0.636 |
+| T8 | 3.099 | 0.708 | 0.208 | 0.181 | 4.375 | 0.294 | — | — | — | +0.423 | 4.960 | 0.501 |
+| P5 | 1.729 | 0.611 | 0.208 | 0.208 | — | — | — | — | — | +0.045 | 4.237 | 0.501 |
+| P6 | 3.049 | 0.639 | 0.181 | 0.292 | — | — | — | — | — | −1.109 | 4.509 | 0.582 |
+| **P7 full** | **1.914** | 0.611 | 0.181 | 0.222 | 3.132 | 0.295 | 0.574 | 0.199 | +0.101 | −0.080 | 4.422 | 0.492 |
+| P7 no-interaction | 1.699 | 0.611 | 0.208 | 0.222 | 2.780 | 0.341 | 0.574 | 0.199 | +0.105 | −0.036 | 4.476 | 0.463 |
+| P7 no-rule | 1.914 | 0.611 | 0.181 | 0.222 | 3.132 | 0.295 | 0.574 | 0.199 | +0.101 | −0.080 | 4.422 | 0.492 |
+| P7 static | 1.699 | 0.611 | 0.208 | 0.222 | 2.780 | 0.341 | 0.574 | 0.199 | +0.105 | −0.036 | 4.476 | 0.463 |
+
+P7 开发门控分解精确满足 `2.289 − 0.574 + 0.199 = 1.914`；Oracle 2.899。
+
+### 2.3 开发集配对差（state bootstrap 4000，95% CI）
+
+| 对比 | raw 均值 [CI] | DeployGate 均值 [CI] | raw ΔSSR 均值 [CI] |
+|---|---:|---:|---:|
+| P7 − P6 | −1.219 [−2.190, −0.275] | **−1.135 [−2.017, −0.318]** | +0.030 [−0.002, +0.065] |
+| P7 − T6 | −0.971 [−1.776, −0.196] | −1.123 [−1.877, −0.370] | +0.033 [−0.004, +0.071] |
+| P7 − T8 | −1.395 [−2.249, −0.581] | −1.185 [−1.906, −0.484] | +0.046 [+0.005, +0.087] |
+| P7 − P5 | +0.288 [+0.021, +0.589] | +0.185 [−0.077, +0.467] | +0.002 [−0.006, +0.010] |
+| P7 full − no-interaction | +0.215 [+0.038, +0.453] | +0.215 [+0.038, +0.453] | +0.001 [−0.000, +0.004] |
+| P7 full − no-rule | 0 [0,0] | 0 [0,0] | 0 [0,0] |
+| P7 full − static | +0.215 [+0.038, +0.453] | +0.215 [+0.038, +0.453] | +0.001 [−0.000, +0.004] |
+
+### 2.4 分 checkpoint（开发集）
+
+| ckpt | P7 raw | P7 gate | P6 raw | P6 gate | T6 gate | T8 gate | P7 ΔSSR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ep100 | 4.816 | 4.619 | 7.124 | 6.934 | 6.664 | 7.228 | +0.045 |
+| ep200 | 1.847 | 1.858 | 3.147 | 2.848 | 1.895 | 2.444 | +0.001 |
+| ep400 | 0.205 | −0.735 | 0.253 | −0.636 | 0.553 | −0.376 | +0.011 |
+
+### 2.5 特征选择、状态画像与成本（开发集）
+
+- 规则触发：**0/72 状态**（steps_left 仅 40/80）；`uid_changed_vs_static` 5/72 状态，均来自交互项；no-rule 与 full 动作完全相同。
+- 特征选择百分位（所选用户在该 UAV 合法用户中的平均百分位，1=最高）：`secrecy_margin_norm` 0.980、`jammed_secrecy_capacity_norm` 0.972、`zone_bonus` 0.910、`legal_link_q_norm` 0.869、`est_compute_energy_norm` 0.550、`est_processed_norm` 0.508、`backlog_norm` 0.472、`service_cost_norm` 0.307、`eve_link_q_norm` 0.133；`unblocked_norm`/`sea_flag` 为 1.0（合法候选池本身均未阻塞/全为海面，属常数饱和，不表示选择区分能力）；`battery_norm` 为行常数不适用。
+- 所选用户平均距离 196.1 m，海面占比 1.000，blocked 0.222；平均 jammer power ratio 0.323，jammed UAV 数/状态 0.500。
+- 候选生成时间：P7 full 25.7 ms/状态，P6 27.2 ms/状态，T6/T7/T8 ~5.7–6.1 ms/状态（4 进程并行时的墙钟统计）；DeployGate 每请求额外 20 个模拟步（每对分支 H=10），与既有教师相同；无新增 API。
+
+## 3. 全新独立确认与决策
+
+### 3.1 预注册（`confirm/confirm_prereg.json`，在任何确认状态评估前写入）
+
+- **学生/状态**：`v81_DeployGate_seed0/1/2` × ep100/200/400，共 72 新状态；**透明说明**：现有运行中没有完全未参与任何历史诊断的 3 个学生运行；DeployGate_s0/1/2 曾用于 v83-Live 确认集，但未用于 T7/P6 参数选择；本轮使用全新场景 seeds `99101,99103,99106,99108,99111,99113,99116,99118`、gate steps `1,41,61,76` 循环、state_idx `7001–7072` 和全新随机流：
+  - 验证流：`850000 + sidx*137 + r*7919`，offset `307 + 149*r + (sidx % 17)`，r=0,1,2，H=10；
+  - DeployGate 流：`930000 + sidx*101`，offset `83 + (sidx % 11)`，H=10；
+  - 决策：`confirm/confirm_decision.json`。
+- **最强公平非 LLM 对照冻结为 P6**（dev gate 3.049 > T6 3.037 > T7 2.810 > P5 1.729）；T8 作为旧 LLM 对照报告，不计入非 LLM。
+- **正式 GO 标准**：P7−P6 DeployGate 点估计 ≥+0.25；主要配对 95% CI 下界 ≥0（仅证明 >0，不等同于证明 >+0.25）；≥2/3 学生运行同向；ΔSSR vs T0 ≥−0.01；正确跨状态 P10 ≥−1.0；最差状态不比 P6 差 >1.0；合法率 1.0；ΔDelay ≤0.025 s；ΔEndBacklog ≤−0.5 Mb；ΔEcomp ≤60 J；P7−P6 ΔSSR 非劣性 ≥−0.01。
+- **探索性训练条件**：仅在正式不通过时使用；DeployGate 相对贪心收益点估计 >0 且配对 CI 下界 >0；相对 P6 门控点估计 ≥−0.25；raw 及每请求门控 SSR 相对 T0 ≥−0.01；P10/最差状态不比 P6 差 >1.0；无明显 delay/积压/能耗违规；合法率 100%、无信息泄漏。通过后正式 NO-GO 仍保留，仅可做有限探索探针。
+
+### 3.2 确认集结果（72 新状态）
+
+| 教师 | Raw ΔG | Raw 中位 | 正收益率 | 正确跨状态 P10 | 最差 | Gate 净收益 | 接受率 | 误收率 | 误拒率 | ΔSSR (M-suts/s) | Gate SSR 净变化 | ΔThr (Mb) | ΔDelay (s) | ΔEfly (J) | ΔEcomp (J) | ΔEndBacklog (Mb) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| T6 | 4.510 | 2.887 | 0.833 | −0.877 | −2.591 | 4.229 | 0.736 | 0.083 | 0.181 | +0.007 | +0.028 | 2.325 | 0.033 | 5.500 | 83.760 | −2.316 |
+| T7 | 4.421 | 3.791 | 0.806 | −1.614 | −4.111 | 4.347 | 0.750 | 0.083 | 0.139 | −0.027 | −0.006 | 2.219 | 0.034 | 4.163 | 77.075 | −2.221 |
+| T8（旧 LLM） | 5.320 | 4.210 | 0.903 | +0.037 | −6.070 | 4.652 | 0.708 | 0.069 | 0.264 | +0.019 | +0.022 | 2.665 | 0.037 | 5.029 | 98.278 | −2.677 |
+| P5 | 2.233 | 1.549 | 0.722 | −1.931 | −6.003 | 1.814 | 0.611 | 0.139 | 0.250 | +0.066 | +0.084 | 0.916 | 0.013 | −5.476 | 37.760 | −0.894 |
+| **P6（最强非 LLM）** | 3.485 | 2.314 | 0.708 | −1.642 | −6.303 | **3.032** | 0.653 | 0.167 | 0.222 | −0.003 | +0.036 | 2.007 | 0.031 | 1.749 | 70.853 | −1.984 |
+| **P7 full** | **2.493** | 1.680 | 0.736 | **−1.855** | −6.003 | **2.147** | 0.625 | 0.125 | 0.236 | **+0.063** | **+0.075** | 1.015 | 0.015 | −6.537 | 40.446 | −0.992 |
+| P7 no-interaction | 2.333 | 1.729 | 0.722 | −2.003 | −6.003 | 2.003 | 0.639 | 0.139 | 0.222 | +0.067 | +0.078 | 0.950 | 0.014 | −6.760 | 39.081 | −0.926 |
+| P7 no-rule | 2.550 | 1.680 | 0.736 | −1.855 | −6.003 | 2.204 | 0.625 | 0.125 | 0.236 | +0.065 | +0.070 | 1.043 | 0.016 | −6.579 | 41.338 | −1.021 |
+| P7 static | 2.369 | 1.729 | 0.722 | −2.003 | −6.003 | 2.039 | 0.639 | 0.139 | 0.222 | +0.067 | +0.077 | 0.973 | 0.015 | −6.962 | 39.650 | −0.949 |
+
+P7 确认门控分解：`2.493 − 0.559 + 0.213 = 2.147`；Oracle 2.998。所有教师合法率 1.0、内部 UID 冲突 0。P7 接受样本平均 ΔG 3.436、接受负收益率 0.200、机会损失 0.559、避免负损失 0.213；门控 dG 偏差 −0.884、MAE 4.120、与独立验证均值相关 0.430。
+
+### 3.3 主配对与敏感性
+
+| 对比（确认集） | raw 均值 [95% CI] | DeployGate 均值 [95% CI] | raw ΔSSR 均值 [95% CI] | Gate SSR 净差 [95% CI] |
+|---|---:|---:|---:|---:|
+| **P7 − P6** | −0.992 [−1.757, −0.264] | **−0.885 [−1.605, −0.200]** | +0.066 [+0.018, +0.115] | +0.039 [−0.019, +0.099] |
+| P7 − T6 | −2.017 [−3.091, −1.014] | −2.082 [−3.203, −1.096] | +0.056 [−0.001, +0.113] | +0.047 [−0.013, +0.106] |
+| P7 − T8 | −2.827 [−3.804, −1.901] | −2.505 [−3.540, −1.563] | +0.044 [−0.007, +0.094] | +0.053 [+0.002, +0.111] |
+| P7 − P5 | +0.260 [−0.002, +0.568] | +0.333 [−0.033, +0.844] | −0.003 [−0.015, +0.010] | −0.008 [−0.028, +0.007] |
+| P7 − no-interaction | +0.160 [+0.002, +0.360] | +0.145 [−0.022, +0.350] | −0.004 [−0.014, +0.007] | −0.003 [−0.012, +0.007] |
+| P7 − no-rule | −0.057 [−0.171, 0.000] | −0.057 [−0.171, 0.000] | −0.002 [−0.006, 0.000] | +0.005 [0.000, +0.016] |
+| P7 − static | +0.124 [−0.014, +0.314] | +0.109 [−0.044, +0.302] | −0.003 [−0.014, +0.007] | −0.001 [−0.010, +0.008] |
+
+- **学生运行层面**（3 个 train_seed 聚类；P7−P6 门控均值）：seed0 −0.280、seed1 −1.419、seed2 −0.955；**0/3 为正**；cluster bootstrap 区间 [−1.419, −0.280]；每个运行内部 24 个状态中位差均为 0（多数状态门控拒绝，回退贪心）。
+- **场景层面**（8 个 scene_seed 聚类均值）：99101 +0.645、99103 −1.389、99106 −1.537、99108 −0.199、99111 0.000、99113 −1.365、99116 −2.841、99118 −0.391；仅 1/8 场景为正，聚类区间 [−1.621, −0.201]。
+- **checkpoint 层面**（P7−P6 gate）：ep100 −2.159（24 状态，min −8.576, max 2.535）、ep200 −0.160、ep400 −0.334。
+
+### 3.4 确认集辅助统计
+
+- 规则触发：36/72 状态（steps_left=20 的 18 个和 steps_left=5 的 18 个），但仅 **1/72** 状态改变 UID；关闭规则反而 raw/gate 高 0.057。
+- 交互项改变 UID：7/72 状态；完整 P7 相对 static raw +0.124、gate +0.109（CI 均跨 0），相对 no-interaction raw +0.160 显著但 gate +0.145 CI 跨 0。
+- 所选用户平均距离 217.0 m、海面占比 0.997；平均 jammer power ratio 0.576；steps_left 覆盖 {80,40,20,5} 各 18 状态；合法率 1.0、冲突 0。
+- 特征选择百分位（确认集）：`secrecy_margin_norm` 0.963、`jammed_secrecy_capacity_norm` 0.957、`zone_bonus` 0.877、`legal_link_q_norm` 0.875、`est_compute_energy_norm` 0.577、`est_processed_norm` 0.517、`backlog_norm` 0.441、`service_cost_norm` 0.288、`eve_link_q_norm` 0.140；`unblocked_norm` 1.0、`sea_flag` 0.998（池饱和），battery 不适用。
+- 候选生成时间：P7 26.6 ms/状态，P6 27.2 ms/状态，T6/T7/T8 约 5.7–6.1 ms/状态；DeployGate 20 额外模拟步/请求；全程零新增 API；确认评估墙钟约 203 s（4 进程）。
+
+### 3.5 预注册判定（`confirm/confirm_decision.json`）
+
+| 标准 | 结果 | 通过 |
+|---|---|---:|
+| P7−P6 DeployGate 点估计 ≥ +0.25 | −0.885 | 否 |
+| 配对 95% CI 下界 ≥ 0 | [−1.605, −0.200] | 否 |
+| ≥2/3 学生运行同向 | 0/3 | 否 |
+| ΔSSR vs T0 ≥ −0.01 | +0.063 | 是 |
+| 正确跨状态 P10 ≥ −1.0 | −1.855 | 否 |
+| 最差状态不比 P6 差 >1.0 | −6.003 vs P6 −6.303 | 是 |
+| 合法率 1.0 | 1.0 | 是 |
+| ΔDelay ≤ 0.025 s | +0.015 | 是 |
+| ΔEndBacklog ≤ −0.5 Mb | −0.992 | 是 |
+| ΔEcomp ≤ 60 J | +40.446 | 是 |
+| P7−P6 ΔSSR 非劣性 ≥ −0.01 | +0.066 | 是 |
+| **正式 GO** | **4 项核心失败** | **NO-GO** |
+
+探索性条件：门控相对贪心正收益 2.147 且 CI [1.283, 3.072] 排除 0；SSR raw +0.063 / gated +0.075；尾部 P10 −1.855 ≥ P6 −1.642−1.0、最差 −6.003 ≥ P6 −6.303−1.0；合法率/时延/积压/能耗全部通过；**唯一失败项为 P7−P6 门控点估计 −0.885 < −0.25**。因此 `exploratory_training_allowed=false`，**不启动 v85 训练**。
+
+## 4. 结论与研究状态
+
+- **真实 P7 已成功生成、冻结、开发评估并通过全新独立确认；正式结论 NO-GO，探索性训练条件不满足。** 这是对真实 LLM 物理感知 UID 教师的正式质量判定，不再只是调用基础设施失败。
+- P7 的安全语义指标相对贪心略正（ΔSSR +0.063，门控 SSR +0.075）、物理约束与尾部最差状态合格；但收益显著低于同特征同表达空间的自动搜索教师 P6（gate −0.885）且未超过人工 T6/T8，不能证明 LLM 先验在 UID 静态权重路由上带来可靠增益。
+- 按预注册停止规则：不重调 prompt/模型、不重搜 P6 或 UID 权重、不改 v53 奖励、不放宽护栏、不启动 v85；本轮不再新增零 API 教师诊断版本或新研究方向。若后续继续，应另行提交有限新机制方案（优先转向 `semantic_k`/`offload_ratio` 联合安全语义资源分配，由 LLM 生成高层安全约束、数学算法与 MAPPO 做数值决策），但本轮不执行。
+- 论文核心目标不变：只有在真实 LLM 通过公平教师质量确认后，才进入 v85 配对检查点知识迁移训练；本轮没有训练结果可报告，也不以探索性名义掩盖 NO-GO。
 
 ## 5. 产物清单
 
-- `pre_call_audit.md`（公平性/常数/off/k 近似/预算审计）
-- `llm_p7_prep/llm_prompt_v84.txt`、`llm_response_schema_v84.json`、`llm_budget_v84.json`（调用时冻结原样）
-- `llm_budget_runtime_p7.json`（授权激活时间、SHA256、预算守卫）
-- `p7_real_result.json`（真实 3 次调用完整记录；无冻结策略）
-- `scripts/v84_live_run_p7.py`（真实调用 runner）
+- 修复与测试：`llm_p7_prep/llm_response_schema_v84_hotfix1.json`（新 SHA256）、`llm_budget_v84_hotfix1.json`、`schema_hotfix1_test_report.json`、`scripts/v84_live_schema_hotfix_test.py`。
+- 真实调用：`scripts/v84_live_resume_run_p7.py`、`p7_hotfix1_real_result.json`、`p7_hotfix1_policy_frozen.json`、`llm_budget_runtime_p7_hotfix1.json`；旧 HALTED：`HALTED_README_initial.md`、`p7_real_result.json`、旧 schema、`llm_budget_runtime_p7.json`。
+- 开发评估：`scripts/v84_live_eval_p7.py`、`dev_eval/`（`p7_dev_cand_raw72.csv`、`p7_dev_gates72.csv`、`p7_dev_raw_summary.csv`、`p7_dev_gate_summary.csv`、`p7_dev_paired_diffs.csv`、`p7_dev_by_ep.csv`、`p7_dev_aux.json`、`all_dev_*`）。
+- 独立确认：`confirm/confirm_prereg.json`、`scripts/v84_live_confirm.py`、`confirm/confirm_states72.jsonl`、`confirm/confirm_cand_raw72.csv`、`confirm/confirm_gates72.csv`、`confirm/confirm_raw_summary.csv`、`confirm/confirm_gate_summary.csv`、`confirm/confirm_paired_diffs.csv`、`confirm/confirm_by_student_run.csv`、`confirm/confirm_by_scene.csv`、`confirm/confirm_by_ep_p7_minus_p6.csv`、`confirm/confirm_by_ep.csv`、`confirm/confirm_aux.json`、`confirm/confirm_decision.json`。
+- 图表：`figures/fig1_p7_dev_confirm_gate.png`、`fig2_p7_minus_p6_confirm_sensitivity.png`、`fig3_p7_ablations.png`（英文科研图，由 `scripts/v84_live_plot.py` 生成）。
+- 原 HALTED commit：`b2e2cf4`；本轮新产物将另行提交并推送。

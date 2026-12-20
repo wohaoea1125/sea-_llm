@@ -1,0 +1,188 @@
+{
+  "created_at_utc+8": "2026-12-20T20:42:27+0800",
+  "old_schema": "llm_response_schema_v84.json",
+  "old_schema_sha256": "2c06aa3c97c1175b07215efe9a719bb9c61ab5bbf13474452913c3c8f7731a64",
+  "new_schema": "llm_response_schema_v84_hotfix1.json",
+  "new_schema_sha256": "2a296f25d3c244caf903eaa4697f97cab9e3ec10ae011b5479c3660c9cb1476c",
+  "all_passed": true,
+  "n_tests": 21,
+  "n_passed": 21,
+  "tests": [
+    {
+      "test": "old_schema_reproduces_additionalProperties_defect",
+      "expected": true,
+      "passed": true,
+      "detail": "Additional properties are not allowed ('steps_left_lte' was unexpected)"
+    },
+    {
+      "test": "fixed_valid_steps_left_lte",
+      "expected": true,
+      "passed": true,
+      "detail": "schema + P6 whitelist pass"
+    },
+    {
+      "test": "fixed_valid_jammer_power_gt",
+      "expected": true,
+      "passed": true,
+      "detail": "schema + P6 whitelist pass"
+    },
+    {
+      "test": "fixed_valid_no_rule_no_interaction",
+      "expected": true,
+      "passed": true,
+      "detail": "schema + P6 whitelist pass"
+    },
+    {
+      "test": "reject_extra_top_level_field",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:Additional properties are not allowed ('when_extra' was unexpected); whitelist:unexpected top-level keys: {'when_extra'}"
+    },
+    {
+      "test": "reject_extra_when_field",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:{'steps_left_lte': 20, 'extra': 1} is not valid under any of the given schemas; whitelist:rule condition must be steps_left_lte=20 or jammer_power_gt=0.75"
+    },
+    {
+      "test": "reject_wrong_type_string_steps",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:{'steps_left_lte': '20'} is not valid under any of the given schemas; whitelist:rule condition must be steps_left_lte=20 or jammer_power_gt=0.75"
+    },
+    {
+      "test": "reject_illegal_steps_threshold_30",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:{'steps_left_lte': 30} is not valid under any of the given schemas; whitelist:rule condition must be steps_left_lte=20 or jammer_power_gt=0.75"
+    },
+    {
+      "test": "reject_illegal_operator_key",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:{'steps_left_lt': 20} is not valid under any of the given schemas; whitelist:rule condition must be steps_left_lte=20 or jammer_power_gt=0.75"
+    },
+    {
+      "test": "reject_illegal_jammer_threshold_0.5",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:{'jammer_power_gt': 0.5} is not valid under any of the given schemas; whitelist:rule condition must be steps_left_lte=20 or jammer_power_gt=0.75"
+    },
+    {
+      "test": "reject_over_range_weight",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:1.5 is greater than the maximum of 1.0; whitelist:weight backlog_norm=1.5 outside P6-compatible range [0.0,1.0]"
+    },
+    {
+      "test": "reject_multiple_interactions",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:[{'a': 'backlog_norm', 'b': 'secrecy_margin_norm', 'weight': 0.1}, {'a': 'backlog_norm', 'b': 'legal_link_q_norm', 'weight': 0.1}] is too long; whitelist:interactions must be a list with at most 1 item"
+    },
+    {
+      "test": "reject_multiple_rules",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:[{'when': {'steps_left_lte': 20}, 'weight_adjust': {'secrecy_margin_norm': 0.1}}, {'when': {'steps_left_lte': 20}, 'weight_adjust': {'eve_link_q_norm': -0.1}}] ; whitelist:rules must be a list with at most 1 item"
+    },
+    {
+      "test": "reject_unknown_weight_feature",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:Additional properties are not allowed ('unknown_feature' was unexpected); whitelist:weights must contain exactly all 12 feature keys"
+    },
+    {
+      "test": "reject_battery_nonzero_weight",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:0.05 is greater than the maximum of 0; whitelist:weight battery_norm=0.05 outside P6-compatible range [0.0,0.0]"
+    },
+    {
+      "test": "reject_battery_in_rule_adjust",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:Additional properties are not allowed ('battery_norm' was unexpected); whitelist:rule adjustment feature must be a valid non-battery feature"
+    },
+    {
+      "test": "reject_unknown_interaction_pair",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:{'a': 'backlog_norm', 'b': 'eve_link_q_norm', 'weight': 0.1} is not valid under any of the given schemas; whitelist:interaction pair not in allowed P6 pairs"
+    },
+    {
+      "test": "reject_rule_delta_over_0.2",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:0.3 is greater than the maximum of 0.2; whitelist:rule adjustment must be finite and in [-0.2,0.2]"
+    },
+    {
+      "test": "reject_interaction_weight_over_0.3",
+      "expected": true,
+      "passed": true,
+      "detail": "schema:0.5 is greater than the maximum of 0.3; whitelist:interaction weight must be finite and in [-0.3,0.3]"
+    },
+    {
+      "test": "regression_3_previous_real_responses_fixed_schema_only",
+      "expected": true,
+      "passed": true,
+      "detail": "[{\"attempt\": 1, \"fixed_schema_and_whitelist\": \"pass\", \"used_for_policy_or_reward\": false}, {\"attempt\": 2, \"fixed_schema_and_whitelist\": \"pass\", \"used_for_policy_or_reward\": false}, {\"attempt\": 3, \"fixed_schema_and_whitelist\": \"pass\", \"used_for_policy_or_reward\": false}]"
+    },
+    {
+      "test": "mock_e2e_schema_whitelist_serialize_hash_score_assign_legal",
+      "expected": true,
+      "passed": true,
+      "detail": "{\"mock_not_real_llm\": true, \"schema_pass\": true, \"whitelist_pass\": true, \"canonical_sha256\": \"3f684b999a62615000b47713de138001e36efe5d2da6e1ef6171f22ff43df498\", \"serialized_chars\": 577, \"state_idx\": 6001, \"scene_seed\": 97001, \"gate_step\": 1, \"agents\": [\"uav_0\", \"uav_1\", \"uav_2\", \"uav_3\"], \"candidate_uids\": [18, 15, 16, 13], \"uid_legality_rate\": 1.0, \"internal_uid_conflicts\": 0.0, \"score_matrix_shape\": [4, 25], \"continuous_action_shape\": [4], \"e2e_pass\": true}"
+    }
+  ],
+  "previous_real_responses_regression": [
+    {
+      "attempt": 1,
+      "fixed_schema_and_whitelist": "pass",
+      "used_for_policy_or_reward": false
+    },
+    {
+      "attempt": 2,
+      "fixed_schema_and_whitelist": "pass",
+      "used_for_policy_or_reward": false
+    },
+    {
+      "attempt": 3,
+      "fixed_schema_and_whitelist": "pass",
+      "used_for_policy_or_reward": false
+    }
+  ],
+  "mock_e2e": {
+    "mock_not_real_llm": true,
+    "schema_pass": true,
+    "whitelist_pass": true,
+    "canonical_sha256": "3f684b999a62615000b47713de138001e36efe5d2da6e1ef6171f22ff43df498",
+    "serialized_chars": 577,
+    "state_idx": 6001,
+    "scene_seed": 97001,
+    "gate_step": 1,
+    "agents": [
+      "uav_0",
+      "uav_1",
+      "uav_2",
+      "uav_3"
+    ],
+    "candidate_uids": [
+      18,
+      15,
+      16,
+      13
+    ],
+    "uid_legality_rate": 1.0,
+    "internal_uid_conflicts": 0.0,
+    "score_matrix_shape": [
+      4,
+      25
+    ],
+    "continuous_action_shape": [
+      4
+    ],
+    "e2e_pass": true
+  },
+  "note": "Previous 3 real responses used ONLY as validator regression; never frozen, never reward-evaluated, never selected for experiments."
+}

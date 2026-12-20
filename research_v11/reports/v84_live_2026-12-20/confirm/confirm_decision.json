@@ -1,0 +1,86 @@
+{
+  "created_at_utc+8": "2026-12-20T20:50:56+08:00",
+  "p7_policy_sha256": "eed848c50beeb59b774ddb1f7cd76f02d75625a343e5b6dd39d22e90484f9e5d",
+  "strongest_non_llm": "p6_search_physics",
+  "formal_go": false,
+  "exploratory_training_allowed": false,
+  "primary_p7_minus_p6_deploy_gate": {
+    "mean": -0.8846218773742264,
+    "ci": [
+      -1.60543743791533,
+      -0.1999712037350566
+    ],
+    "student_runs_positive": 0,
+    "student_run_means": {
+      "0": -0.27959927350411834,
+      "1": -1.4192670068137083,
+      "2": -0.9549993518048535
+    },
+    "cluster_sensitivity_student_run": {
+      "n_clusters": 3,
+      "cluster_means": [
+        -0.27959927350411834,
+        -1.4192670068137083,
+        -0.9549993518048535
+      ],
+      "ci_lo": -1.4192670068137083,
+      "ci_hi": -0.27959927350411834,
+      "positive_clusters": 0
+    },
+    "cluster_sensitivity_scene": {
+      "n_clusters": 8,
+      "cluster_means": [
+        0.6449913161974142,
+        -1.3887454227912635,
+        -1.536868191866115,
+        -0.19915810595876834,
+        0.0,
+        -1.3649703913943567,
+        -2.8409788993962577,
+        -0.3912453237844666
+      ],
+      "ci_lo": -1.6211924947634082,
+      "ci_hi": -0.20103792516192262,
+      "positive_clusters": 1
+    },
+    "ci_note": "point >=0.25 is minimum meaningful difference; CI lower>=0 only proves gain>0"
+  },
+  "p7_deploy_gate_vs_greedy_ci": [
+    1.2827252055502831,
+    3.0723541671012957
+  ],
+  "tail": {
+    "p7_p10": -1.8548235769854768,
+    "p6_p10": -1.641821903547772,
+    "p7_worst": -6.003294492650134,
+    "p6_worst": -6.302593919814901
+  },
+  "checks_formal_go": {
+    "point_gain_vs_P6_ge_0.25": false,
+    "paired_95ci_lower_nonneg": false,
+    "at_least_2_of_3_student_runs_positive": false,
+    "delta_ssr_vs_greedy_T0_ge_-0.01": true,
+    "cross_state_p10_ge_-1.0": false,
+    "worst_state_within_P6_minus_1.0": true,
+    "legality_1.0": true,
+    "delta_delay_le_0.025": true,
+    "delta_end_backlog_le_-0.5": true,
+    "delta_ecomp_le_60": true,
+    "delta_ssr_P7_minus_P6_ge_-0.01": true
+  },
+  "checks_exploratory": {
+    "gate_vs_greedy_positive_point": true,
+    "gate_vs_greedy_positive_paired_ci_lower_gt_0": true,
+    "gate_vs_P6_point_ge_-0.25": false,
+    "raw_ssr_vs_T0_ge_-0.01": true,
+    "gated_ssr_net_vs_T0_ge_-0.01": true,
+    "p10_within_P6_minus_1.0": true,
+    "worst_within_P6_minus_1.0": true,
+    "legality_1.0": true,
+    "delay_le_0.025": true,
+    "end_backlog_le_-0.5": true,
+    "ecomp_le_60": true
+  },
+  "decision": "NO_GO",
+  "note": "If exploratory only, formal NO-GO is preserved and any v85 probe is a limited exploratory knowledge-transfer probe, not formal teacher quality GO."
+}

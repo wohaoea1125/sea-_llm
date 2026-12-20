@@ -1,0 +1,75 @@
+{
+  "recorded_at_utc+8": "2026-12-20T20:50:00+08:00",
+  "stage": "v84-Live P7 (hotfix1 real LLM) independent confirmation — preregistered BEFORE any confirmation state evaluation",
+  "status": "P7 already frozen before confirmation; strengths/criteria frozen here; confirmation scenes/streams new and disjoint from v83/v84 dev data; no API calls in confirmation; no criterion may be relaxed after seeing results",
+  "frozen_p7": {
+    "model_requested": "qwen-flash-2025-07-28",
+    "real": true,
+    "mock": false,
+    "frozen_at_utc+8": "2026-12-20T20:43:09+08:00",
+    "policy_canonical_sha256": "eed848c50beeb59b774ddb1f7cd76f02d75625a343e5b6dd39d22e90484f9e5d",
+    "schema_file": "reports/v84_live_2026-12-20/llm_p7_prep/llm_response_schema_v84_hotfix1.json",
+    "schema_sha256": "2a296f25d3c244caf903eaa4697f97cab9e3ec10ae011b5479c3660c9cb1476c",
+    "result_file": "reports/v84_live_2026-12-20/p7_hotfix1_real_result.json",
+    "frozen_policy_file": "reports/v84_live_2026-12-20/p7_hotfix1_policy_frozen.json",
+    "prior_halted_record_preserved": "p7_real_result.json + old schema + commit b2e2cf4; prior 3 responses were used ONLY for validator regression, never frozen/evaluated/selected",
+    "note": "P7 has 1 interaction (backlog x secrecy_margin +0.2) and 1 rule (steps_left<=20 -> secrecy_margin +0.1)"
+  },
+  "fair_comparators": {
+    "non_llm_teachers": ["t6_human_score", "t7_search_score", "p5_human_physics", "p6_search_physics"],
+    "old_llm_control": "t8_llm_score (NOT counted as non-LLM; reported separately)",
+    "strongest_non_llm_frozen_before_confirm": "p6_search_physics",
+    "strongest_non_llm_freeze_basis": "v84 dev (72 reused states): P6 DeployGate 3.049 > T6 3.037 > T7 2.810 > P5 1.729; P6 frozen from dev-only search, not re-searched",
+    "P7_ablations": ["p7_llm_physics(full)", "p7_no_interaction", "p7_no_rule", "p7_static"]
+  },
+  "independent_state_set": {
+    "student_runs": "v81_DeployGate_seed0/1/2, checkpoints ep100/200/400 (9 strata x 8 states = 72 states)",
+    "transparency": "No existing 3-run set is fully unseen: DeployGate_s0/1/2 were used in v83-Live confirmation (not in T7/P6 parameter selection). They are used here with entirely new scene seeds, gate steps, state_idx and CRN streams; plus train_seed-level and scene-level sensitivity analyses.",
+    "new_scene_seeds": [99101, 99103, 99106, 99108, 99111, 99113, 99116, 99118],
+    "gate_steps_per_stratum": [1, 41, 61, 76, 1, 41, 61, 76],
+    "gate_step_rationale": "includes near-end steps_left=20/5 to test the P7 dynamic rule; dev states only had steps_left 40/80 so rule was never triggered in dev",
+    "state_idx_range": [7001, 7072],
+    "new_random_streams": {
+      "verify": "seed 850000 + state_idx*137 + r*7919, offset 307 + 149*r + (state_idx % 17), r=0,1,2, H=10",
+      "deploy_gate": "seed 930000 + state_idx*101, offset 83 + (state_idx % 11), H=10",
+      "sample_action": "seed 820000 + state_idx*139",
+      "note": "disjoint from all v83/v84 dev/confirm stream seed/offset ranges"
+    },
+    "H": 10,
+    "n_verify_streams": 3
+  },
+  "primary_metric": "DeployGate net delta-G per request (H=10 deployment-consistent branch, same CRN/budget for all teachers; rejected request falls back to greedy baseline, net reward 0)",
+  "minimal_meaningful_gain": 0.25,
+  "formal_go_criteria": {
+    "point_estimate_vs_P6_deploy_gate_min": 0.25,
+    "paired_95ci_lower_bound_min": 0.0,
+    "note_on_ci": "Point estimate >= +0.25 is a minimum meaningful difference; CI lower bound >= 0 only proves gain > 0, NOT that gain > +0.25. Both statements reported separately.",
+    "student_run_direction_rule": "P7-P6 paired DeployGate net difference > 0 in at least 2 of 3 independent student runs (train_seed 0/1/2, averaged over ckpt/scene states)",
+    "delta_ssr_vs_greedy_T0_min_msuts_per_s": -0.01,
+    "correct_cross_state_p10_min": -1.0,
+    "worst_state_vs_P6_max_degradation": 1.0,
+    "legality_rate_required": 1.0,
+    "delta_delay_vs_T0_max_s": 0.025,
+    "delta_end_backlog_vs_T0_max_mb": -0.5,
+    "delta_ecomp_vs_T0_max_j": 60.0,
+    "delta_ssr_P7_minus_P6_non_inferiority_min_msuts_per_s": -0.01,
+    "information_leakage": "P7 frozen policy uses only llm_observation + fixed greedy-prefix off/k; no future sample/label/hidden state; audit passes"
+  },
+  "exploratory_training_branch_criteria_if_formal_not_go": {
+    "condition": "Only if formal GO is NOT met; formal NO-GO verdict MUST be preserved; exploratory probe must not be presented as formal teacher-quality GO",
+    "deploy_gate_vs_vanilla_greedy_positive_and_ci": "P7 DeployGate net reward vs T0 greedy mean > 0 and paired 95% CI lower bound > 0",
+    "relative_to_strongest_non_llm_point_estimate_min": -0.25,
+    "raw_candidate_ssr_vs_T0_min_msuts_per_s": -0.01,
+    "per_request_gated_ssr_net_vs_T0_min_msuts_per_s": -0.01,
+    "tail_p10_and_worst_vs_P6_max_degradation": 1.0,
+    "guardrails": "no obvious violation of delay <= +0.025 s, end backlog <= -0.5 Mb, ecomp <= +60 J vs T0; legality 100%; no information leakage",
+    "allowed_action": "If all satisfied, one limited exploratory paired-checkpoint v85 training probe may be run within prior authorization (ep100 fork, A/C/D/E, 3 seeds, 100-200 new episodes); otherwise no P7 training."
+  },
+  "sensitivity_analyses": [
+    "student-run level clustering (3 train_seed clusters; mean per run and sign consistency)",
+    "scene-level clustering (8 scene_seed clusters; mean per scene and bootstrap over scenes)",
+    "checkpoint strata ep100/200/400 separately"
+  ],
+  "evaluation_teachers": ["t6_human_score", "t7_search_score", "t8_llm_score", "p5_human_physics", "p6_search_physics", "p7_llm_physics", "p7_no_interaction", "p7_no_rule", "p7_static"],
+  "post_confirm_action": "If formal GO or exploratory criteria met -> immediately proceed to v85 paired ep100-fork probe A/C/D/E, 3 seeds, 100-200 episodes within existing authorization; report total runs/env steps/sim branches/runtime estimate before launch. If neither -> no P7 training; keep NO-GO; no more LLM calls or UID weight search; pivot to semantic_k/offload/safety-resource mechanism separately."
+}

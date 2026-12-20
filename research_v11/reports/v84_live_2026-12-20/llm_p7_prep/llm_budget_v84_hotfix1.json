@@ -1,0 +1,27 @@
+{
+  "status": "AUTHORIZED_HOTFIX1_RESUME",
+  "authorization": "owner 2026-12-20 message: v84-Live Schema Hotfix & Resume, new calls max 3, new budget <= CNY 0.00751765 so prior actual 0.00248235 + new <= 0.01",
+  "schema_file": "llm_response_schema_v84_hotfix1.json",
+  "schema_sha256": "2a296f25d3c244caf903eaa4697f97cab9e3ec10ae011b5479c3660c9cb1476c",
+  "prompt_file": "llm_prompt_v84.txt",
+  "model": "qwen-flash-2025-07-28",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "planned_normal_requests": 1,
+  "new_max_requests_with_retries": 3,
+  "max_prompt_tokens_per_call": 6000,
+  "max_completion_tokens_per_call": 800,
+  "new_cost_cap_cny": 0.00751765,
+  "prior_actual_cost_cny": 0.00248235,
+  "cumulative_cost_cap_cny": 0.01,
+  "pricing_cny_per_million_input_output": [0.15, 1.5],
+  "conservative_max_cost_per_call_cny": 0.0021,
+  "price_note": "Alibaba Cloud Model Studio qwen-flash published list prices checked 2026-12-20: CNY 0.15/1M input, CNY 1.5/1M output (conservative non-batch price assumption, same as prior authorized run); actual usage cost recorded and guarded",
+  "budget_guard": "before each call: new_cumulative_actual + conservative per-call 0.0021 <= 0.00751765 and prior_actual + new_cumulative <= 0.01; after call actual usage cost added and <=0.01 cumulative; stop if exceeded",
+  "retry_rule": "same prompt; retry only on API/transport error or strict JSON schema/whitelist validation failure; max 3 calls total in this new authorization; first valid policy immediately frozen; no reward-based retry; any deterministic validator/code defect -> stop and zero-API fix",
+  "previous_halted_artifacts_preserved": [
+    "llm_response_schema_v84.json",
+    "p7_real_result.json",
+    "llm_budget_runtime_p7.json",
+    "commit b2e2cf4"
+  ]
+}

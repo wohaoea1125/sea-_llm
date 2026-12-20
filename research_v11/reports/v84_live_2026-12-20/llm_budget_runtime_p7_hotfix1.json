@@ -1,0 +1,33 @@
+{
+  "enabled": true,
+  "owner_authorized": true,
+  "authorized_plan": "Schema Hotfix & Resume (owner 2026-12-20)",
+  "activation_time_utc+8": "2026-12-20T20:43:03+08:00",
+  "model": "qwen-flash-2025-07-28",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "new_max_calls": 3,
+  "max_prompt_tokens_per_call": 6000,
+  "max_completion_tokens_per_call": 800,
+  "new_cost_cap_cny": 0.00751765,
+  "prior_actual_cost_cny": 0.00248235,
+  "cumulative_cost_cap_cny": 0.01,
+  "pricing_cny_per_million_input_output": [
+    0.15,
+    1.5
+  ],
+  "conservative_max_cost_per_call_cny": 0.0021,
+  "conservative_max_cost_3_calls_cny": 0.0063,
+  "price_check": "Alibaba Cloud Model Studio qwen-flash public list price checked 2026-12-20: CNY 0.15/1M input, CNY 1.5/1M output (conservative non-batch); recorded actual usage-based cost",
+  "prompt_file": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\llm_p7_prep\\llm_prompt_v84.txt",
+  "prompt_sha256": "c2c43b726c99c0d8044c1b0389835b287247c9aa4e0ba65a11ea371cbd83dfab",
+  "schema_file": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\llm_p7_prep\\llm_response_schema_v84_hotfix1.json",
+  "schema_sha256": "2a296f25d3c244caf903eaa4697f97cab9e3ec10ae011b5479c3660c9cb1476c",
+  "budget_file": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\llm_p7_prep\\llm_budget_v84_hotfix1.json",
+  "budget_file_sha256": "d06b20265adb49542c85158474a65e7311160864f875f9cedddc04219bc93cb0",
+  "hotfix_test_report": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\schema_hotfix1_test_report.json",
+  "hotfix_test_report_sha256": "04ea291faa45eb98792e0ac75d6ad01fdf1e01e0abecc0658b5b4f6c915d7960",
+  "hotfix_all_tests_passed": true,
+  "prior_halted_result": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\p7_real_result.json",
+  "prior_halted_commit": "b2e2cf4",
+  "retry_protocol": "max 3 new calls; retry only API/transport or strict schema/whitelist failure; deterministic validator/code defect -> stop immediately; first valid policy frozen immediately; no reward-based retry"
+}
