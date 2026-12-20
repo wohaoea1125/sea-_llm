@@ -1,0 +1,688 @@
+{
+  "seed": 840001,
+  "n_candidates": 24,
+  "grid": {
+    "backlog_norm": [
+      0.0,
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1.0
+    ],
+    "service_cost_norm": [
+      -0.6,
+      -0.4,
+      -0.2,
+      0.0,
+      0.2
+    ],
+    "unblocked_norm": [
+      0.0,
+      0.2,
+      0.4
+    ],
+    "sea_flag": [
+      -0.1,
+      0.0,
+      0.1
+    ],
+    "zone_bonus": [
+      0.0,
+      0.1
+    ],
+    "battery_norm": [
+      0.0
+    ],
+    "legal_link_q_norm": [
+      0.0,
+      0.2,
+      0.4,
+      0.6,
+      0.8
+    ],
+    "eve_link_q_norm": [
+      -0.6,
+      -0.4,
+      -0.2,
+      0.0
+    ],
+    "secrecy_margin_norm": [
+      0.0,
+      0.3,
+      0.6,
+      0.9
+    ],
+    "jammed_secrecy_capacity_norm": [
+      0.0,
+      0.3,
+      0.6,
+      0.9
+    ],
+    "est_processed_norm": [
+      0.0,
+      0.2,
+      0.5,
+      0.8
+    ],
+    "est_compute_energy_norm": [
+      -0.4,
+      -0.2,
+      0.0
+    ]
+  },
+  "candidates": [
+    {
+      "weights": {
+        "backlog_norm": 0.4,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.0,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": -0.6,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "service_cost_norm",
+          "weight": 0.15
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 1.0,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.6,
+        "eve_link_q_norm": 0.0,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.0,
+        "service_cost_norm": -0.2,
+        "unblocked_norm": 0.2,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": -0.2,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [],
+      "rules": [
+        {
+          "when": {
+            "jammer_power_gt": 0.75
+          },
+          "weight_adjust": {
+            "zone_bonus": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.6,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": 0.0,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.8,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [],
+      "rules": [
+        {
+          "when": {
+            "jammer_power_gt": 0.75
+          },
+          "weight_adjust": {
+            "est_processed_norm": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.4,
+        "service_cost_norm": -0.6,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.8,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.8,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [
+        {
+          "a": "secrecy_margin_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": -0.3
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.0,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.4,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.2,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.3,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": -0.3
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 1.0,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.6,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.3,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "legal_link_q_norm",
+          "weight": -0.15
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.2,
+        "service_cost_norm": -0.2,
+        "unblocked_norm": 0.4,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.0,
+        "eve_link_q_norm": -0.6,
+        "secrecy_margin_norm": 0.6,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.8,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "est_processed_norm": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 1.0,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.2,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.2,
+        "eve_link_q_norm": -0.6,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.3,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": -0.4
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": -0.15
+        }
+      ],
+      "rules": [
+        {
+          "when": {
+            "jammer_power_gt": 0.75
+          },
+          "weight_adjust": {
+            "sea_flag": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.8,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.4,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.2,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "secrecy_margin_norm",
+          "weight": -0.3
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.6,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.4,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.8,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.3,
+        "jammed_secrecy_capacity_norm": 0.0,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "secrecy_margin_norm",
+          "weight": 0.15
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.2,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.2,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.6,
+        "eve_link_q_norm": 0.0,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": 0.15
+        }
+      ],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "battery_norm": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.2,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.0,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.8,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.8,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "service_cost_norm",
+          "weight": -0.15
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.6,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.0,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": -0.2,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.4
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "legal_link_q_norm",
+          "weight": 0.3
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.4,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.8,
+        "eve_link_q_norm": 0.0,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.3,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "secrecy_margin_norm": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.8,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.4,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.0,
+        "eve_link_q_norm": 0.0,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.4
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": -0.15
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.0,
+        "service_cost_norm": -0.6,
+        "unblocked_norm": 0.0,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.8,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.6,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": 0.15
+        }
+      ],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.8,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.4,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.0,
+        "eve_link_q_norm": 0.0,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "est_processed_norm": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.2,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.0,
+        "sea_flag": -0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": -0.2,
+        "secrecy_margin_norm": 0.6,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.2,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.6,
+        "service_cost_norm": -0.2,
+        "unblocked_norm": 0.4,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.0,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": 0.0
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "secrecy_margin_norm",
+          "weight": 0.15
+        }
+      ],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "service_cost_norm": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 1.0,
+        "service_cost_norm": -0.6,
+        "unblocked_norm": 0.4,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.6,
+        "eve_link_q_norm": -0.6,
+        "secrecy_margin_norm": 0.6,
+        "jammed_secrecy_capacity_norm": 0.6,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.4
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "jammed_secrecy_capacity_norm",
+          "weight": 0.15
+        }
+      ],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "est_compute_energy_norm": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.2,
+        "service_cost_norm": -0.6,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.1,
+        "zone_bonus": 0.1,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.2,
+        "eve_link_q_norm": -0.2,
+        "secrecy_margin_norm": 0.9,
+        "jammed_secrecy_capacity_norm": 0.3,
+        "est_processed_norm": 0.5,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.0,
+        "service_cost_norm": 0.0,
+        "unblocked_norm": 0.0,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.4,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.3,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.8,
+        "est_compute_energy_norm": -0.2
+      },
+      "interactions": [],
+      "rules": []
+    },
+    {
+      "weights": {
+        "backlog_norm": 0.2,
+        "service_cost_norm": 0.2,
+        "unblocked_norm": 0.4,
+        "sea_flag": 0.0,
+        "zone_bonus": 0.0,
+        "battery_norm": 0.0,
+        "legal_link_q_norm": 0.2,
+        "eve_link_q_norm": -0.4,
+        "secrecy_margin_norm": 0.3,
+        "jammed_secrecy_capacity_norm": 0.9,
+        "est_processed_norm": 0.0,
+        "est_compute_energy_norm": -0.4
+      },
+      "interactions": [
+        {
+          "a": "backlog_norm",
+          "b": "service_cost_norm",
+          "weight": 0.3
+        }
+      ],
+      "rules": [
+        {
+          "when": {
+            "steps_left_lte": 20
+          },
+          "weight_adjust": {
+            "secrecy_margin_norm": 0.2
+          }
+        }
+      ]
+    }
+  ]
+}

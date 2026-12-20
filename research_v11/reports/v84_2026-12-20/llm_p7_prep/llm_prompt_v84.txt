@@ -1,0 +1,33 @@
+You are designing ONE reusable, interpretable scheduling score policy for a multi-UAV semantic-secrecy mobile edge computing system. Output ONLY a single JSON object matching the provided schema. Do not write code or prose outside JSON.
+
+System: 4 UAVs serve 4 distinct users (one per UAV) chosen jointly from 25 legal users each slot. Each UAV has a fixed channel index; a jammer currently affects at most one UAV channel. Environment reward is fixed and is NOT revealed to you. You are designing a scoring matrix; the assignment maximizes the sum of per-(UAV,user) scores over distinct legal users via a linear assignment solver. Once generated, the policy is frozen; you cannot test or revise it using evaluation feedback.
+
+Observable state fields: UAV positions x/y, battery_pct, is_current_jammed_channel, distances to jammer/Eve; user x/y, region (sea/land), backlog_mbits, link_blocked, dist_to_uavs_m[4], dist_to_jammer_m, dist_to_eve_m; jammer x/y, power_ratio (0..1), current_jammed_channel; Eve x/y; steps_left (including current step; episode length 80); responsibility_zone_for_uav (soft preference only, NOT a hard constraint; all 25 users are legal); legal_uids=[0..24]; joint constraint = choose 4 distinct user IDs, one per UAV. There is NO legal per-user deadline or waiting-time field; do not assume one exists. `battery_norm` is a row constant for each UAV and has ZERO effect on assignment: set its weight to 0. `backlog_norm` already captures user backlog; urgency was removed because it was a near-duplicate rank transform of backlog.
+
+Feature vector (all normalized to [0,1], fixed state-independent bounds; computed from the observable state and KNOWN fixed channel-model constants, deterministic large-scale links without future fading; no future arrivals, no future channel samples, no hidden reward):
+1. backlog_norm = clip(backlog_mbits/10,0,1). Higher = more queued work.
+2. service_cost_norm = 0.5*clip(dist_to_uav_m/800,0,1) + 0.5*clip(est_compute_energy/500 J,0,1). Higher = more expensive service (flight distance + expected compute energy using the student actor's current continuous offload/semantic-k action).
+3. unblocked_norm = 0 if land and link_blocked else 1. Higher = legal uplink not blocked.
+4. sea_flag = 1 for sea user else 0.
+5. zone_bonus = 1 if user is in responsibility_zone_for_uav[i] else 0 (soft preference).
+6. battery_norm = battery_pct/100 (row constant; weight must be 0).
+7. legal_link_q_norm = clip(log2(1+SNR_b_large-scale)/20,0,1). Deterministic large-scale legal uplink quality: sea two-ray gain; land FSPL+1 dB LOS excess or +20 dB if blocked; SNR uses uplink power 1 W and noise 1e-13 W.
+8. eve_link_q_norm = clip(log2(1+SNR_e_large-scale)/20,0,1). Deterministic large-scale Eve link quality (sea two-ray; land ground-channel path loss alpha=1.7, A_U=68.8 +30 dB tx/rx gain; Eve RX gain -20 dB). Higher = more leakage risk.
+9. secrecy_margin_norm = clip(max(log2(1+SNR_b_ls)-log2(1+SNR_e_ls),0)/10,0,1). Deterministic large-scale legal-vs-Eve rate margin.
+10. jammed_secrecy_capacity_norm = clip(max(log2(1+SINR_b_jam)-log2(1+SINR_e_jam),0)/10,0,1). Current-interference secrecy-capacity proxy: if this UAV's channel is currently jammed and jammer power_ratio>0, legal SINR includes jammer interference I_b = P_jam*g_jammer-to-UAV and Eve SINR includes residual jammer-to-Eve interference; otherwise same as unjammed. It is a smooth rate-based proxy, NOT the true semantic secrecy rate (semantic table saturates).
+11. est_processed_norm = clip(expected processed bits in one 1-s slot / 10 Mb,0,1). Uses current student actor continuous action (offload_ratio, semantic_k) for this UAV, deterministic large-scale legal link, local/edge compute capacities (f_ue=1e9, f_uav=2.5e9, s=1000 cycles/bit), semantic similarity at the legal SINR.
+12. est_compute_energy_norm = clip(expected edge+local compute energy in one slot / 500 J,0,1). Uses the same action-conditioned deterministic estimate (energy = kappa*10*f_uav^3*t_edge + kappa*f_ue^3*t_local, kappa=1e-27).
+
+Known physical cautions from prior diagnosis (do NOT use any hidden test result; these are physical facts):
+- A deterministic geometry-only "secrecy proxy" ignoring interference and semantic saturation was found to be nearly uncorrelated with true first-step semantic secrecy rate; prefer the physically grounded link/interference/margin features above rather than blindly maximizing raw distance from Eve/jammer.
+- Choosing users far from UAVs can increase flight distance/cost and reduce link quality; reward and semantic secrecy may require a balance, not pure separation.
+- A UAV currently jammed cannot avoid being the jammed channel by UID choice (one user must be assigned to that UAV), so features must help select the least harmful user for that UAV.
+
+Expression space (strictly limited, whitelist):
+- "weights": an object containing EXACTLY all 12 feature keys above with numeric values in [-2, 2]. These are the base linear weights.
+- "interactions": optional list of at most 2 objects {"a": feature, "b": feature, "weight": w in [-0.5, 0.5]}; allowed pairs only:
+  backlog_norm*jammed_secrecy_capacity_norm, backlog_norm*secrecy_margin_norm, backlog_norm*legal_link_q_norm, backlog_norm*service_cost_norm, secrecy_margin_norm*jammed_secrecy_capacity_norm.
+- "rules": optional list of at most 3 objects {"when": {"steps_left_lte": int} or {"jammer_power_gt": float}, "weight_adjust": {feature: delta in [-0.5,0.5]}}. Rule condition thresholds: steps_left_lte in {10,20,30}; jammer_power_gt in {0.25,0.5,0.75}. Rules adjust base weights when the condition holds (multiple conditions in one rule are ANDed; only one condition per rule).
+- "rationale": a brief string explaining the physical hypothesis (no state-specific labels or numbers from hidden tests).
+
+Design a single robust, physically interpretable policy that balances service/backlog/reward with true semantic-secrecy safety, using the new physics features and, if useful, interactions/state-dependent rules. Do not include extra keys, code, markdown, or commentary outside the JSON object.

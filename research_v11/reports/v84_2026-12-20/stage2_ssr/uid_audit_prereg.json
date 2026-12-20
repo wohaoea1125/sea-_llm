@@ -1,0 +1,42 @@
+{
+  "created_at": "2026-12-20T15:08:14+0800",
+  "subset": "16 evenly spaced confirmation states by sorted state_idx",
+  "state_idx": [
+    6001,
+    6006,
+    6010,
+    6015,
+    6020,
+    6025,
+    6029,
+    6034,
+    6039,
+    6044,
+    6048,
+    6053,
+    6058,
+    6063,
+    6067,
+    6072
+  ],
+  "candidates": [
+    "random_legal",
+    "random_legal_2",
+    "t6_human_score",
+    "t7_search_score",
+    "t8_llm_score",
+    "proxy_only",
+    "true_ssr_first_step",
+    "true_ssr_plus_backlog",
+    "backlog_near",
+    "true_ssr_plus_eve",
+    "true_ssr_plus_proxy"
+  ],
+  "n_candidates": 11,
+  "streams": 2,
+  "branches": 352,
+  "baseline_branches": 32,
+  "H": 10,
+  "crn_protocol": "v83_live_confirm: br_seed=840000+sidx*131+r*7919, off=251+137*r+(sidx%19)",
+  "note": "true-SSR-aware generators are oracle controllability diagnostics only"
+}

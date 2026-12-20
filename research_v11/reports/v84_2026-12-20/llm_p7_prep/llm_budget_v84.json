@@ -1,0 +1,25 @@
+{
+  "enabled": false,
+  "owner_authorization_required": true,
+  "status": "PROPOSED ONLY - NOT AUTHORIZED - DO NOT CALL",
+  "stage": "v84 Phase 7 P7 physics-aware real LLM structured policy",
+  "primary_model": "qwen-flash-2025-07-28",
+  "primary_planned_requests": 1,
+  "primary_max_requests_with_parse_retries": 3,
+  "optional_stronger_reasoning_control": {
+    "enabled": false,
+    "suggestion": "one fixed qwen-plus-tier reasoning model version, exact model id to be confirmed by owner before authorization",
+    "planned_requests": 1,
+    "max_requests_with_parse_retries": 3
+  },
+  "max_prompt_tokens_per_call": 6000,
+  "max_completion_tokens_per_call": 800,
+  "price_assumption_cny_per_million_input_output_primary": [0.15, 1.5],
+  "estimated_cost_primary_1_call_cny": 0.0021,
+  "max_cost_primary_cny": 0.01,
+  "max_cost_primary_usd": 0.003,
+  "max_cost_with_optional_stronger_model_cny": 0.05,
+  "api_key_env": "LLM_API_KEY (runtime only from D:/LLM_MAPPO-main/.env; never stored in logs/files)",
+  "retry_protocol": "Retry only on API/transport error or strict JSON schema/whitelist parse failure; identical prompt; no reward-based selection or prompt editing after seeing evaluation; freeze immediately after first valid policy.",
+  "separation_from_prior_authorization": "v83-Live authorization does not extend to v84; explicit new owner authorization is required before any paid call."
+}

@@ -1,0 +1,39 @@
+{
+  "created_at": "2026-12-20T15:15:51+0800",
+  "dataset": "v83-Live 72 confirmation states, now re-used as DEVELOPMENT data (not blind)",
+  "teachers": [
+    "t6_human_score",
+    "t7_search_score",
+    "t8_llm_score",
+    "p5_human_physics",
+    "p6_search_physics"
+  ],
+  "H": 10,
+  "n_verify_streams": 3,
+  "gates": {
+    "original_gate": "stochastic prefix branch, H=10, seed 770000+sidx*97",
+    "deploy_gate": "greedy prefix branch, H=10, seed 920000+sidx*97, offset 71+sidx%13, accept if dG>0",
+    "reward_security_gate": "same branch as deploy gate; accept iff dG>0 AND dSSR>=-0.01 M-suts/s"
+  },
+  "tau_ssr_msuts_per_s": 0.01,
+  "p5_policy": {
+    "weights": {
+      "backlog_norm": 0.9,
+      "service_cost_norm": -0.5,
+      "unblocked_norm": 0.5,
+      "sea_flag": 0.0,
+      "zone_bonus": 0.1,
+      "battery_norm": 0.0,
+      "legal_link_q_norm": 0.8,
+      "eve_link_q_norm": -0.5,
+      "secrecy_margin_norm": 1.0,
+      "jammed_secrecy_capacity_norm": 1.2,
+      "est_processed_norm": 0.7,
+      "est_compute_energy_norm": -0.3
+    },
+    "interactions": [],
+    "rules": []
+  },
+  "p6_policy_sha256_input": "frozen from p6_search/p6_policy.json after dev-only search",
+  "note": "No final blind test is claimed; new independent scenes/training seeds/random streams will be required later."
+}

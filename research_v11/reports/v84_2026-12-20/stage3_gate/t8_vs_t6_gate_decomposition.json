@@ -1,0 +1,20 @@
+{
+  "confirm": {
+    "raw_diff_t8_minus_t6": 0.42474120345458477,
+    "gate_diff_t8_minus_t6": 0.06138066479680182,
+    "opportunity_loss_diff_t8_minus_t6": 0.24578387166698912,
+    "avoided_loss_diff_t8_minus_t6": -0.11757666699079461,
+    "false_accept_loss_diff_t8_minus_t6": 0.05782673809057448,
+    "gate_mae_t8": 4.9598634935745896,
+    "gate_mae_t6": 4.639123878781233
+  },
+  "dev": {
+    "raw_diff_t8_minus_t6": 0.5114954884378937,
+    "gate_diff_t8_minus_t6": 0.5421259324775232,
+    "opportunity_loss_diff_t8_minus_t6": -0.12635749111795858,
+    "avoided_loss_diff_t8_minus_t6": -0.09572704707832852,
+    "false_accept_loss_diff_t8_minus_t6": 0.020848365573550465,
+    "gate_mae_t8": 5.003992191894833,
+    "gate_mae_t6": 5.1142200591833
+  }
+}
