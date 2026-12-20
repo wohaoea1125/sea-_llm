@@ -1,0 +1,31 @@
+{
+  "enabled": true,
+  "owner_authorized": true,
+  "authorized_plan": "Plan A (owner 2026-12-20 message)",
+  "authorized_run": "v84_live_2026-12-20_owner_authorized_P7_physics_LLM",
+  "activation_time_utc+8": "2026-12-20T16:15:31+08:00",
+  "model": "qwen-flash-2025-07-28",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "planned_requests": 1,
+  "max_requests_with_parse_retries": 3,
+  "max_prompt_tokens_per_call": 6000,
+  "max_completion_tokens_per_call": 800,
+  "max_cost_cny": 0.01,
+  "pricing_cny_per_million_input_output": [
+    0.15,
+    1.5
+  ],
+  "conservative_max_cost_per_call_cny": 0.0021,
+  "conservative_max_cost_3_calls_cny": 0.0063,
+  "price_check_note": "uses same documented CNY pricing assumption as v83-Live runtime; actual usage cost recorded per call and guarded <= CNY 0.01",
+  "api_key_source": "D:/LLM_MAPPO-main/.env LLM_API_KEY (runtime only; never stored/logged)",
+  "estimated_prompt_tokens_local": 1695,
+  "prompt_file": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\llm_p7_prep\\llm_prompt_v84.txt",
+  "schema_file": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\llm_p7_prep\\llm_response_schema_v84.json",
+  "budget_file": "D:\\LLM_MAPPO-main\\research_v11\\reports\\v84_live_2026-12-20\\llm_p7_prep\\llm_budget_v84.json",
+  "prompt_sha256": "c2c43b726c99c0d8044c1b0389835b287247c9aa4e0ba65a11ea371cbd83dfab",
+  "schema_sha256": "f1a9bd7701d9fb45d10e2c85b36b7337ff580bbc9259c6143c534f7a0b189982",
+  "budget_file_sha256": "b0787b115efb75a6d38e4ae22e394af9d3c9f6671ff4b25d99f8a2324777c008",
+  "budget_guard": "before each call: cumulative actual cost + conservative per-call max <= max_cost_cny; after call: actual usage cost added and checked; stop if exceeded",
+  "retry_protocol": "retry identical prompt only on API/transport error or strict schema/whitelist parse failure; max 3 calls; no reward-based retry"
+}

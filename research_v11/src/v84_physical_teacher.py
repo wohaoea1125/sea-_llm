@@ -35,11 +35,13 @@ Jammed secrecy capacity uses current `jammer.power_ratio` and UAV's
 and the same physical-layer interference equations as the environment; it is
 a smooth rate-based secrecy proxy, not the saturated semantic table.
 
-Expected processed bits and compute energy use the student actor's current
-continuous action (offload_ratio, semantic_k) for that UAV at this state,
-provided by candidate generator (`offk_list`); if absent, uses the fixed
-neutral reference (0.5, 10).  No simulator call and no future channel sample
-is used; computing features costs O(UAVs*users) arithmetic per state.
+Expected processed bits and compute energy use the student actor's greedy
+deterministic continuous action (offload_ratio, semantic_k) at the current
+state, passed by the candidate generator (`offk_list`; required, no silent
+fallback).  This is a shared fixed-greedy-prefix approximation for P5/P6/P7
+and is not recomputed per candidate UID.  No simulator call and no future
+channel sample is used; computing features costs O(UAVs*users) arithmetic
+per state.
 """
 from __future__ import annotations
 import math
@@ -117,34 +119,65 @@ def _ground_path_lin(d_m):
 
 
 def _offsets(offk_list):
+    """Return per-UAV (offload_ratio, semantic_k).
+
+    v84-Live correction: missing off/k is an explicit error rather than a silent
+    neutral fallback. The evaluation scripts pass the student actor's greedy
+    deterministic (offload_ratio, semantic_k) at the current decision state;
+    this is a shared fixed-greedy-prefix approximation for P5/P6/P7, not
+    recomputed per candidate UID. It is recorded in the v84-Live README/audit.
+    """
     if offk_list is None:
-        return [(0.5, 10.0)] * 4
+        raise ValueError("offk_list is required: student actor greedy offload_ratio/semantic_k per UAV")
+    if len(offk_list) != 4:
+        raise ValueError(f"offk_list must have 4 UAV entries, got {len(offk_list)}")
     out = []
     for x in offk_list:
         if isinstance(x, dict):
-            out.append((float(x.get("offload_ratio", 0.5)), int(x.get("semantic_k", 10))))
+            if "offload_ratio" not in x or "semantic_k" not in x:
+                raise ValueError("offk dict requires offload_ratio and semantic_k")
+            off, k = float(x["offload_ratio"]), int(x["semantic_k"])
         else:
-            out.append((float(x[0]), int(round(x[1]))))
+            if len(x) < 2:
+                raise ValueError("offk tuple requires (offload_ratio, semantic_k)")
+            off, k = float(x[0]), int(round(x[1]))
+        if not (0.0 <= off <= 1.0) or k < 1:
+            raise ValueError(f"invalid off/k: {off}, {k}")
+        out.append((off, k))
     return out
 
 
 def feature_tensor_v84(obs: dict, offk_list=None) -> np.ndarray:
+    if "uavs" not in obs or "users" not in obs:
+        raise ValueError("observation missing required 'uavs' or 'users'")
+    if "jammer" not in obs or "eve" not in obs:
+        raise ValueError("observation missing required 'jammer' or 'eve'")
+    jammer = obs["jammer"]; eve = obs["eve"]
+    for key in ("x_m", "y_m", "power_ratio"):
+        if key not in jammer:
+            raise ValueError(f"observation jammer missing required field {key}")
+    for key in ("x_m", "y_m"):
+        if key not in eve:
+            raise ValueError(f"observation eve missing required field {key}")
+    if "responsibility_zone_for_uav" not in obs:
+        raise ValueError("observation missing required responsibility_zone_for_uav")
     N = len(obs["uavs"]); M = len(obs["users"])
     X = np.zeros((N, M, len(FEATURES_V84)), dtype=float)
-    zones = obs.get("responsibility_zone_for_uav", {})
+    zones = obs["responsibility_zone_for_uav"]
     zone_sets = {i: set(int(u) for u in zones.get(f"uav_{i}", [])) for i in range(N)}
     offk = _offsets(offk_list)
-    jam_pr = float(obs.get("jammer", {}).get("power_ratio", 0.0))
+    jam_pr = float(jammer["power_ratio"])
     p_jam = P_JAM_MAX * jam_pr
-    jammer = obs.get("jammer", {})
-    j_xyz = np.array([jammer.get("x_m", 0.0), jammer.get("y_m", 0.0), 1.5], dtype=float)
-    eve = obs.get("eve", {})
-    e_xyz = np.array([eve.get("x_m", 0.0), eve.get("y_m", 0.0), 15.0], dtype=float)
+    j_xyz = np.array([jammer["x_m"], jammer["y_m"], 1.5], dtype=float)
+    e_xyz = np.array([eve["x_m"], eve["y_m"], 15.0], dtype=float)
     lcr = F_UE / CYCLES_PER_BIT
     ecr = F_UAV / CYCLES_PER_BIT
     for i in range(N):
         uav = obs["uavs"][i]
-        batt = float(uav.get("battery_pct", 100)) / 100.0
+        for key in ("x_m", "y_m", "battery_pct", "is_current_jammed_channel"):
+            if key not in uav:
+                raise ValueError(f"observation uav[{i}] missing required field {key}")
+        batt = float(uav["battery_pct"]) / 100.0
         uav_xyz = np.array([uav["x_m"], uav["y_m"], 100.0], dtype=float)
         d_jb = float(np.linalg.norm(j_xyz - uav_xyz))
         g_jb = _fspl_lin(d_jb, 1.0)
@@ -155,10 +188,15 @@ def feature_tensor_v84(obs: dict, offk_list=None) -> np.ndarray:
         I_e = beta * EVE_JAM_RESIDUAL * EVE_JAM_GAIN_LIN * p_jam * g_je
         off, k = offk[i]
         for u in obs["users"]:
+            for key in ("id", "x_m", "y_m", "region", "backlog_mbits", "link_blocked", "dist_to_uavs_m"):
+                if key not in u:
+                    raise ValueError(f"observation user missing required field {key}")
             uid = int(u["id"])
+            if uid < 0 or uid >= M or len(u["dist_to_uavs_m"]) <= i:
+                raise ValueError(f"invalid uid or dist_to_uavs_m for user id={uid}")
             d = float(u["dist_to_uavs_m"][i])
-            reg = u.get("region")
-            blocked = bool(u.get("link_blocked")) and reg == "land"
+            reg = u["region"]
+            blocked = bool(u["link_blocked"]) and reg == "land"
             ue_xyz = np.array([u["x_m"], u["y_m"], 15.0 if reg == "land" else 5.0], dtype=float)
             if reg == "sea":
                 gb = abs(_two_ray_gain(ue_xyz, uav_xyz)) ** 2
@@ -181,7 +219,7 @@ def feature_tensor_v84(obs: dict, offk_list=None) -> np.ndarray:
             sim = semantic_similarity(int(k), float(snr_b)) if snr_b > 0 else 0.0
             rb = B_UAV * math.log2(1.0 + max(snr_b, 0.0))
             sr = rb * (AVG_SEM_INFO * sim) / (max(int(k), 1) * SENTENCE_DEN) if rb > 0 and sim > 0 else 0.0
-            task_bits = max(float(u.get("backlog_mbits", 0.0)), 0.0) * 1e6
+            task_bits = max(float(u["backlog_mbits"]), 0.0) * 1e6
             tl = task_bits * (1.0 - off); te = task_bits * off
             pl = min(tl, lcr * DELTA_T)
             ec = DELTA_T / (1.0 / sr + 1.0 / ecr) if sr > 0 and ecr > 0 else 0.0
@@ -193,7 +231,7 @@ def feature_tensor_v84(obs: dict, offk_list=None) -> np.ndarray:
             e_est = e_s + e_l
             est_cost = 0.5 * float(np.clip(d / 800.0, 0.0, 1.0)) + 0.5 * float(np.clip(e_est / 500.0, 0.0, 1.0))
             X[i, uid, :] = [
-                float(np.clip(float(u.get("backlog_mbits", 0.0)) / 10.0, 0.0, 1.0)),
+                float(np.clip(float(u["backlog_mbits"]) / 10.0, 0.0, 1.0)),
                 float(np.clip(est_cost, 0.0, 1.0)),
                 0.0 if blocked else 1.0,
                 1.0 if reg == "sea" else 0.0,
@@ -209,6 +247,10 @@ def feature_tensor_v84(obs: dict, offk_list=None) -> np.ndarray:
     return X
 
 
+def _finite(x):
+    return isinstance(x, (int, float, np.floating)) and math.isfinite(float(x))
+
+
 def _validated_policy(policy: dict) -> dict:
     if not isinstance(policy, dict):
         raise ValueError("policy must be dict")
@@ -218,11 +260,18 @@ def _validated_policy(policy: dict) -> dict:
     w_in = policy.get("weights", {})
     if not isinstance(w_in, dict) or set(w_in) - set(FEATURES_V84):
         raise ValueError("weights keys must be subset of FEATURES_V84")
+    for f, v in w_in.items():
+        if not _finite(v):
+            raise ValueError(f"non-finite weight for {f}")
     weights = {f: float(w_in.get(f, 0.0)) for f in FEATURES_V84}
+    if abs(weights["battery_norm"]) > 1e-12:
+        raise ValueError("battery_norm is a row constant and must have weight 0")
     inter = []
     for it in policy.get("interactions", []) or []:
         if not isinstance(it, dict) or set(it) - {"a", "b", "weight"}:
             raise ValueError("bad interaction")
+        if not _finite(it.get("weight")):
+            raise ValueError("non-finite interaction weight")
         a, b = str(it["a"]), str(it["b"])
         if a not in FEATURES_V84 or b not in FEATURES_V84:
             raise ValueError("unknown interaction feature")
@@ -236,16 +285,102 @@ def _validated_policy(policy: dict) -> dict:
         if not isinstance(r, dict) or set(r) - {"when", "weight_adjust"}:
             raise ValueError("bad rule")
         when = r.get("when", {})
-        if set(when) - {"steps_left_lte", "jammer_power_gt"} or not when:
+        if not isinstance(when, dict) or set(when) - {"steps_left_lte", "jammer_power_gt"} or not when:
             raise ValueError("bad rule condition")
         adj = r.get("weight_adjust", {})
-        if set(adj) - set(FEATURES_V84):
+        if not isinstance(adj, dict) or set(adj) - set(FEATURES_V84):
             raise ValueError("unknown rule feature")
+        for f, v in adj.items():
+            if not _finite(v):
+                raise ValueError(f"non-finite rule adjustment for {f}")
+            if f == "battery_norm":
+                raise ValueError("battery_norm cannot be adjusted by a rule")
         adj = {f: float(np.clip(v, -0.5, 0.5)) for f, v in adj.items()}
         rules.append({"when": dict(when), "weight_adjust": adj})
     if len(rules) > 3:
         raise ValueError("at most 3 rules")
     return {"weights": weights, "interactions": inter, "rules": rules}
+
+
+# v84-Live P7 fairness domain: exactly the P6 search expression domain
+# (max 1 interaction, max 1 rule, same allowed pairs, thresholds and ranges).
+P6_WEIGHT_BOUNDS = {
+    "backlog_norm": (0.0, 1.0),
+    "service_cost_norm": (-0.6, 0.2),
+    "unblocked_norm": (0.0, 0.4),
+    "sea_flag": (-0.1, 0.1),
+    "zone_bonus": (0.0, 0.1),
+    "battery_norm": (0.0, 0.0),
+    "legal_link_q_norm": (0.0, 0.8),
+    "eve_link_q_norm": (-0.6, 0.0),
+    "secrecy_margin_norm": (0.0, 0.9),
+    "jammed_secrecy_capacity_norm": (0.0, 0.9),
+    "est_processed_norm": (0.0, 0.8),
+    "est_compute_energy_norm": (-0.4, 0.0),
+}
+P7_ALLOWED_CONDITIONS = ({"steps_left_lte": 20}, {"jammer_power_gt": 0.75})
+
+
+def validate_p7_policy(policy: dict) -> dict:
+    """Strict v84-Live P7 schema + whitelist validation in the P6 domain."""
+    if not isinstance(policy, dict):
+        raise ValueError("policy must be dict")
+    allowed_keys = {"weights", "interactions", "rules", "rationale"}
+    if set(policy) - allowed_keys:
+        raise ValueError(f"unexpected top-level keys: {set(policy) - allowed_keys}")
+    if set(policy) != allowed_keys:
+        raise ValueError(f"policy must contain exactly {sorted(allowed_keys)}")
+    w_in = policy["weights"]
+    if not isinstance(w_in, dict) or set(w_in) != set(FEATURES_V84):
+        raise ValueError("weights must contain exactly all 12 feature keys")
+    for f in FEATURES_V84:
+        v = w_in[f]
+        if not _finite(v):
+            raise ValueError(f"non-finite weight for {f}")
+        lo, hi = P6_WEIGHT_BOUNDS[f]
+        if float(v) < lo - 1e-12 or float(v) > hi + 1e-12:
+            raise ValueError(f"weight {f}={v} outside P6-compatible range [{lo},{hi}]")
+    inter = policy["interactions"]
+    if not isinstance(inter, list) or len(inter) > 1:
+        raise ValueError("interactions must be a list with at most 1 item")
+    for it in inter:
+        if not isinstance(it, dict) or set(it) != {"a", "b", "weight"}:
+            raise ValueError("bad interaction object")
+        if not _finite(it["weight"]) or abs(float(it["weight"])) > 0.3 + 1e-12:
+            raise ValueError("interaction weight must be finite and in [-0.3,0.3]")
+        a, b = it["a"], it["b"]
+        if not isinstance(a, str) or not isinstance(b, str):
+            raise ValueError("interaction features must be strings")
+        if (a, b) not in ALLOWED_INTERACTION_PAIRS and (b, a) not in ALLOWED_INTERACTION_PAIRS:
+            raise ValueError("interaction pair not in allowed P6 pairs")
+    rules = policy["rules"]
+    if not isinstance(rules, list) or len(rules) > 1:
+        raise ValueError("rules must be a list with at most 1 item")
+    for r in rules:
+        if not isinstance(r, dict) or set(r) != {"when", "weight_adjust"}:
+            raise ValueError("bad rule object")
+        when = r["when"]
+        if not isinstance(when, dict) or when not in P7_ALLOWED_CONDITIONS:
+            raise ValueError("rule condition must be steps_left_lte=20 or jammer_power_gt=0.75")
+        adj = r["weight_adjust"]
+        if not isinstance(adj, dict) or len(adj) != 1:
+            raise ValueError("rule weight_adjust must contain exactly one feature")
+        f, dv = next(iter(adj.items()))
+        if f not in FEATURES_V84 or f == "battery_norm":
+            raise ValueError("rule adjustment feature must be a valid non-battery feature")
+        if not _finite(dv) or abs(float(dv)) > 0.2 + 1e-12:
+            raise ValueError("rule adjustment must be finite and in [-0.2,0.2]")
+    rationale = policy["rationale"]
+    if not isinstance(rationale, str) or len(rationale) > 1200:
+        raise ValueError("rationale must be a string of at most 1200 chars")
+    base = _validated_policy({"weights": w_in, "interactions": inter, "rules": rules})
+    out = {
+        "weights": base["weights"],
+        "interactions": [{"a": it["a"], "b": it["b"], "weight": float(it["weight"])} for it in inter],
+        "rules": [{"when": dict(r["when"]), "weight_adjust": {k: float(v) for k, v in r["weight_adjust"].items()}} for r in rules],
+        "rationale": rationale,
+    }
+    return out
 
 
 def score_matrix_v84(obs: dict, policy: dict, offk_list=None) -> np.ndarray:
@@ -256,9 +391,11 @@ def score_matrix_v84(obs: dict, policy: dict, offk_list=None) -> np.ndarray:
         when = r["when"]
         ok = True
         if "steps_left_lte" in when:
-            ok = ok and int(obs.get("steps_left", 10**9)) <= int(when["steps_left_lte"])
+            if "steps_left" not in obs:
+                raise ValueError("observation missing required steps_left for rule")
+            ok = ok and int(obs["steps_left"]) <= int(when["steps_left_lte"])
         if "jammer_power_gt" in when:
-            ok = ok and float(obs.get("jammer", {}).get("power_ratio", 0.0)) > float(when["jammer_power_gt"])
+            ok = ok and float(obs["jammer"]["power_ratio"]) > float(when["jammer_power_gt"])
         if ok:
             for f, dv in r["weight_adjust"].items():
                 w[f] += dv
